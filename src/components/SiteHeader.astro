@@ -2,7 +2,8 @@
 const NAV = [
     { label: 'Work', href: '/#work' },
     { label: 'About', href: '/#about' },
-    { label: 'Stack', href: '/#stack' },
+    { label: 'Stack', href: '/#stack', wideOnly: true },
+    { label: 'Blog', href: '/blog' },
     { label: 'Contact', href: '/#contact' },
 ];
 ---
@@ -31,7 +32,11 @@ const NAV = [
                     <a
                         href={item.href}
                         data-nav-link
-                        class="link-line touch-target font-mono text-xs tracking-[0.14em] text-white uppercase"
+                        class:list={[
+                            'link-line touch-target font-mono text-xs tracking-[0.14em] text-white uppercase',
+                            // Five links don't fit beside the logo on a phone. Stack stays one scroll away, right after Work.
+                            item.wideOnly && 'max-sm:hidden',
+                        ]}
                     >
                         {item.label}
                     </a>
@@ -71,7 +76,14 @@ const NAV = [
 
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
 
-    const byId = new Map(links.map((link) => [new URL(link.href).hash.slice(1), link]));
+    // Section links are keyed by their hash, page links like /blog by their path.
+    const byId = new Map(
+        links.map((link) => {
+            const { hash, pathname } = new URL(link.href);
+
+            return [hash.slice(1) || pathname, link];
+        }),
+    );
 
     // An unmatched id clears every link.
     const setActive = (id: string) => {
@@ -132,7 +144,9 @@ const NAV = [
         );
         window.addEventListener('hashchange', update);
         update();
-    } else if (location.pathname.startsWith('/work')) {
-        setActive('work');
+    } else {
+        const { pathname } = location;
+
+        setActive(pathname.startsWith('/work') ? 'work' : `/${pathname.split('/')[1]}`);
     }
 </script>

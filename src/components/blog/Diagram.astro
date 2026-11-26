@@ -1,0 +1,25 @@
+---
+interface Props {
+    /** Width of the drawing's coordinate system. Shapes and labels are placed in these units. */
+    width: number;
+    /** Height of the drawing's coordinate system. */
+    height: number;
+    /** What the diagram shows, for readers who can't see it. */
+    label: string;
+    /** In a figure with two drawings of one diagram, `narrow` shows below 640px and `wide` from there up. */
+    only?: 'wide' | 'narrow';
+}
+
+const { width, height, label, only } = Astro.props;
+---
+
+<svg
+    class="diagram"
+    viewBox={`0 0 ${width} ${height}`}
+    role="img"
+    aria-label={label}
+    data-only={only}
+    style={`--diagram-width: ${width}px`}
+>
+    <slot />
+</svg>

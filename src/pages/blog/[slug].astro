@@ -1,0 +1,179 @@
+---
+import { render } from 'astro:content';
+import Layout from '../../layouts/Layout.astro';
+import PostRail from '../../components/blog/PostRail.astro';
+import Table from '../../components/blog/Table.astro';
+import { formatCount, getPosts, introDelay, isoDate, postStats } from '../../lib/blog';
+import { site } from '../../lib/data';
+import { opticalIndent } from '../../lib/displayTitle';
+import '../../styles/blog.css';
+import '../../styles/post.css';
+
+export async function getStaticPaths() {
+    const posts = await getPosts();
+
+    return posts.map((post, index) => ({
+        params: { slug: post.id },
+        props: { post, newer: posts[index - 1], older: posts[index + 1] },
+    }));
+}
+
+const { post, newer, older } = Astro.props;
+
+const { Content, headings } = await render(post);
+
+const sections = headings.filter((heading) => heading.depth === 2);
+
+const { words, minutes } = postStats(post);
+
+const { title, description, date, tags } = post.data;
+
+const neighbours = [
+    { label: 'Older', post: older },
+    { label: 'Newer', post: newer },
+];
+---
+
+<Layout title={`${title} | ${site.name}`} description={description} article={{ title, publishedTime: date, tags }}>
+    <main>
+        <article id="top" class="relative">
+            <header class="section-x relative pt-24 pb-8 md:pt-28 md:pb-10">
+                <div class="intro-fade" style={introDelay(0)}>
+                    <a href="/blog" class="link-line pressable touch-target meta inline-block text-fg">
+                        <span aria-hidden="true">←</span> All Posts
+                    </a>
+                </div>
+
+                <p class="intro-fade prompt mt-7 md:mt-8" style={introDelay(1)} aria-hidden="true">
+                    <span class="text-muted max-[359px]:hidden">~/blog</span>
+                    <span class="text-accent">$</span>
+                    <span>cat {post.id}.mdx</span>
+                </p>
+
+                <h1
+                    class="display intro-fade mt-4 max-w-[20ch] text-[clamp(2.25rem,4.6vw,4rem)] leading-[0.96] text-balance wrap-anywhere"
+                    style={`${introDelay(2)}; ${opticalIndent(title)}`}
+                >
+                    {title}
+                </h1>
+
+                <p
+                    class="intro-fade mt-5 max-w-2xl text-base leading-relaxed text-muted md:mt-6 md:text-lg"
+                    style={introDelay(3)}
+                >
+                    {description}
+                </p>
+
+                <div class="intro-fade mt-5 flex flex-wrap items-baseline gap-x-8 gap-y-2" style={introDelay(4)}>
+                    <p class="meta flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                        <time datetime={isoDate(date)}>{isoDate(date)}</time>
+                        <span>{minutes} min read</span>
+                        <span>{formatCount(words)} words</span>
+                    </p>
+
+                    {tags.length > 0 && (
+                        <ul class="flex flex-wrap gap-x-4 gap-y-2" aria-label="Tags">
+                            {tags.map((tag) => (
+                                <li>
+                                    <a href={`/blog?tag=${tag}`} class="tag touch-target">
+                                        {tag}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            </header>
+
+            <div class="section-x relative grid gap-8 border-t border-line pt-8 pb-12 md:pt-12 md:pb-20 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[18rem_minmax(0,1fr)] xl:gap-20">
+                <PostRail slug={post.id} minutes={minutes} sections={sections} />
+
+                <div class="min-w-0">
+                    {/* Arrowheads for every Diagram in the post, defined once so their ids stay unique. */}
+                    <svg class="diagram-defs" width="0" height="0" aria-hidden="true">
+                        <defs>
+                            {['', 'quiet'].map((tone) => (
+                                <marker
+                                    id={['diagram-arrow', tone].filter(Boolean).join('-')}
+                                    viewBox="0 0 8 8"
+                                    refX="7"
+                                    refY="4"
+                                    markerWidth="7"
+                                    markerHeight="7"
+                                    orient="auto"
+                                >
+                                    <path class:list={['arrowhead', tone]} d="M0 0.5 L8 4 L0 7.5 Z" />
+                                </marker>
+                            ))}
+                        </defs>
+                    </svg>
+                    {/* Inline, because some browsers resolve url(#id) in a stylesheet file against that file. */}
+                    <style is:inline>
+                        .diagram .edge {
+                            marker-end: url(#diagram-arrow);
+                        }
+
+                        .diagram .edge.quiet {
+                            marker-end: url(#diagram-arrow-quiet);
+                        }
+                    </style>
+
+                    <div class="post-body" data-post-body>
+                        <Content components={{ table: Table }} />
+                    </div>
+
+                    <footer class="post-foot">
+                        <p>
+                            <a href="/blog" class="link-line pressable touch-target meta inline-block text-fg">
+                                <span aria-hidden="true">←</span> All Posts
+                            </a>
+                        </p>
+
+                        {(older || newer) && (
+                            <nav class="post-neighbours" aria-label="More posts">
+                                {neighbours.map(({ label, post: neighbour }) =>
+                                    neighbour ? (
+                                        <a href={`/blog/${neighbour.id}`}>
+                                            <span class="meta">{label}</span>
+                                            <span class="post-neighbour-title">{neighbour.data.title}</span>
+                                        </a>
+                                    ) : (
+                                        <span aria-hidden="true" />
+                                    ),
+                                )}
+                            </nav>
+                        )}
+                    </footer>
+                </div>
+            </div>
+        </article>
+    </main>
+</Layout>
+
+<script>
+    // A figure or table wider than the column scrolls sideways. Only then is it a tab stop,
+    // so that a keyboard can scroll it.
+    const scrollers = document.querySelectorAll<HTMLElement>('[data-scroller]');
+
+    const sync = () => {
+        const overflowing = Array.from(scrollers, (scroller) => scroller.scrollWidth > scroller.clientWidth);
+
+        scrollers.forEach((scroller, index) => {
+            const overflows = overflowing[index] ?? false;
+
+            scroller.toggleAttribute('data-overflows', overflows);
+
+            if (overflows) scroller.tabIndex = 0;
+            else scroller.removeAttribute('tabindex');
+        });
+    };
+
+    const observer = new ResizeObserver(sync);
+
+    // The content is watched too. A late font can widen it without resizing the box around it.
+    for (const scroller of scrollers) {
+        observer.observe(scroller);
+
+        for (const child of scroller.children) observer.observe(child);
+    }
+</script>
