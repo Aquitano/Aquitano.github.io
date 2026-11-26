@@ -1,40 +1,24 @@
 ---
 import type { MarkdownHeading } from 'astro';
-import { formatCount, isoDate } from '../../lib/blog';
+import { formatCount } from '../../lib/blog';
 
 interface Props {
     slug: string;
-    date: Date;
     words: number;
     minutes: number;
     sections: MarkdownHeading[];
 }
 
-const { slug, date, words, minutes, sections } = Astro.props;
-
-const facts = [
-    { term: 'Published', value: isoDate(date), datetime: isoDate(date) },
-    { term: 'Reading time', value: `${minutes} min` },
-    { term: 'Words', value: formatCount(words) },
-];
+const { slug, words, minutes, sections } = Astro.props;
 ---
 
-<aside class="post-rail" data-post-rail data-words={words} data-minutes={minutes} aria-label="About this post">
-    <p class="meta post-rail-head">
-        <span class="text-accent" aria-hidden="true">
-            /
-        </span>{' '}
-        Metadata
-    </p>
-    <dl class="post-facts">
-        {facts.map(({ term, value, datetime }) => (
-            <div>
-                <dt>{term}</dt>
-                <dd>{datetime ? <time datetime={datetime}>{value}</time> : value}</dd>
-            </div>
-        ))}
-    </dl>
-
+<aside
+    class="post-rail"
+    data-post-rail
+    data-words={words}
+    data-minutes={minutes}
+    aria-label="Reading progress and sections"
+>
     {sections.length > 0 && (
         <details class="post-contents">
             <summary class="meta">

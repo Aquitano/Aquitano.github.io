@@ -225,7 +225,7 @@ src/
 
 ## The reading rail
 
-The rail shows the publish date, the reading time and the word count. Below them sit a progress meter and the section list. The browser multiplies the word count by the share of the post already read.
+The rail holds a progress meter and the section list. The publish date, the reading time and the word count sit in the post header. The browser multiplies the word count by the share of the post already read.
 
 The section list marks a section as current once its heading crosses a reading line. The line sits a third of the way down the window, and at least 150px from the top. The meter reports how much of the post lies above that line. Little content follows a post, so the page often ends before its last sections reach that line. The script measures the gap in pixels. Once that many pixels of scrolling are left, the line moves down the window one pixel for each pixel scrolled. At the bottom of the page the line has crossed the whole post.
 
@@ -239,7 +239,7 @@ const progress = clamp((line - top) / height);
 
 Each entry in the section list fills as the line crosses its section.
 
-On screens too narrow for the rail, the three facts move above the post. The section list sits under the facts, closed until it is opened. A status line at the bottom of the window shows the current section and the percentage, and the time left where there is room. Before the first section it shows the file name. It slides away once the end of the post is on screen.
+On screens too narrow for the rail, the section list sits above the post, closed until it is opened. A status line at the bottom of the window shows the current section and the percentage, and the time left where there is room. Before the first section it shows the file name. It slides away once the end of the post is on screen.
 
 ## A Markdown copy for agents
 

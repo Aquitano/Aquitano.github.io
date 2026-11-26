@@ -3,7 +3,7 @@ import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import PostRail from '../../components/blog/PostRail.astro';
 import Table from '../../components/blog/Table.astro';
-import { getPosts, introDelay, postStats } from '../../lib/blog';
+import { formatCount, getPosts, introDelay, isoDate, postStats } from '../../lib/blog';
 import { site } from '../../lib/data';
 import { opticalIndent } from '../../lib/displayTitle';
 import '../../styles/blog.css';
@@ -64,21 +64,29 @@ const neighbours = [
                     {description}
                 </p>
 
-                {tags.length > 0 && (
-                    <ul class="intro-fade mt-5 flex flex-wrap gap-x-4 gap-y-2" style={introDelay(4)} aria-label="Tags">
-                        {tags.map((tag) => (
-                            <li>
-                                <a href={`/blog?tag=${tag}`} class="tag touch-target">
-                                    {tag}
-                                </a>
-                            </li>
-                        ))}
-                    </ul>
-                )}
+                <div class="intro-fade mt-5 flex flex-wrap items-baseline gap-x-8 gap-y-2" style={introDelay(4)}>
+                    <p class="meta flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                        <time datetime={isoDate(date)}>{isoDate(date)}</time>
+                        <span>{minutes} min read</span>
+                        <span>{formatCount(words)} words</span>
+                    </p>
+
+                    {tags.length > 0 && (
+                        <ul class="flex flex-wrap gap-x-4 gap-y-2" aria-label="Tags">
+                            {tags.map((tag) => (
+                                <li>
+                                    <a href={`/blog?tag=${tag}`} class="tag touch-target">
+                                        {tag}
+                                    </a>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
             </header>
 
             <div class="section-x relative grid gap-8 border-t border-line pt-8 pb-12 md:pt-12 md:pb-20 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-24">
-                <PostRail slug={post.id} date={date} words={words} minutes={minutes} sections={sections} />
+                <PostRail slug={post.id} words={words} minutes={minutes} sections={sections} />
 
                 <div class="min-w-0">
                     {/* Arrowheads for every Diagram in the post, defined once so their ids stay unique. */}

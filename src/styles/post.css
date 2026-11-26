@@ -11,7 +11,7 @@
     unicode-range: U+2500-259F;
 }
 
-/* Rail: metadata, reading meter and section lane */
+/* Rail: reading meter and section lane */
 
 .post-rail {
     --progress: 0;
@@ -23,55 +23,15 @@
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
-.post-facts > div {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 1ch;
-    padding: 0.6rem 0;
-    border-bottom: 1px dotted color-mix(in srgb, var(--muted) 50%, transparent);
-}
-
-.post-facts dt {
-    font-size: 0.6875rem;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--muted);
-}
-
-.post-facts dd {
-    font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--fg);
-}
-
 .post-meter,
 .post-toc {
     display: none;
 }
 
-/* Below the rail's breakpoint the three facts sit side by side above the post. */
+/* Below the rail's breakpoint only the closed section list is left of it, and a post without sections leaves no gap. */
 @media (max-width: 1023.98px) {
-    .post-facts {
-        display: grid;
-        grid-template-columns: repeat(3, auto);
-        justify-content: space-between;
-        gap: 0 1.5rem;
-        border-bottom: 1px dotted color-mix(in srgb, var(--muted) 50%, transparent);
-    }
-
-    .post-facts > div {
-        display: block;
-        padding: 0.8rem 0;
-        border-bottom: 0;
-    }
-
-    .post-facts dd {
-        margin-top: 0.2rem;
-    }
-
-    .post-facts > div:last-child {
-        text-align: right;
+    .post-rail {
+        display: contents;
     }
 }
 
@@ -101,7 +61,6 @@
 }
 
 .post-meter {
-    padding-top: 1.25rem;
     font-size: 0.75rem;
     line-height: 1.7;
     font-variant-numeric: tabular-nums;
