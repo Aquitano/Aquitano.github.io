@@ -225,9 +225,9 @@ src/
 
 ## The reading rail
 
-The rail is a map of the post. A strip draws every line of text as a bar and every code block and figure as an outline, all at one scale. A window on the strip marks the part of the post that is on screen. Clicking or dragging on the strip scrolls the post. The section names sit beside the strip, each at the height where its section starts. The idea comes from the minimap on the home page of this site.
+The rail shows the publish date, the reading time and the word count. Below them sit a progress meter and the section list. The browser multiplies the word count by the share of the post already read.
 
-The map marks a section as current once its heading crosses a reading line, and draws the bars of that section brighter. The line sits a third of the way down the window, and at least 150px from the top. The percentage under the strip reports how much of the post lies above that line. Little content follows a post, so the page often ends before its last sections reach that line. The script measures the gap in pixels. Once that many pixels of scrolling are left, the line moves down the window one pixel for each pixel scrolled. At the bottom of the page the line has crossed the whole post.
+The section list marks a section as current once its heading crosses a reading line. The line sits a third of the way down the window, and at least 150px from the top. The meter reports how much of the post lies above that line. Little content follows a post, so the page often ends before its last sections reach that line. The script measures the gap in pixels. Once that many pixels of scrolling are left, the line moves down the window one pixel for each pixel scrolled. At the bottom of the page the line has crossed the whole post.
 
 ```ts title="src/components/blog/PostRail.astro" {4}
 const rest = Math.max(window.innerHeight * READING_LINE, MIN_READING_LINE);
@@ -237,7 +237,9 @@ const line = window.scrollY + rest + Math.max(0, shortfall - remaining);
 const progress = clamp((line - top) / height);
 ```
 
-On screens too narrow for the rail, the section list sits above the post, closed until it is opened. A status line at the bottom of the window shows the current section and the percentage, and the time left where there is room. Before the first section it shows the file name. It slides away once the end of the post is on screen.
+Each entry in the section list fills as the line crosses its section.
+
+On screens too narrow for the rail, the three facts move above the post. The section list sits under the facts, closed until it is opened. A status line at the bottom of the window shows the current section and the percentage, and the time left where there is room. Before the first section it shows the file name. It slides away once the end of the post is on screen.
 
 ## A Markdown copy for agents
 
