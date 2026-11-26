@@ -1,0 +1,15 @@
+---
+interface Props {
+    /** Lays the steps out side by side from 768px up. Below that, and by default, they stack. */
+    row?: boolean;
+    /** Draws a border around the steps and names them. */
+    label?: string;
+}
+
+const { row = false, label } = Astro.props;
+---
+
+<div class:list={['flow', { 'flow-row': row, 'flow-zone': label }]}>
+    {label && <p class="flow-label">{label}</p>}
+    <slot />
+</div>

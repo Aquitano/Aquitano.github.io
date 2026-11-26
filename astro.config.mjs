@@ -1,5 +1,7 @@
+import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import expressiveCode from 'astro-expressive-code';
 import { defineConfig, envField } from 'astro/config';
 
 export default defineConfig({
@@ -11,7 +13,10 @@ export default defineConfig({
         },
     },
 
+    // Expressive Code attaches to the Markdown processor and has to be registered before mdx().
     integrations: [
+        expressiveCode(),
+        mdx(),
         sitemap({
             filter: (page) => !page.includes('/showcase/'),
             // Internal links have no trailing slash, and the sitemap and canonical URLs match them.

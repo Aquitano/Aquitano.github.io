@@ -1,0 +1,158 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { formatCount, getPosts, introDelay, isoDate, postStats } from '../../lib/blog';
+import { site } from '../../lib/data';
+import { opticalIndent } from '../../lib/displayTitle';
+import '../../styles/blog.css';
+
+const posts = (await getPosts()).map((post) => ({ post, stats: postStats(post) }));
+
+const description = 'Notes on backend systems, distributed systems and the tools I build.';
+---
+
+<Layout title={`Blog | ${site.name}`} description={description}>
+    <main id="top" class="section-x pt-28 pb-16 md:pt-40 md:pb-24">
+        <header>
+            <p class="intro-fade prompt" style={introDelay(0)} aria-hidden="true">
+                <span class="text-muted max-[359px]:hidden">~/blog</span>
+                <span class="text-accent">$</span>
+                <span>ls -lt</span>
+                <span class="prompt-cursor"></span>
+            </p>
+            <h1 class="display mt-4 overflow-y-clip pb-[0.06em] text-[clamp(2.8rem,11.5vw,11rem)]">
+                <span class="intro-rise block" style={`--intro-delay: 100ms; ${opticalIndent('Blog')}`}>
+                    Blog
+                </span>
+            </h1>
+            <p class="intro-fade mt-8 max-w-2xl text-base leading-relaxed text-muted md:text-xl" style={introDelay(4)}>
+                {description}
+            </p>
+        </header>
+
+        <section class="intro-fade mt-14 md:mt-20" style={introDelay(6)} aria-label="Posts">
+            <p class="meta flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 border-b border-line pb-4">
+                <span>
+                    <span class="text-accent" aria-hidden="true">
+                        /
+                    </span>{' '}
+                    Posts
+                    <span data-posts-tagged hidden>
+                        {' '}
+                        tagged <span class="text-fg" data-posts-tag />
+                    </span>
+                    ,{' '}
+                    <button
+                        type="button"
+                        class="pressable touch-target cursor-pointer text-fg uppercase underline decoration-muted underline-offset-4 transition-colors duration-200 hover:decoration-accent"
+                        data-posts-order
+                    >
+                        newest first
+                    </button>
+                </span>
+                <span class="flex gap-x-6">
+                    <a href="/blog" class="link-line touch-target text-fg" data-posts-all hidden>
+                        All posts
+                    </a>
+                    <span class="tabular-nums">
+                        total <span data-posts-count>{posts.length}</span>
+                    </span>
+                </span>
+            </p>
+
+            {posts.length > 0 ? (
+                <ol data-posts>
+                    {posts.map(({ post, stats }, index) => (
+                        <li
+                            data-tags={post.data.tags.join(' ')}
+                            class="group relative grid gap-x-8 gap-y-3 border-b border-line py-8 md:py-10 lg:grid-cols-[3.5rem_minmax(0,1fr)_2rem] lg:items-baseline"
+                        >
+                            <span class="meta text-accent tabular-nums max-lg:hidden" aria-hidden="true">
+                                {String(posts.length - index).padStart(2, '0')}
+                            </span>
+                            <div>
+                                <time
+                                    datetime={isoDate(post.data.date)}
+                                    class="font-mono text-xs tracking-[0.08em] text-muted tabular-nums"
+                                >
+                                    {isoDate(post.data.date)}
+                                </time>
+                                <h2 class="display mt-4 text-[clamp(1.5rem,3.6vw,3rem)] leading-[1.02] text-balance wrap-anywhere transition-colors duration-300 group-focus-within:text-accent group-hover:text-accent">
+                                    {/* The link's box covers the whole row, while its name stays the title alone. */}
+                                    <a
+                                        href={`/blog/${post.id}`}
+                                        class="outline-none after:absolute after:-inset-x-3 after:inset-y-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-accent"
+                                    >
+                                        {post.data.title}
+                                    </a>
+                                </h2>
+                                <p class="mt-4 max-w-[62ch] text-sm leading-relaxed text-muted md:text-base">
+                                    {post.data.description}
+                                </p>
+                                <p class="meta mt-5 flex flex-wrap gap-x-4 gap-y-2">
+                                    <span>{stats.minutes} min read</span>
+                                    <span>{formatCount(stats.words)} words</span>
+                                    {/* Tag links sit above the title link's box, which covers the whole row. */}
+                                    {post.data.tags.map((tag) => (
+                                        <a href={`/blog?tag=${tag}`} class="tag touch-target relative z-10">
+                                            {tag}
+                                        </a>
+                                    ))}
+                                </p>
+                            </div>
+                            <span
+                                aria-hidden="true"
+                                class="pointer-events-none text-xl text-muted transition-all duration-300 ease-out-strong group-focus-within:translate-x-1 group-focus-within:text-accent group-hover:translate-x-1 group-hover:text-accent max-lg:hidden lg:justify-self-end"
+                            >
+                                →
+                            </span>
+                        </li>
+                    ))}
+                </ol>
+            ) : (
+                <p class="meta border-b border-line py-10">Nothing published yet.</p>
+            )}
+
+            <p class="meta border-b border-line py-10" data-posts-none hidden>
+                No posts with this tag.
+            </p>
+        </section>
+    </main>
+</Layout>
+
+<script>
+    const show = (selector: string, text?: string) => {
+        const element = document.querySelector<HTMLElement>(selector);
+
+        if (!element) return;
+        element.hidden = false;
+
+        if (text !== undefined) element.textContent = text;
+    };
+
+    const list = document.querySelector<HTMLOListElement>('[data-posts]');
+
+    const order = document.querySelector<HTMLButtonElement>('[data-posts-order]');
+
+    order?.addEventListener('click', () => {
+        list?.append(...Array.from(list.children).toReversed());
+        order.textContent = order.textContent?.trim() === 'newest first' ? 'oldest first' : 'newest first';
+    });
+
+    // A tag link is the index with ?tag=name. Tags get no pages of their own, because every page
+    // would need its own line in the middleware's route table.
+    const tag = new URLSearchParams(location.search).get('tag');
+
+    if (list && tag) {
+        const rows = Array.from(list.querySelectorAll<HTMLLIElement>(':scope > li'));
+        const matching = rows.filter((row) => row.dataset.tags?.split(' ').includes(tag));
+
+        for (const row of rows) row.hidden = !matching.includes(row);
+
+        show('[data-posts-tagged]');
+        show('[data-posts-tag]', tag);
+        show('[data-posts-all]');
+        show('[data-posts-count]', String(matching.length));
+
+        if (matching.length === 0) show('[data-posts-none]');
+    }
+</script>

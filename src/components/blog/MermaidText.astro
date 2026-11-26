@@ -1,0 +1,66 @@
+---
+import { renderMermaidASCII } from 'beautiful-mermaid';
+
+interface Props {
+    /** Mermaid source: flowchart, sequence, state, class or ER diagram. */
+    chart: string;
+    /** What the diagram shows, for readers who can't see it. */
+    label: string;
+}
+
+const { chart, label } = Astro.props;
+
+// Geist Mono draws box-drawing characters but no arrowheads or shapes. A glyph from a fallback
+// font has a different width and would knock the grid out of line, so those are swapped for ASCII.
+const ASCII_FOR = new Map([
+    ['►', '>'],
+    ['▶', '>'],
+    ['▷', '>'],
+    ['◄', '<'],
+    ['◀', '<'],
+    ['◁', '<'],
+    ['▲', '^'],
+    ['△', '^'],
+    ['▼', 'v'],
+    ['▽', 'v'],
+    ['◇', '+'],
+    ['◆', '+'],
+    ['●', '*'],
+    ['○', 'o'],
+    ['◯', 'o'],
+    ['‖', '|'],
+]);
+
+const lines = renderMermaidASCII(chart, { colorMode: 'none' })
+    .split('\n')
+    .map((line) => line.trimEnd());
+
+const margin = Math.min(...lines.filter(Boolean).map((line) => line.search(/\S/)));
+
+// Runs of line characters, arrowheads included, alternate with the labels between them.
+const LINE_RUN = new RegExp(`([─-▟${[...ASCII_FOR.keys()].join('')}]+)`, 'u');
+
+const runs = lines
+    .map((line) => line.slice(margin))
+    .join('\n')
+    .split(LINE_RUN)
+    .map((run) => Array.from(run, (glyph) => ASCII_FOR.get(glyph) ?? glyph).join(''));
+
+const art = runs.join('');
+
+// What the two Geist Mono subsets on the page cover: ASCII, Latin-1, dashes, curly quotes,
+// the ellipsis, box-drawing characters and block elements.
+const uncovered = art.match(/[^\n\x20-\x7e\xa0-\xff–—‘-‚“-„…─-▟]/u);
+
+if (uncovered) {
+    throw new Error(
+        `Mermaid diagram "${label}" renders "${uncovered[0]}", which the Geist Mono subsets don't cover. Map it to an ASCII character in MermaidText.astro.`,
+    );
+}
+---
+
+<pre
+    class="ascii-art"
+    role="img"
+    aria-label={label}
+>{runs.map((run, index) => (index % 2 ? <span class="ascii-line">{run}</span> : run))}</pre>

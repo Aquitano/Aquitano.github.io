@@ -24,6 +24,8 @@ const VARY = 'Accept, Accept-Encoding';
 export const markdownRoutes = new Map<string, string>([
     ['/', '/index.md'],
     ['/privacy', '/privacy.md'],
+    ['/blog', '/blog.md'],
+    ['/blog/how-this-blog-is-built', '/blog/how-this-blog-is-built.md'],
     ['/work/aqt-sync', '/work/aqt-sync.md'],
     ['/work/aqt-health', '/work/aqt-health.md'],
     ['/work/chill-flow', '/work/chill-flow.md'],
@@ -49,9 +51,10 @@ Try one of these recovery points:
 - [Complete sitemap](/sitemap-index.xml)
 - [Agent instructions and content index](/llms.txt)
 - [About Thomas Breindl](/about.md)
+- [Blog](/blog.md)
 - [Contact](/contact.md)
 
-Check the URL spelling or use the sitemap to locate a project page.
+Check the URL spelling or use the sitemap to locate a page.
 `;
 
 const normalizePath = (pathname: string): string => (pathname === '/' ? pathname : pathname.replace(/\/+$/, ''));

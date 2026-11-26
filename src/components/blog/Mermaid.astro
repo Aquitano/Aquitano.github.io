@@ -1,0 +1,64 @@
+---
+import { renderMermaidSVG } from 'beautiful-mermaid';
+
+interface Props {
+    /** Mermaid source: flowchart, sequence, state, class or ER diagram. */
+    chart: string;
+    /** What the diagram shows, for readers who can't see it. */
+    label: string;
+}
+
+const { chart, label } = Astro.props;
+
+// The library sizes boxes for a proportional font. Geist Mono is wider, so labels are set smaller
+// by this factor and the whole drawing is shown larger by the same factor.
+const FIT = 11 / 13;
+
+// The width of one Geist Mono character, in em.
+const ADVANCE = 0.6;
+
+const scaled = (value: string) => (Number(value) * FIT).toFixed(2);
+
+/** Squeezes a box's label to the box when it is still too wide, which a label of narrow letters can be. */
+const fitted = (group: string) =>
+    group.replace(
+        /(<rect[^>]* width="([\d.]+)"[^>]*\/>\s*<text[^>]* font-size="([\d.]+)"[^>]*)>([^<]*)</,
+        (match, start: string, width: string, size: string, text: string) => {
+            const room = Number(width) - 16;
+            // An escaped character such as &amp; is one character on screen.
+            const length = text.replace(/&[^;]+;/g, '_').length;
+
+            return length * ADVANCE * Number(size) > room
+                ? `${start} textLength="${room.toFixed(1)}" lengthAdjust="spacingAndGlyphs">${text}<`
+                : match;
+        },
+    );
+
+const escaped = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+// Every drawing names its arrowhead markers the same, so the ids get a suffix made from the source.
+// Two drawings of the same source share a suffix, and their markers are identical.
+const suffix = Array.from(chart)
+    .reduce((hash, character) => (hash * 31 + character.charCodeAt(0)) % 2 ** 32, 7)
+    .toString(36);
+
+// The colours come from post.css, where the library's variables are set from the site's palette.
+// Its own style block goes, because it imports a web font and styles every SVG on the page.
+const svg = renderMermaidSVG(chart, { bg: 'var(--bg)', fg: 'var(--fg)', transparent: true })
+    .replace(/<style>[\s\S]*?<\/style>/, '')
+    .replace(
+        /<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"[^>]*>/,
+        (_tag, width: string, height: string) =>
+            `<svg class="mermaid" viewBox="0 0 ${width} ${height}" role="img" aria-label="${escaped(label)}" style="--diagram-width: ${Math.round(Number(width) / FIT)}px">`,
+    )
+    .replace(
+        / (font-size|dy)="(-?[\d.]+)"/g,
+        (_attribute, name: string, value: string) => ` ${name}="${scaled(value)}"`,
+    )
+    .replace(/<g class="(?:node|actor)"[\s\S]*?<\/g>/g, fitted)
+    .replace(/( id="|="url\(#)([\w-]+)/g, `$1$2-${suffix}`)
+    // Participants in a sequence diagram get the square corners of every other box on the site.
+    .replace(/<g class="actor"[\s\S]*?<\/g>/g, (group) => group.replace(/ r[xy]="[^"]*"/g, ''));
+---
+
+<Fragment set:html={svg} />

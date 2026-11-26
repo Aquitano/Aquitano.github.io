@@ -1,0 +1,406 @@
+---
+import type { MarkdownHeading } from 'astro';
+
+interface Props {
+    slug: string;
+    minutes: number;
+    sections: MarkdownHeading[];
+}
+
+const { slug, minutes, sections } = Astro.props;
+---
+
+<aside class="post-rail" data-post-rail data-minutes={minutes} aria-label="Map of this post">
+    {sections.length > 0 && (
+        <details class="post-contents">
+            <summary class="meta">
+                <span>
+                    <span class="text-accent" aria-hidden="true">
+                        /
+                    </span>{' '}
+                    On this page
+                </span>
+            </summary>
+            <ol>
+                {sections.map((section) => (
+                    <li>
+                        <a href={`#${section.slug}`}>{section.text}</a>
+                    </li>
+                ))}
+            </ol>
+        </details>
+    )}
+
+    <div class="post-map" data-post-map>
+        <div class="post-map-track" data-post-map-track aria-hidden="true">
+            <canvas data-post-map-canvas></canvas>
+            <div class="post-map-window" data-post-map-window></div>
+        </div>
+
+        {sections.length > 0 && (
+            <nav aria-label="On this page">
+                <ol class="post-map-labels" data-post-map-labels>
+                    {sections.map((section, index) => (
+                        <li data-state="next">
+                            <a href={`#${section.slug}`}>
+                                <span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                                {section.text}
+                            </a>
+                        </li>
+                    ))}
+                </ol>
+            </nav>
+        )}
+    </div>
+
+    <div
+        class="post-map-progress"
+        role="progressbar"
+        aria-label="Reading progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        data-post-meter
+    >
+        <span aria-hidden="true" data-post-percent>
+            0%
+        </span>
+        <span aria-hidden="true" data-post-left>
+            ~{minutes} min left
+        </span>
+    </div>
+</aside>
+
+<div class="post-status" data-post-status aria-hidden="true">
+    <span class="post-status-mode">Read</span>
+    <span class="post-status-file" data-post-status-file>
+        {slug}.mdx
+    </span>
+    <span data-post-status-info data-left={`~${minutes} min left`}>
+        0%
+    </span>
+</div>
+
+<script>
+    import { scrollToTarget } from '../../lib/lenis';
+
+    type Mark = { x: number; y: number; w: number; h: number; strong: boolean };
+
+    type Layout = {
+        top: number;
+        height: number;
+        width: number;
+        starts: number[];
+        strip: { width: number; height: number };
+        label: number;
+    };
+
+    const READING_LINE = 1 / 3;
+
+    // Section jumps land a heading 104px down (its scroll margin), and the line has to sit below that.
+    const MIN_READING_LINE = 150;
+
+    // The strip never draws the post larger than this. A short post gets a short strip.
+    const MAX_MAP_SCALE = 0.12;
+
+    /** Blocks the map draws as outlines. */
+    const FRAMES = '.expressive-code, .post-figure-frame, .post-table';
+
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+    const timeLeft = (minutes: number) => {
+        if (minutes <= 0) return 'done';
+
+        return minutes < 1 ? '<1 min left' : `~${Math.round(minutes)} min left`;
+    };
+
+    const rail = document.querySelector<HTMLElement>('[data-post-rail]');
+
+    const body = document.querySelector<HTMLElement>('[data-post-body]');
+
+    if (rail && body) {
+        const minutes = Number(rail.dataset.minutes);
+
+        const map = rail.querySelector<HTMLElement>('[data-post-map]');
+        const track = rail.querySelector<HTMLElement>('[data-post-map-track]');
+        const canvas = rail.querySelector<HTMLCanvasElement>('[data-post-map-canvas]');
+        const viewport = rail.querySelector<HTMLElement>('[data-post-map-window]');
+        const labels = rail.querySelector<HTMLElement>('[data-post-map-labels]');
+        const context = canvas?.getContext('2d');
+        const ink = canvas ? getComputedStyle(canvas).color : '';
+        const meter = rail.querySelector<HTMLElement>('[data-post-meter]');
+        const percentLabel = rail.querySelector<HTMLElement>('[data-post-percent]');
+        const leftLabel = rail.querySelector<HTMLElement>('[data-post-left]');
+        const status = document.querySelector<HTMLElement>('[data-post-status]');
+        const statusInfo = status?.querySelector<HTMLElement>('[data-post-status-info]');
+        const statusFile = status?.querySelector<HTMLElement>('[data-post-status-file]');
+        const fileName = statusFile?.textContent ?? '';
+
+        const lane = Array.from(rail.querySelectorAll<HTMLLIElement>('[data-post-map-labels] li'), (item) => {
+            const link = item.querySelector('a');
+
+            return { item, link, heading: link && document.getElementById(decodeURIComponent(link.hash.slice(1))) };
+        });
+
+        // Sizes and positions, measured when the post changes size and reused while scrolling.
+        // The strip is only laid out from 1024px up. Below that its height is 0 and nothing is drawn.
+        let layout: Layout = { top: 0, height: 1, width: 1, starts: [], strip: { width: 0, height: 0 }, label: 0 };
+        let marks: Mark[] = [];
+        let frames: Mark[] = [];
+        let drawn: number | undefined;
+        let pending = 0;
+        let stale = false;
+
+        const draw = (current: number) => {
+            const { width, height } = layout.strip;
+
+            if (!canvas || !context || height === 0) return;
+
+            const ratio = window.devicePixelRatio || 1;
+            const sx = (width - 8) / layout.width;
+            const sy = height / layout.height;
+            const from = current < 0 ? 0 : (layout.starts[current] ?? 0) - layout.top;
+            const to = (layout.starts[current + 1] ?? layout.top + layout.height) - layout.top;
+
+            canvas.width = width * ratio;
+            canvas.height = height * ratio;
+            context.scale(ratio, ratio);
+            context.fillStyle = context.strokeStyle = ink;
+            context.lineWidth = 0.75;
+
+            for (const start of layout.starts) {
+                context.globalAlpha = 0.28;
+                context.fillRect(0, Math.round((start - layout.top) * sy), width, 1);
+            }
+
+            for (const frame of frames) {
+                context.globalAlpha = 0.05;
+                context.fillRect(4 + frame.x * sx, frame.y * sy, frame.w * sx, frame.h * sy);
+                context.globalAlpha = 0.22;
+                context.strokeRect(4 + frame.x * sx, frame.y * sy, frame.w * sx, frame.h * sy);
+            }
+
+            for (const mark of marks) {
+                const here = mark.y >= from && mark.y < to;
+
+                context.globalAlpha = mark.strong ? (here ? 0.95 : 0.5) : here ? 0.42 : 0.16;
+                context.fillRect(
+                    4 + mark.x * sx,
+                    mark.y * sy,
+                    Math.max(1, mark.w * sx),
+                    Math.max(0.75, mark.h * sy - 1),
+                );
+            }
+        };
+
+        /** Puts each label at the height of its section's start, and keeps neighbours from overlapping. */
+        const placeLabels = () => {
+            const { strip, label } = layout;
+            const scale = strip.height / layout.height;
+            // More labels than the strip is tall run on below it.
+            const room = Math.max(strip.height, lane.length * label);
+            const tops: number[] = [];
+
+            for (const start of layout.starts) {
+                const previous = tops.at(-1) ?? -label;
+
+                tops.push(Math.max((start - layout.top) * scale - label / 2, previous + label, 0));
+            }
+
+            let ceiling = room - label;
+
+            for (let index = lane.length - 1; index >= 0; index--) {
+                const top = Math.min(tops[index] ?? 0, ceiling);
+
+                lane[index]?.item.style.setProperty('top', `${top}px`);
+                ceiling = top - label;
+            }
+
+            labels?.style.setProperty('min-height', `${room}px`);
+            map?.toggleAttribute('data-ready', true);
+        };
+
+        const update = () => {
+            const { top, height, starts, strip } = layout;
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+
+            // The reading line rests a third of the way down the window. On a tall window too little
+            // follows the post for its end to get that high, so the line makes up the shortfall by
+            // sliding down over the last stretch of scrolling.
+            const rest = Math.max(window.innerHeight * READING_LINE, MIN_READING_LINE);
+            const shortfall = Math.max(0, top + height - maxScroll - rest);
+            const remaining = Math.max(0, maxScroll - window.scrollY);
+            const line = window.scrollY + rest + Math.max(0, shortfall - remaining);
+            const progress = clamp((line - top) / height);
+
+            // Rounded down, so that 100% only shows once the whole post is above the line.
+            const percent = Math.floor(progress * 100);
+            const leftText = timeLeft((1 - progress) * minutes);
+
+            meter?.setAttribute('aria-valuenow', String(percent));
+
+            if (percentLabel) percentLabel.textContent = `${percent}%`;
+
+            if (leftLabel) leftLabel.textContent = leftText;
+
+            if (statusInfo) {
+                statusInfo.textContent = `${percent}%`;
+                statusInfo.dataset.left = leftText;
+            }
+
+            // The status line leaves once the end of the post is on screen, before it can cover the footer.
+            status?.toggleAttribute('data-done', top + height <= window.scrollY + window.innerHeight);
+
+            lane.forEach(({ item, link }, index) => {
+                const start = starts[index] ?? Infinity;
+                const end = starts[index + 1] ?? top + height;
+                const isLast = index === lane.length - 1;
+                // Nothing follows the last section, so it stays current once the post is read.
+                const state = line >= end && !isLast ? 'read' : line >= start ? 'here' : 'next';
+
+                item.dataset.state = state;
+
+                if (state === 'here') link?.setAttribute('aria-current', 'location');
+                else link?.removeAttribute('aria-current');
+            });
+
+            // The status line names the section being read, and the file before the first one.
+            const current = lane.findIndex(({ item }) => item.dataset.state === 'here');
+            const section = lane[current]?.link?.lastChild?.textContent?.trim();
+
+            if (statusFile) {
+                statusFile.textContent = section ? `/${String(current + 1).padStart(2, '0')} ${section}` : fileName;
+            }
+
+            if (viewport && strip.height > 0) {
+                const scale = strip.height / height;
+
+                viewport.style.height = `${window.innerHeight * scale}px`;
+                viewport.style.transform = `translateY(${(window.scrollY - top) * scale}px)`;
+            }
+
+            if (current !== drawn) {
+                drawn = current;
+                draw(current);
+            }
+        };
+
+        const measure = () => {
+            stale = false;
+            track?.style.setProperty('--post-height', `${body.offsetHeight * MAX_MAP_SCALE}px`);
+
+            const box = body.getBoundingClientRect();
+            const scrolled = window.scrollY;
+
+            const toMark = (rect: DOMRect, strong: boolean): Mark => ({
+                x: Math.max(0, rect.left - box.left),
+                y: rect.top - box.top,
+                w: Math.min(rect.width, box.width),
+                h: rect.height,
+                strong,
+            });
+
+            layout = {
+                top: box.top + scrolled,
+                height: box.height,
+                width: box.width,
+                starts: lane.map(({ heading }) =>
+                    heading ? heading.getBoundingClientRect().top + scrolled : Infinity,
+                ),
+                strip: { width: track?.clientWidth ?? 0, height: track?.clientHeight ?? 0 },
+                label: lane[0]?.item.offsetHeight ?? 0,
+            };
+            marks = [];
+            frames = [];
+
+            if (layout.strip.height > 0) {
+                const range = document.createRange();
+                const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+
+                frames = Array.from(body.querySelectorAll(FRAMES), (frame) =>
+                    toMark(frame.getBoundingClientRect(), false),
+                );
+
+                // One text node at a time: a range over an element also returns the boxes of its
+                // child elements, which would paint a list item or a quote as one solid block.
+                for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                    if (!node.textContent?.trim()) continue;
+
+                    const strong = Boolean(node.parentElement?.closest('h2, h3'));
+
+                    range.selectNodeContents(node);
+
+                    for (const rect of range.getClientRects()) {
+                        if (rect.width >= 2 && rect.height >= 6) marks.push(toMark(rect, strong));
+                    }
+                }
+
+                placeLabels();
+            }
+
+            drawn = undefined;
+            update();
+        };
+
+        const tick = () => {
+            pending = 0;
+
+            if (stale) measure();
+            else update();
+        };
+
+        /** One pass per frame. A pass that has to measure again also updates. */
+        const schedule = (remeasure: boolean) => {
+            stale ||= remeasure;
+            pending ||= requestAnimationFrame(tick);
+        };
+
+        if (track) {
+            const drag = { active: false, moved: false, startY: 0 };
+
+            const scrollToPointer = (clientY: number, immediate: boolean) => {
+                const box = track.getBoundingClientRect();
+                const target = layout.top + ((clientY - box.top) / box.height) * layout.height;
+
+                scrollToTarget(target - window.innerHeight / 2, { immediate });
+            };
+
+            track.addEventListener('pointerdown', (event) => {
+                if (event.button !== 0) return;
+
+                event.preventDefault();
+                track.setPointerCapture(event.pointerId);
+                drag.active = true;
+                drag.moved = false;
+                drag.startY = event.clientY;
+            });
+
+            track.addEventListener('pointermove', (event) => {
+                if (!drag.active) return;
+
+                if (!drag.moved && Math.abs(event.clientY - drag.startY) < 3) return;
+                drag.moved = true;
+                scrollToPointer(event.clientY, true);
+            });
+
+            track.addEventListener('pointerup', (event) => {
+                if (drag.active && !drag.moved) scrollToPointer(event.clientY, false);
+                drag.active = false;
+            });
+
+            track.addEventListener('pointercancel', () => {
+                drag.active = false;
+            });
+        }
+
+        window.addEventListener('scroll', () => schedule(false), { passive: true });
+        window.addEventListener('resize', () => schedule(true));
+
+        // Opening the section list on a narrow screen moves the post down without resizing it.
+        rail.querySelector('details')?.addEventListener('toggle', () => schedule(true));
+
+        // Late fonts and images resize the post and move its headings.
+        new ResizeObserver(() => schedule(true)).observe(body);
+        measure();
+    }
+</script>
