@@ -1,6 +1,6 @@
 import type { APIRoute, GetStaticPaths, InferGetStaticPropsType } from 'astro';
 import { getPosts, isoDate } from '../../lib/blog';
-import { withoutImports } from '../../lib/reading';
+import { postMarkdown } from '../../lib/postMarkdown';
 
 export const getStaticPaths = (async () => {
     const posts = await getPosts();
@@ -19,7 +19,7 @@ export const GET: APIRoute<Props> = ({ props: { post } }) => {
         `# ${title}`,
         `> ${description}`,
         facts.filter(Boolean).join('  \n'),
-        withoutImports(post.body ?? ''),
+        postMarkdown(post.body ?? ''),
     ];
 
     return new Response(`${markdown.join('\n\n')}\n`, { headers: { 'content-type': 'text/markdown; charset=utf-8' } });

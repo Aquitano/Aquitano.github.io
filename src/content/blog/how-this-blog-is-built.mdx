@@ -144,7 +144,7 @@ A pipeline that runs in one row or one column is put together from three compone
 The figure shows how the reading time in the post header is worked out. The build counts the words in the source of the post and leaves out imports, code fences, component tags and link targets.
 
 ```mdx
-<Figure caption="How the reading time is worked out at build time.">
+<Figure caption="The build counts words in prose and inline code, then divides by 220 to estimate reading time.">
     <Flow row>
         <Box title="post.mdx" note="the source" />
         <Arrow />
@@ -161,7 +161,7 @@ The figure shows how the reading time in the post header is worked out. The buil
 </Figure>
 ```
 
-<Figure caption="How the reading time is worked out at build time.">
+<Figure caption="The build counts words in prose and inline code, then divides by 220 to estimate reading time.">
     <Flow row>
         <Box title="post.mdx" note="the source" />
         <Arrow />
@@ -225,7 +225,7 @@ src/
 
 ## The reading rail
 
-The rail holds a progress meter and the section list. The publish date, the reading time and the word count sit in the post header. The browser multiplies the word count by the share of the post already read.
+The rail holds a progress meter and the section list. The publish date, reading time and word count sit in the post header. The meter shows the percentage of the article above the reading line and an estimate of the time left.
 
 The section list marks a section as current once its heading crosses a reading line. The line sits a third of the way down the window, and at least 150px from the top. The meter reports how much of the post lies above that line. Little content follows a post, so the page often ends before its last sections reach that line. The script measures the gap in pixels. Once that many pixels of scrolling are left, the line moves down the window one pixel for each pixel scrolled. At the bottom of the page the line has crossed the whole post.
 
@@ -239,18 +239,18 @@ const progress = clamp((line - top) / height);
 
 Each entry in the section list fills as the line crosses its section.
 
-On screens too narrow for the rail, the section list sits above the post, closed until it is opened.
+On screens too narrow for the rail, the section list sits above the post, closed until it is opened. The browser tracks scrolling for the meter only while the rail is visible.
 
 ## A Markdown copy for agents
 
-The project pages of this site each have a Markdown copy, and so do posts. A request for a post with `Accept: text/markdown` returns the Markdown copy of the post instead of the HTML, as in the sequence diagram above. The copy is the title, the description, the date and the tags, followed by the source of the post without its imports.
+The project pages of this site each have a Markdown copy, and so do posts. A request for a post with `Accept: text/markdown` returns its Markdown copy, as in the sequence diagram above. The copy includes the post metadata, prose and code samples. Mermaid figures include a fenced chart, and custom drawings use their captions.
 
 ```sh
 curl -H "Accept: text/markdown" \
     https://thomasbreindl.me/blog/how-this-blog-is-built
 ```
 
-An endpoint generates the copies from the same collection as the pages. The middleware works from a fixed route table, so each new post needs one line there. A test fails if the line is missing.
+An endpoint generates the copies from the same collection as the pages. The production build records the published blog routes for the middleware. Adding a post or marking it as a draft updates those routes on the next build.
 
 ## Left out
 

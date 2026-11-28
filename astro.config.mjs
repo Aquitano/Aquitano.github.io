@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -22,6 +23,20 @@ export default defineConfig({
             // Internal links have no trailing slash, and the sitemap and canonical URLs match them.
             serialize: (item) => ({ ...item, url: item.url.replace(/(?<=[^/:]\/.*)\/$/, '') }),
         }),
+        {
+            name: 'blog-markdown-routes',
+            hooks: {
+                'astro:build:done': async ({ pages }) => {
+                    const paths = pages.flatMap(({ pathname }) => {
+                        const path = pathname.replace(/\/$/, '');
+
+                        return path.startsWith('blog/') ? [`/${path}`] : [];
+                    });
+
+                    await writeFile(new URL('./.astro/blog-routes.json', import.meta.url), JSON.stringify(paths));
+                },
+            },
+        },
     ],
 
     prefetch: {
