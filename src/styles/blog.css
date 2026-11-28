@@ -44,14 +44,6 @@
     color: var(--muted);
 }
 
-/* Without scripts the sort button could not sort, so it reads as plain text. */
-@media (scripting: none) {
-    [data-posts-order] {
-        text-decoration: none;
-        pointer-events: none;
-    }
-}
-
 a.tag {
     transition: color 200ms;
 }

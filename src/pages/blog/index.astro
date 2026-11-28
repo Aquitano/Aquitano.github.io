@@ -40,10 +40,10 @@ const description = 'Notes on backend systems, distributed systems and the tools
                         {' '}
                         tagged <span class="text-fg" data-posts-tag />
                     </span>
-                    ,{' '}
                     <button
                         type="button"
-                        class="pressable touch-target cursor-pointer text-fg uppercase underline decoration-muted underline-offset-4 transition-colors duration-200 hover:decoration-accent"
+                        hidden
+                        class="pressable touch-target ml-2 cursor-pointer text-fg uppercase underline decoration-muted underline-offset-4 transition-colors duration-200 hover:decoration-accent"
                         data-posts-order
                     >
                         newest first
@@ -133,26 +133,35 @@ const description = 'Notes on backend systems, distributed systems and the tools
 
     const order = document.querySelector<HTMLButtonElement>('[data-posts-order]');
 
-    order?.addEventListener('click', () => {
-        list?.append(...Array.from(list.children).toReversed());
-        order.textContent = order.textContent?.trim() === 'newest first' ? 'oldest first' : 'newest first';
-    });
-
-    // A tag link is the index with ?tag=name. Tags get no pages of their own, because every page
-    // would need its own line in the middleware's route table.
     const tag = new URLSearchParams(location.search).get('tag');
 
-    if (list && tag) {
-        const rows = Array.from(list.querySelectorAll<HTMLLIElement>(':scope > li'));
-        const matching = rows.filter((row) => row.dataset.tags?.split(' ').includes(tag));
+    let visible = list?.childElementCount ?? 0;
 
-        for (const row of rows) row.hidden = !matching.includes(row);
+    if (list && tag) {
+        visible = 0;
+
+        for (const row of list.querySelectorAll<HTMLLIElement>(':scope > li')) {
+            row.hidden = !row.dataset.tags?.split(' ').includes(tag);
+
+            if (!row.hidden) visible++;
+        }
 
         show('[data-posts-tagged]');
         show('[data-posts-tag]', tag);
         show('[data-posts-all]');
-        show('[data-posts-count]', String(matching.length));
+        show('[data-posts-count]', String(visible));
 
-        if (matching.length === 0) show('[data-posts-none]');
+        if (visible === 0) show('[data-posts-none]');
+    }
+
+    if (list && order && visible > 1) {
+        order.hidden = false;
+        let newestFirst = true;
+
+        order.addEventListener('click', () => {
+            list.append(...Array.from(list.children).toReversed());
+            newestFirst = !newestFirst;
+            order.textContent = newestFirst ? 'newest first' : 'oldest first';
+        });
     }
 </script>
