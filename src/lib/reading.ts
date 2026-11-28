@@ -1,11 +1,10 @@
 import { mdxToMdast, type MdastNode } from 'satteri';
+import { wordsIn } from './words';
 
 const WORDS_PER_MINUTE = 220;
 
 function countWords(node: MdastNode): number {
-    if (node.type === 'text' || node.type === 'inlineCode') {
-        return node.value.match(/[\p{L}\p{N}][\p{L}\p{N}'’./-]*/gu)?.length ?? 0;
-    }
+    if (node.type === 'text' || node.type === 'inlineCode') return wordsIn(node.value);
 
     return 'children' in node ? node.children.reduce((total, child) => total + countWords(child), 0) : 0;
 }
