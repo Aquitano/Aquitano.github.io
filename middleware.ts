@@ -1,11 +1,8 @@
 import { next, rewrite } from '@vercel/functions';
-import blogPaths from './.astro/blog-routes.json';
 import { negotiateRequest } from './src/lib/contentNegotiation';
 
-const publishedPosts = new Set(blogPaths);
-
 export default function middleware(request: Request): Response {
-    return negotiateRequest(request, { next, rewrite }, publishedPosts);
+    return negotiateRequest(request, { next, rewrite });
 }
 
 export const config = {

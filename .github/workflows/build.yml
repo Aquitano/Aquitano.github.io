@@ -20,5 +20,5 @@ jobs:
             - uses: oven-sh/setup-bun@v2
             - name: Install deps
               run: bun install --frozen-lockfile
-            - run: bun run build
             - run: bun run check
+            - run: bun run build

@@ -250,7 +250,7 @@ curl -H "Accept: text/markdown" \
     https://thomasbreindl.me/blog/how-this-blog-is-built
 ```
 
-An endpoint generates the copies from the same collection as the pages. The production build records the published blog routes for the middleware. Adding a post or marking it as a draft updates those routes on the next build.
+An endpoint generates the copies from the same collection as the pages. The middleware rewrites any post URL to the Markdown file of the same name, so a new post needs no change there.
 
 ## Left out
 
