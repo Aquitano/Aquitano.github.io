@@ -1,3 +1,4 @@
+import { writeFile } from 'node:fs/promises';
 import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
@@ -14,7 +15,25 @@ export default defineConfig({
     },
 
     // Expressive Code attaches to the Markdown processor and has to be registered before mdx().
-    integrations: [expressiveCode(), mdx(), sitemap({ filter: (page) => !page.includes('/showcase/') })],
+    integrations: [
+        expressiveCode(),
+        mdx(),
+        sitemap({ filter: (page) => !page.includes('/showcase/') }),
+        {
+            name: 'blog-markdown-routes',
+            hooks: {
+                'astro:build:done': async ({ pages }) => {
+                    const paths = pages.flatMap(({ pathname }) => {
+                        const path = pathname.replace(/\/$/, '');
+
+                        return path.startsWith('blog/') ? [`/${path}`] : [];
+                    });
+
+                    await writeFile(new URL('./.astro/blog-routes.json', import.meta.url), JSON.stringify(paths));
+                },
+            },
+        },
+    ],
 
     prefetch: {
         prefetchAll: true,

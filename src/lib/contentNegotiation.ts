@@ -21,11 +21,10 @@ const MARKDOWN = 'text/markdown';
 
 const VARY = 'Accept, Accept-Encoding';
 
-export const markdownRoutes = new Map<string, string>([
+const markdownRoutes = new Map<string, string>([
     ['/', '/index.md'],
     ['/privacy', '/privacy.md'],
     ['/blog', '/blog.md'],
-    ['/blog/how-this-blog-is-built', '/blog/how-this-blog-is-built.md'],
     ['/work/aqt-sync', '/work/aqt-sync.md'],
     ['/work/aqt-health', '/work/aqt-health.md'],
     ['/work/chill-flow', '/work/chill-flow.md'],
@@ -140,7 +139,11 @@ const notAcceptable = (available: string): Response =>
         },
     });
 
-export function negotiateRequest(request: Request, operations: RoutingOperations): Response {
+export function negotiateRequest(
+    request: Request,
+    operations: RoutingOperations,
+    publishedPosts?: ReadonlySet<string>,
+): Response {
     if (request.method !== 'GET' && request.method !== 'HEAD') return operations.next();
 
     const { pathname } = new URL(request.url);
@@ -150,7 +153,10 @@ export function negotiateRequest(request: Request, operations: RoutingOperations
     // the direct Markdown sibling headers without invoking negotiation.
     if (pathname.split('/').at(-1)?.includes('.')) return operations.next();
 
-    const markdownAsset = markdownRoutes.get(normalizedPath);
+    const markdownAsset = publishedPosts?.has(normalizedPath)
+        ? `${normalizedPath}.md`
+        : markdownRoutes.get(normalizedPath);
+
     const isKnownHtmlRoute = Boolean(markdownAsset) || htmlOnlyRoutes.has(normalizedPath);
     const accept = request.headers.get('accept');
 

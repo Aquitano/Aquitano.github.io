@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { readdir, readFile } from 'node:fs/promises';
-import { markdownRoutes, negotiateRequest, parseAccept, preferredType } from '../src/lib/contentNegotiation';
-import vercelMiddleware from '../middleware';
+import { existsSync } from 'node:fs';
+import { readdir } from 'node:fs/promises';
+import { negotiateRequest, parseAccept, preferredType } from '../src/lib/contentNegotiation';
 
 const origin = 'https://thomasbreindl.me';
 
@@ -40,12 +40,24 @@ describe('Accept parsing', () => {
 });
 
 describe('response negotiation', () => {
-    test('uses Vercel’s official rewrite helper in the deployed middleware entrypoint', () => {
-        const response = vercelMiddleware(new Request(`${origin}/`, { headers: { accept: 'text/markdown' } }));
+    test.skipIf(!process.env.CI && !existsSync(new URL('../.astro/blog-routes.json', import.meta.url)))(
+        'the built middleware rewrites published blog URLs to their Markdown files',
+        async () => {
+            const { default: middleware } = await import('../middleware');
+            const files = await readdir(new URL('../dist/blog/', import.meta.url));
 
-        expect(response.headers.get('x-middleware-rewrite')).toBe(`${origin}/index.md`);
-        expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
-    });
+            for (const file of files.filter((name) => name.endsWith('.md'))) {
+                const url = new URL(`/blog/${file.slice(0, -3)}`, origin);
+                const response = middleware(new Request(url, { headers: { accept: 'text/markdown' } }));
+
+                expect(response.headers.get('x-middleware-rewrite')).toBe(`${url}.md`);
+                expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
+            }
+
+            const home = middleware(new Request(origin, { headers: { accept: 'text/markdown' } }));
+            expect(home.headers.get('x-middleware-rewrite')).toBe(`${origin}/index.md`);
+        },
+    );
 
     test('serves Markdown from a canonical URL with protocol headers', async () => {
         const response = negotiateRequest(
@@ -70,23 +82,19 @@ describe('response negotiation', () => {
         expect(response.headers.get('x-middleware-next')).toBe('1');
     });
 
-    test('routes the blog index and exactly the published posts to their generated Markdown copies', async () => {
-        const directory = new URL('../src/content/blog/', import.meta.url);
-        const files = (await readdir(directory)).filter((file) => file.endsWith('.mdx'));
+    test('offers Markdown for the index and published slugs, and returns 404 for unpublished slugs', () => {
+        const published = new Set(['/blog/second-post']);
 
-        const published = await Promise.all(
-            files.map(async (file) => {
-                const [, frontmatter = ''] = (await readFile(new URL(file, directory), 'utf8')).split('---');
+        const request = (path: string) =>
+            negotiateRequest(
+                new Request(origin + path, { headers: { accept: 'text/markdown' } }),
+                operations(),
+                published,
+            );
 
-                return /^draft:\s*true/m.test(frontmatter) ? [] : [`/blog/${file.replace(/\.mdx$/, '')}`];
-            }),
-        );
-
-        const routed = [...markdownRoutes].filter(([path]) => path.startsWith('/blog'));
-
-        expect(Object.fromEntries(routed)).toEqual(
-            Object.fromEntries(['/blog', ...published.flat()].map((path) => [path, `${path}.md`])),
-        );
+        expect(request('/blog').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog.md`);
+        expect(request('/blog/second-post/').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog/second-post.md`);
+        expect(request('/blog/draft').status).toBe(404);
     });
 
     test('returns a real Markdown 404 with recovery content for unknown paths', async () => {
