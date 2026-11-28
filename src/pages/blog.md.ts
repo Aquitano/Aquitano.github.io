@@ -4,9 +4,14 @@ import { getPosts, isoDate } from '../lib/blog';
 export const GET: APIRoute = async () => {
     const posts = await getPosts();
 
-    const entries = posts.map(
-        ({ id, data }) => `- [${data.title}](/blog/${id}.md) (${isoDate(data.date)}): ${data.description}`,
-    );
+    const entries = posts.map(({ id, data }) => {
+        const title = data.title
+            .replace(/[\\[\]`*_~<>&]/g, '\\$&')
+            .replace(/\s+/g, ' ')
+            .trim();
+
+        return `- [${title}](/blog/${encodeURIComponent(id)}.md) (${isoDate(data.date)}): ${data.description}`;
+    });
 
     const markdown = [
         '# Blog',

@@ -54,4 +54,37 @@ describe('reading stats', () => {
         const body = 'Café 𐐀\n\n<Figure caption="Build once.">\n    <BuildPipeline />\n</Figure>\n\nFin.';
         expect(postMarkdown(body)).toBe('Café 𐐀\n\nBuild once.\n\nFin.');
     });
+
+    test('exports one caption for a wide and narrow Diagram pair', () => {
+        const body =
+            '<Figure caption="The same diagram at two widths.">\n    <Diagram only="wide" />\n    <Diagram only="narrow" />\n</Figure>';
+
+        expect(postMarkdown(body)).toBe('The same diagram at two widths.');
+    });
+
+    test('drops MDX comments while keeping the surrounding Markdown and code examples', () => {
+        const body = 'Before{/* inline */}.\n\n{/* block */}\n\n~~~mdx\n{/* example */}\n~~~';
+        const markdown = postMarkdown(body);
+
+        expect(markdown).toStartWith('Before.');
+        expect(markdown).not.toContain('/* block */');
+        expect(markdown).toContain('~~~mdx\n{/* example */}\n~~~');
+    });
+
+    test('exports the cooked contents of a Mermaid template with escapes', () => {
+        const body = '<Figure><Mermaid chart={`sequenceDiagram\\nA->>B: Line \\\\ path`} /></Figure>';
+
+        expect(postMarkdown(body)).toBe('~~~mermaid\nsequenceDiagram\nA->>B: Line \\ path\n~~~');
+    });
+
+    test.each([
+        ['<Figure>\n    <BuildPipeline />\n</Figure>', '<Figure>'],
+        ['<Figure caption="   "><BuildPipeline /></Figure>', '<Figure>'],
+        ['<Figure caption="Two charts"><Diagram only="wide" /><Diagram only="wide" /></Figure>', '<Figure>'],
+        ['<Figure caption="Sequence"><Mermaid chart={chart} /></Figure>', '<Figure>'],
+        ['> <Figure caption="Diagram"><BuildPipeline /></Figure>', '<Figure>'],
+        ['<Table />', '<Table>'],
+    ])('rejects unsupported MDX instead of publishing incomplete Markdown (%s)', (body, element) => {
+        expect(() => postMarkdown(body, 'example.mdx')).toThrow(`example.mdx:1: Cannot export ${element}`);
+    });
 });

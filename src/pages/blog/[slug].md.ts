@@ -19,7 +19,7 @@ export const GET: APIRoute<Props> = ({ props: { post } }) => {
         `# ${title}`,
         `> ${description}`,
         facts.filter(Boolean).join('  \n'),
-        postMarkdown(post.body ?? ''),
+        postMarkdown(post.body ?? '', `${post.id}.mdx`),
     ];
 
     return new Response(`${markdown.join('\n\n')}\n`, { headers: { 'content-type': 'text/markdown; charset=utf-8' } });
