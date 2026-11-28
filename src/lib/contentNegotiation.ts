@@ -142,7 +142,7 @@ const notAcceptable = (available: string): Response =>
 export function negotiateRequest(
     request: Request,
     operations: RoutingOperations,
-    publishedPosts?: ReadonlySet<string>,
+    publishedPosts: ReadonlySet<string>,
 ): Response {
     if (request.method !== 'GET' && request.method !== 'HEAD') return operations.next();
 
@@ -153,7 +153,7 @@ export function negotiateRequest(
     // the direct Markdown sibling headers without invoking negotiation.
     if (pathname.split('/').at(-1)?.includes('.')) return operations.next();
 
-    const markdownAsset = publishedPosts?.has(normalizedPath)
+    const markdownAsset = publishedPosts.has(normalizedPath)
         ? `${normalizedPath}.md`
         : markdownRoutes.get(normalizedPath);
 

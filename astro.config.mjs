@@ -26,7 +26,7 @@ export default defineConfig({
                     const paths = pages.flatMap(({ pathname }) => {
                         const path = pathname.replace(/\/$/, '');
 
-                        return path.startsWith('blog/') ? [`/${path}`] : [];
+                        return path.startsWith('blog/') ? [encodeURI(`/${path}`)] : [];
                     });
 
                     await writeFile(new URL('./.astro/blog-routes.json', import.meta.url), JSON.stringify(paths));
