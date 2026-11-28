@@ -6,11 +6,19 @@ const NAV = [
     { label: 'Blog', href: '/blog' },
     { label: 'Contact', href: '/#contact' },
 ];
+
+const frosted = /^\/blog(?:\/|$)/.test(Astro.url.pathname);
 ---
 
 <header
     data-header
-    class="fixed inset-x-0 top-0 z-50 border-b border-transparent bg-transparent mix-blend-difference backdrop-blur-none transition-[background-color,border-color,backdrop-filter] duration-300"
+    data-header-frosted={frosted ? '' : undefined}
+    class:list={[
+        'fixed inset-x-0 top-0 z-50 border-b',
+        frosted
+            ? 'border-line/70 bg-bg/95 backdrop-blur-md'
+            : 'border-transparent bg-transparent mix-blend-difference backdrop-blur-none transition-[background-color,border-color,backdrop-filter] duration-300',
+    ]}
 >
     <div
         data-header-inner
@@ -52,14 +60,19 @@ const NAV = [
     const inner = document.querySelector<HTMLElement>('[data-header-inner]');
 
     if (header && inner) {
+        const alwaysFrosted = header.hasAttribute('data-header-frosted');
+
         const apply = (scrolled: boolean) => {
-            header.classList.toggle('border-line/70', scrolled);
-            header.classList.toggle('bg-bg/65', scrolled);
-            header.classList.toggle('backdrop-blur-md', scrolled);
-            header.classList.toggle('border-transparent', !scrolled);
-            header.classList.toggle('bg-transparent', !scrolled);
-            header.classList.toggle('backdrop-blur-none', !scrolled);
-            header.classList.toggle('mix-blend-difference', !scrolled);
+            if (!alwaysFrosted) {
+                header.classList.toggle('border-line/70', scrolled);
+                header.classList.toggle('bg-bg/65', scrolled);
+                header.classList.toggle('backdrop-blur-md', scrolled);
+                header.classList.toggle('border-transparent', !scrolled);
+                header.classList.toggle('bg-transparent', !scrolled);
+                header.classList.toggle('backdrop-blur-none', !scrolled);
+                header.classList.toggle('mix-blend-difference', !scrolled);
+            }
+
             inner.classList.toggle('py-3', scrolled);
             inner.classList.toggle('md:py-3.5', scrolled);
             inner.classList.toggle('py-4', !scrolled);
