@@ -69,6 +69,15 @@ describe('response negotiation', () => {
         expect(response.headers.get('x-middleware-next')).toBe('1');
     });
 
+    test('rewrites the blog index and any post URL to its Markdown copy', () => {
+        const request = (path: string) =>
+            negotiateRequest(new Request(origin + path, { headers: { accept: 'text/markdown' } }), operations());
+
+        expect(request('/blog').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog.md`);
+        expect(request('/blog/some-post/').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog/some-post.md`);
+        expect(request('/blog/some-post/extra').status).toBe(404);
+    });
+
     test('returns a real Markdown 404 with recovery content for unknown paths', async () => {
         const response = negotiateRequest(
             new Request(`${origin}/definitely-missing`, { headers: { accept: 'text/markdown' } }),

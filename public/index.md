@@ -25,6 +25,10 @@ Thomas Breindl is a software engineer and computer science student in Passau, Ge
 - [BetterGaming](/work/bettergaming): PHP/MySQL e-commerce application with live search.
 - [Griffin Energy](/work/griffin-energy): brand, packaging, 3D rendering, and responsive frontend concept.
 
+## Writing
+
+- [Blog](/blog.md): technical posts, each with a Markdown copy at `/blog/<slug>.md`.
+
 ## Trust and contact
 
 - [About](/about.md)

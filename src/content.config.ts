@@ -22,9 +22,20 @@ const work = defineCollection({
         }),
 });
 
+const blog = defineCollection({
+    loader: glob({ pattern: '*.mdx', base: './src/content/blog' }),
+    schema: z.strictObject({
+        title: z.string(),
+        description: z.string(),
+        date: z.coerce.date(),
+        tags: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).default([]),
+        draft: z.boolean().default(false),
+    }),
+});
+
 // Reads the agent-facing Markdown in public/ so the HTML page and /privacy.md share one source.
 const legal = defineCollection({
     loader: glob({ pattern: 'privacy.md', base: './public' }),
 });
 
-export const collections = { work, legal };
+export const collections = { work, blog, legal };

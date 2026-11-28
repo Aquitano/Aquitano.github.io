@@ -39,7 +39,8 @@
 
 /* Fontsource's latin files trimmed to the axis ranges the site uses (90 + 23KB down to 59 + 17KB) with
    `fonttools varLib.instancer`: Archivo to wght=400:800 wdth=100:125, Geist Mono to wght=400:700.
-   Only the latin subset ships: Archivo's other subsets cover no character the site uses. */
+   Only the latin subset ships: Archivo's other subsets cover no character the site uses.
+   Blog posts add Geist Mono's box-drawing subset, declared in post.css. */
 @font-face {
     font-family: 'Archivo Variable';
     font-style: normal;

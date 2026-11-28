@@ -13,6 +13,7 @@ export interface Props {
     description?: string;
     ogTitle?: string;
     image?: { src: string; alt: string };
+    article?: { title: string; publishedTime: Date; tags: string[] };
     noindex?: boolean;
 }
 
@@ -34,6 +35,7 @@ const {
     description = 'Software engineer and CS student in Passau, Germany. Backend systems, data pipelines and distributed systems in Go, Java and Kotlin.',
     ogTitle,
     image,
+    article,
     noindex = false,
 } = Astro.props;
 
@@ -84,6 +86,18 @@ const jsonLd = {
                 '@id': personID,
             },
         },
+        ...(article
+            ? [
+                  {
+                      '@type': 'BlogPosting',
+                      headline: article.title,
+                      description,
+                      datePublished: article.publishedTime.toISOString(),
+                      url: canonicalURL.toString(),
+                      author: { '@id': personID },
+                  },
+              ]
+            : []),
     ],
 };
 
@@ -113,7 +127,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             openGraph={{
                 basic: {
                     title: ogTitle ?? title,
-                    type: 'website',
+                    type: article ? 'article' : 'website',
                     image: ogImageURL.toString(),
                     url: canonicalURL.toString(),
                 },
@@ -124,6 +138,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
                 },
                 image: {
                     alt: ogImageAlt,
+                },
+                article: article && {
+                    publishedTime: article.publishedTime.toISOString(),
+                    authors: [homeURL.toString()],
+                    tags: article.tags,
                 },
             }}
             twitter={{

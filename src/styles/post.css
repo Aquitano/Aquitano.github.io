@@ -1,0 +1,1066 @@
+/* Post page styles. Rendered Markdown carries no classes, so the post body is styled by element. */
+
+/* Box-drawing and block characters for ASCII diagrams and `tree` output. Fetched only by pages that use them.
+   The file is the unmodified symbols2 subset from @fontsource-variable/geist-mono 5.3.0. */
+@font-face {
+    font-family: 'Geist Mono Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 100 900;
+    src: url('../assets/fonts/geist-mono-symbols.woff2') format('woff2-variations');
+    unicode-range: U+2500-259F;
+}
+
+/* Rail: reading meter and section lane */
+
+.post-rail {
+    --progress: 0;
+    font-family: var(--font-mono);
+}
+
+.post-rail-head {
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+/* Below the rail's breakpoint only the closed section list is left of it, and a post without sections leaves no gap. */
+@media (width < 64rem) {
+    .post-rail {
+        display: contents;
+    }
+
+    .post-meter,
+    .post-toc {
+        display: none;
+    }
+}
+
+@media (width >= 64rem) {
+    .post-rail {
+        position: sticky;
+        top: 7rem;
+        align-self: start;
+        max-width: 17rem;
+        max-height: calc(100svh - 8.5rem);
+        /* Room for the current marker's ring and for focus rings, which the scroll container would otherwise clip. */
+        margin-inline: -6px;
+        padding-inline: 6px;
+        overflow-y: auto;
+        scrollbar-width: thin;
+        scrollbar-color: var(--line) transparent;
+    }
+
+    .post-toc {
+        margin-top: 2.25rem;
+    }
+
+    .post-contents {
+        display: none;
+    }
+}
+
+.post-meter {
+    font-size: 0.75rem;
+    line-height: 1.7;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+}
+
+.post-meter [data-post-percent] {
+    color: var(--fg);
+}
+
+/* One gradient, cut into cells by the mask. */
+.post-meter-bar {
+    height: 0.55rem;
+    margin-bottom: 0.65rem;
+    background: linear-gradient(to right, var(--fg) calc(var(--progress) * 100%), var(--line) 0);
+    mask-image: repeating-linear-gradient(to right, #000 0 5px, transparent 5px 8px);
+}
+
+.post-lane {
+    padding-top: 1.1rem;
+    font-size: 0.78125rem;
+    line-height: 1.5;
+}
+
+.post-lane li {
+    --fill: 0;
+    position: relative;
+    padding: 0 0 0.9rem 1.5rem;
+}
+
+.post-lane li::before {
+    content: '';
+    position: absolute;
+    top: 0.75em;
+    bottom: -0.75em;
+    left: 3px;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--fg) calc(var(--fill) * 100%), var(--line) 0);
+}
+
+.post-lane li:last-child::before {
+    bottom: 0;
+}
+
+.post-lane li::after {
+    content: '';
+    position: absolute;
+    top: calc(0.75em - 3.5px);
+    left: 0;
+    width: 7px;
+    height: 7px;
+    border: 1px solid var(--muted);
+    background: var(--bg);
+    transition:
+        background-color 200ms,
+        border-color 200ms,
+        box-shadow 200ms;
+}
+
+.post-lane li[data-state='read']::after {
+    border-color: var(--fg);
+    background: var(--fg);
+}
+
+.post-lane li[data-state='here']::after {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.post-lane a {
+    display: block;
+    color: color-mix(in srgb, var(--fg) 72%, var(--bg));
+    transition: color 200ms;
+}
+
+.post-lane li[data-state='read'] a {
+    color: var(--muted);
+}
+
+.post-lane li[data-state='here'] a {
+    color: var(--fg);
+}
+
+.post-lane a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+}
+
+/* Section list for screens too narrow for the rail, closed until it is opened. */
+.post-contents {
+    border-bottom: 1px dotted color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+.post-contents summary {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0.9rem 0;
+    list-style: none;
+    cursor: pointer;
+}
+
+.post-contents summary::-webkit-details-marker {
+    display: none;
+}
+
+.post-contents summary::after {
+    content: '[+]';
+    content: '[+]' / '';
+    color: var(--fg);
+}
+
+.post-contents[open] summary::after {
+    content: '[-]';
+    content: '[-]' / '';
+}
+
+.post-contents summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.post-contents ol {
+    padding-bottom: 0.4rem;
+    counter-reset: entry;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+}
+
+.post-contents a {
+    display: flex;
+    gap: 1.5ch;
+    padding: 0.75rem 0;
+    counter-increment: entry;
+    color: var(--fg);
+}
+
+.post-contents a::before {
+    content: counter(entry, decimal-leading-zero);
+    content: counter(entry, decimal-leading-zero) / '';
+    color: var(--muted);
+}
+
+/* Without scripts the meter would sit at 0% for good. */
+@media (scripting: none) {
+    .post-meter {
+        display: none;
+    }
+}
+
+/* Post body */
+
+.post-body {
+    max-width: 46rem;
+    counter-reset: section figure;
+    font-size: 1.0625rem;
+    line-height: 1.75;
+    color: color-mix(in srgb, var(--fg) 86%, var(--bg));
+}
+
+@media (min-width: 768px) {
+    .post-body {
+        font-size: 1.125rem;
+        line-height: 1.7;
+    }
+}
+
+.post-body > * + * {
+    margin-top: 1.5rem;
+}
+
+/* Prose keeps to a reading measure. Code, figures and tables use the full column. */
+.post-body > :is(p, ul, ol, blockquote, h3) {
+    max-width: 37rem;
+}
+
+.post-body :is(h2, h3) {
+    scroll-margin-top: 6.5rem;
+    font-family: var(--font-mono);
+    color: var(--fg);
+}
+
+.post-body h2 {
+    --number: 2.5rem;
+    margin-top: clamp(3.25rem, 7vw, 4.75rem);
+    /* A hanging indent, so that a wrapped line starts under the title and not under the number. */
+    padding-left: var(--number);
+    text-indent: calc(-1 * var(--number));
+    overflow-x: clip;
+    counter-increment: section;
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-wrap: balance;
+}
+
+.post-body > h2:first-child {
+    margin-top: 0;
+}
+
+.post-body h2::before {
+    content: '/' counter(section, decimal-leading-zero);
+    content: '/' counter(section, decimal-leading-zero) / '';
+    display: inline-block;
+    width: var(--number);
+    text-indent: 0;
+    font-size: 0.6875rem;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+}
+
+/* A rule over what is left of the heading's last line. The negative margin lets the full-width rule
+   stay on that line, and the heading clips what sticks out. */
+.post-body h2::after {
+    content: '';
+    display: inline-block;
+    width: 100%;
+    height: 1px;
+    margin: 0 -100% 0 1rem;
+    text-indent: 0;
+    vertical-align: 0.35em;
+    background: var(--line);
+}
+
+.post-body h2 code {
+    text-transform: none;
+}
+
+.post-body h3 {
+    margin-top: 2.75rem;
+    /* The same hanging indent as the section headings, by the width of the "# " in front. */
+    padding-left: 2ch;
+    text-indent: -2ch;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.5;
+}
+
+.post-body h3::before {
+    content: '# ';
+    content: '# ' / '';
+    color: var(--muted);
+}
+
+@media (min-width: 768px) {
+    .post-body h2 {
+        font-size: 1.25rem;
+    }
+
+    .post-body h3 {
+        font-size: 1.0625rem;
+    }
+}
+
+.post-body :is(h2, h3) + * {
+    margin-top: 1.15rem;
+}
+
+.post-body strong {
+    font-weight: 600;
+    color: var(--fg);
+}
+
+.post-body a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: var(--muted);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color 200ms;
+}
+
+.post-body a:hover {
+    text-decoration-color: var(--accent);
+}
+
+.post-body :not(pre) > code {
+    padding: 0.12em 0.4em;
+    border: 1px solid var(--line);
+    background: var(--bg-raise);
+    font-family: var(--font-mono);
+    font-size: 0.82em;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+}
+
+.post-body :is(ul, ol) {
+    display: grid;
+    gap: 0.6rem;
+}
+
+.post-body li {
+    position: relative;
+    padding-left: 1.75rem;
+}
+
+.post-body li > :is(ul, ol) {
+    margin-top: 0.6rem;
+}
+
+.post-body ul > li::before {
+    content: '';
+    position: absolute;
+    top: calc(0.875em - 2.5px);
+    left: 0.3rem;
+    width: 5px;
+    height: 5px;
+    background: var(--muted);
+}
+
+.post-body ol {
+    counter-reset: step;
+}
+
+.post-body ol > li {
+    counter-increment: step;
+}
+
+.post-body ol > li::before {
+    content: counter(step, decimal-leading-zero);
+    position: absolute;
+    top: 0.42em;
+    left: 0;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    line-height: 1.75;
+    color: var(--muted);
+}
+
+.post-body blockquote {
+    padding-left: 1.25rem;
+    border-left: 1px solid var(--accent);
+    color: color-mix(in srgb, var(--fg) 72%, var(--bg));
+}
+
+.post-body blockquote > * + * {
+    margin-top: 1rem;
+}
+
+.post-body hr {
+    margin-block: 3rem;
+    border: 0;
+    border-top: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+.post-body img {
+    max-width: 100%;
+    height: auto;
+}
+
+.post-table {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+
+.post-body table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9375rem;
+    line-height: 1.6;
+}
+
+.post-body th {
+    padding: 0 1.5rem 0.65rem 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-align: left;
+    text-transform: uppercase;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.post-body td {
+    padding: 0.7rem 1.5rem 0.7rem 0;
+    border-bottom: 1px dotted color-mix(in srgb, var(--muted) 50%, transparent);
+    vertical-align: baseline;
+}
+
+.post-body :is(th, td):last-child {
+    padding-right: 0;
+}
+
+.post-body td:first-child {
+    color: var(--fg);
+}
+
+.post-body td code {
+    white-space: nowrap;
+}
+
+/* Expressive Code draws the code frame. These rules fit it to the page. */
+
+.post-body .expressive-code {
+    margin-block: 1.75rem;
+}
+
+/* Code is a step larger where the column has room for it. */
+@media (min-width: 1024px) {
+    .post-body .expressive-code {
+        --ec-codeFontSize: 0.875rem;
+        --ec-uiFontSize: 0.75rem;
+    }
+}
+
+.post-body .expressive-code .frame {
+    --bar: 1.6875rem;
+}
+
+/* The bar grows with its larger label. */
+@media (min-width: 1024px) {
+    .post-body .expressive-code .frame {
+        --bar: 1.8125rem;
+    }
+}
+
+/* A taller bar gives a finger a copy button it can hit. */
+@media (pointer: coarse) {
+    .post-body .expressive-code .frame {
+        --bar: 2.5rem;
+    }
+}
+
+.post-body .expressive-code .frame .header {
+    min-height: var(--bar);
+    /* Keeps a long file name clear of the copy button. */
+    padding-inline-end: var(--bar);
+    letter-spacing: 0.06em;
+}
+
+.post-body .expressive-code .frame.has-title .title {
+    display: flex;
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* A frame without a title still gets a bar, so every block has its copy button in the same place.
+   The bar names the language, which only the <pre> knows, so the label is drawn from there. */
+.post-body .expressive-code .frame:not(.has-title, .is-terminal) .header {
+    display: block;
+    border: 1px solid var(--line);
+    background: var(--bg-raise);
+}
+
+.post-body .expressive-code .frame:not(.has-title, .is-terminal) pre {
+    border-top: 0;
+}
+
+.post-body .expressive-code .frame:not(.has-title, .is-terminal) pre::before {
+    content: attr(data-language);
+    position: absolute;
+    top: 0;
+    left: calc(1px + var(--ec-uiPadInl));
+    /* Above the bar, which Expressive Code lifts to z-index 1. */
+    z-index: 2;
+    font-family: var(--font-mono);
+    font-size: var(--ec-uiFontSize);
+    line-height: var(--bar);
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+/* A terminal frame swaps Expressive Code's window dots for a prompt, and names itself when it has no title. */
+.post-body .expressive-code .frame.is-terminal .header {
+    justify-content: flex-start;
+    gap: 1ch;
+    /* No padding above and below, so that every kind of frame has a bar of the same height. */
+    padding-block: 0;
+    padding-inline-start: var(--ec-uiPadInl);
+}
+
+.post-body .expressive-code .frame.is-terminal .header::before {
+    content: '$';
+    content: '$' / '';
+    position: static;
+    width: auto;
+    height: auto;
+    background: none;
+    mask-image: none;
+    line-height: inherit;
+    opacity: 1;
+    color: var(--accent);
+}
+
+/* Expressive Code already names the frame for screen readers. */
+.post-body .expressive-code .frame.is-terminal .title:empty::before {
+    content: 'terminal';
+    content: 'terminal' / '';
+}
+
+/* The copy button sits in the bar of every frame, where it can't cover code. */
+.post-body .expressive-code .frame .copy {
+    inset-block-start: 1px;
+    inset-inline-end: 1px;
+}
+
+.post-body .expressive-code .frame .copy button {
+    width: calc(var(--bar) - 2px);
+    height: calc(var(--bar) - 2px);
+    border-radius: 0;
+    /* Transparent, so that the button does not cover the line under the bar. */
+    background: none;
+    opacity: 0.75;
+}
+
+/* Expressive Code keeps room on the first line for a button over the code. Here the button is in the bar. */
+.post-body .expressive-code :nth-child(1 of .ec-line) .code {
+    padding-inline-end: var(--ec-codePadInl);
+}
+
+.post-body .expressive-code .frame .copy button:is(:hover, :focus-visible) {
+    opacity: 1;
+}
+
+.post-body .expressive-code .frame .copy button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+/* Keeps the icon at one size whatever the height of the bar. */
+.post-body .expressive-code .frame .copy button::after {
+    margin: calc((var(--bar) - 2px - 0.9625rem) / 2);
+}
+
+.post-body .expressive-code .frame .copy .feedback {
+    border-radius: 0;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.post-body .expressive-code .frame .copy .feedback::after {
+    display: none;
+}
+
+/* Geist Mono's box-drawing glyphs are about 1.3em tall. Lines shorter than that, on whole pixels (16px at
+   13px type, 17px at 14px), let the vertical strokes of a file listing join up. Wrapped text is prose
+   and keeps the normal line height. */
+.post-body .expressive-code pre[data-language='text']:not(.wrap) {
+    --ec-codeLineHt: calc(16 / 13);
+}
+
+@media (min-width: 1024px) {
+    .post-body .expressive-code pre[data-language='text']:not(.wrap) {
+        --ec-codeLineHt: calc(17 / 14);
+    }
+}
+
+/* Figures */
+
+.post-figure {
+    margin-block: clamp(2rem, 5vw, 2.75rem);
+}
+
+.post-figure-frame {
+    position: relative;
+    border: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
+}
+
+/* Corner ticks drawn over the border. */
+.post-figure-frame::before {
+    --tick: 9px;
+    --ink: linear-gradient(var(--muted) 0 0);
+    content: '';
+    position: absolute;
+    inset: -1px;
+    pointer-events: none;
+    background:
+        var(--ink) top left / var(--tick) 1px,
+        var(--ink) top left / 1px var(--tick),
+        var(--ink) top right / var(--tick) 1px,
+        var(--ink) top right / 1px var(--tick),
+        var(--ink) bottom left / var(--tick) 1px,
+        var(--ink) bottom left / 1px var(--tick),
+        var(--ink) bottom right / var(--tick) 1px,
+        var(--ink) bottom right / 1px var(--tick);
+    background-repeat: no-repeat;
+}
+
+.post-figure-scroll {
+    padding: clamp(0.75rem, 3vw, 1.75rem);
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+}
+
+:is(.post-figure-scroll, .post-table):focus-visible {
+    outline-offset: -2px;
+}
+
+/* A figure wider than the column says so. Half a diagram on a phone looks finished otherwise. */
+.post-figure-frame:has([data-overflows])::after {
+    content: 'scroll →';
+    content: 'scroll →' / '';
+    position: absolute;
+    top: 0.3rem;
+    right: 0.7rem;
+    font-family: var(--font-mono);
+    font-size: 0.625rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+    pointer-events: none;
+}
+
+/* The hint fades out over the first stretch of sideways scrolling. */
+@supports (animation-timeline: scroll()) {
+    .post-figure-frame {
+        timeline-scope: --figure-scroll;
+    }
+
+    .post-figure-scroll {
+        scroll-timeline: --figure-scroll inline;
+    }
+
+    .post-figure-frame:has([data-overflows])::after {
+        animation: figure-hint-out linear both;
+        animation-timeline: --figure-scroll;
+        animation-range: 0 3rem;
+    }
+}
+
+@keyframes figure-hint-out {
+    to {
+        opacity: 0;
+    }
+}
+
+.post-figure figcaption {
+    display: flex;
+    counter-increment: figure;
+    align-items: baseline;
+    gap: 1.5ch;
+    margin-top: 0.85rem;
+    font-family: var(--font-mono);
+    font-size: 0.8125rem;
+    line-height: 1.65;
+    letter-spacing: 0;
+    color: var(--muted);
+}
+
+.post-figure figcaption::before {
+    content: 'Fig. ' counter(figure, decimal-leading-zero);
+    flex: none;
+    font-size: 0.6875rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+}
+
+@media (max-width: 639.98px) {
+    .post-figure figcaption {
+        flex-direction: column;
+        gap: 0.15rem;
+    }
+}
+
+/* Every kind of diagram draws its lines in one grey. */
+.ascii-art,
+.diagram,
+.diagram-defs,
+.mermaid,
+.flow {
+    --stroke: color-mix(in srgb, var(--fg) 78%, var(--bg));
+    --zone: color-mix(in srgb, var(--muted) 60%, var(--bg));
+}
+
+.ascii-art {
+    width: max-content;
+    margin-inline: auto;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    /* 15px lines at 12px type are shorter than the box-drawing glyphs, about 1.3em, so vertical strokes join up. */
+    line-height: 1.25;
+    color: var(--fg);
+}
+
+/* A step smaller on a phone, where a 49-column sequence diagram then fits a 390px window. */
+@media (max-width: 639.98px) {
+    .ascii-art {
+        font-size: 0.6875rem;
+        line-height: calc(14 / 11);
+    }
+}
+
+.ascii-line {
+    color: var(--stroke);
+}
+
+/* Hand-drawn SVG diagrams. Shapes and labels opt into the house style by class. */
+
+.diagram,
+.mermaid {
+    display: block;
+    width: 100%;
+    max-width: var(--diagram-width);
+    /* Below this the labels get too small to read, so the figure scrolls sideways instead. */
+    min-width: min(34rem, var(--diagram-width));
+    height: auto;
+    margin-inline: auto;
+    font-family: var(--font-mono);
+}
+
+.diagram {
+    font-size: 12px;
+}
+
+/* A figure can hold two drawings of one diagram, a wide one and a narrow one for phones. */
+.diagram[data-only='narrow'] {
+    min-width: 0;
+}
+
+@media (min-width: 640px) {
+    .diagram[data-only='narrow'] {
+        display: none;
+    }
+}
+
+@media (max-width: 639.98px) {
+    .diagram[data-only='wide'] {
+        display: none;
+    }
+}
+
+.diagram text {
+    fill: var(--fg);
+}
+
+.diagram .box {
+    fill: var(--bg);
+    stroke: var(--stroke);
+    stroke-width: 1.25;
+}
+
+.diagram .zone {
+    fill: none;
+    stroke: var(--zone);
+    stroke-width: 1;
+}
+
+.diagram .dashed {
+    stroke-dasharray: 4 4;
+}
+
+.diagram .edge {
+    fill: none;
+    stroke: var(--stroke);
+    stroke-width: 1.25;
+}
+
+.diagram .edge.quiet {
+    stroke: var(--muted);
+    stroke-dasharray: 4 4;
+}
+
+/* The arrowhead markers sit in one hidden SVG on the post page, outside any drawing.
+   The page also sets `marker-end` on the edges, next to the markers. */
+.diagram-defs {
+    position: absolute;
+}
+
+.arrowhead {
+    fill: var(--stroke);
+}
+
+.arrowhead.quiet {
+    fill: var(--muted);
+}
+
+.diagram .t-strong {
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.diagram .t-muted {
+    fill: var(--muted);
+}
+
+.diagram .t-label {
+    fill: var(--muted);
+    font-size: 10.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.diagram .mid {
+    text-anchor: middle;
+}
+
+.diagram .end {
+    text-anchor: end;
+}
+
+/* Mermaid drawn as SVG. The library's own style block is removed at build time, so its variables are set here. */
+
+.mermaid {
+    --_text: var(--fg);
+    --_text-sec: var(--muted);
+    --_text-muted: var(--muted);
+    --_text-faint: var(--muted);
+    --_line: var(--stroke);
+    --_arrow: var(--stroke);
+    --_node-fill: var(--bg);
+    --_node-stroke: var(--stroke);
+    --_group-fill: transparent;
+    --_group-hdr: transparent;
+    --_inner-stroke: transparent;
+    --_key-badge: var(--bg-raise);
+}
+
+.mermaid :is(.node, .actor) > :is(rect, polygon, circle, ellipse, path),
+.mermaid :is(.edge, .message line) {
+    stroke-width: 1.25;
+}
+
+.mermaid .node text {
+    font-weight: 700;
+}
+
+.mermaid .subgraph rect {
+    stroke: var(--zone);
+}
+
+.mermaid .subgraph text {
+    font-weight: 400;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+/* A label on an edge sits on a patch in the colour of the figure, which hides the line behind it.
+   A message label in a sequence diagram has no patch, so it gets an outline in that colour instead. */
+.mermaid .edge-label rect {
+    fill: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
+}
+
+.mermaid .message text {
+    paint-order: stroke;
+    stroke: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
+    stroke-width: 5px;
+    stroke-linejoin: round;
+}
+
+/* Diagrams put together from Flow, Box and Arrow. */
+
+.flow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: var(--muted);
+}
+
+.flow-zone {
+    position: relative;
+    padding: 2.4rem 0.9rem 0.9rem;
+    border: 1px solid var(--zone);
+}
+
+.flow-label {
+    position: absolute;
+    top: 0.6rem;
+    left: 0.9rem;
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+}
+
+.flow-box {
+    display: grid;
+    min-width: 9.5rem;
+    padding: 0.65rem 1.1rem;
+    border: 1.25px solid var(--stroke);
+    background: var(--bg);
+    text-align: center;
+    text-wrap: balance;
+}
+
+.flow-box strong {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: var(--fg);
+}
+
+/* An arrow is a line with a head at its end. It has no width of its own in a column, so the line
+   stays centred under the box above, and the label hangs beside it. */
+.flow-arrow {
+    position: relative;
+    flex: none;
+    width: 0;
+    min-height: 2.5rem;
+    color: var(--stroke);
+}
+
+.flow-arrow span {
+    position: absolute;
+    top: 50%;
+    left: 0.9rem;
+    translate: 0 -50%;
+    white-space: nowrap;
+    color: var(--muted);
+}
+
+.flow-arrow::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-left: 1.25px solid;
+}
+
+.flow-arrow::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    translate: calc(-50% + 0.625px) 0;
+    border: 4px solid transparent;
+    border-top: 7px solid;
+    border-bottom: 0;
+}
+
+/* In a row the same arrow points right, with its label above the line. */
+@media (min-width: 768px) {
+    .flow-row {
+        flex-direction: row;
+        align-items: center;
+    }
+
+    .flow-row > .flow-arrow {
+        display: grid;
+        place-items: center;
+        width: auto;
+        min-width: 2.75rem;
+        min-height: 0.75rem;
+        padding-inline: 0.75rem;
+    }
+
+    .flow-row > .flow-arrow span {
+        position: static;
+        translate: 0 calc(-50% - 0.45rem);
+    }
+
+    .flow-row > .flow-arrow::before {
+        inset: 50% 0 auto;
+        translate: 0 -50%;
+        border-top: 1.25px solid;
+        border-left: 0;
+    }
+
+    .flow-row > .flow-arrow::after {
+        inset: 50% 0 auto auto;
+        translate: 0 -50%;
+        border: 4px solid transparent;
+        border-right: 0;
+        border-left: 7px solid;
+    }
+}
+
+/* End of post */
+
+.post-foot {
+    max-width: 46rem;
+    margin-top: clamp(3rem, 6vw, 4.5rem);
+}
+
+.post-neighbours {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-top: 2.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--line);
+}
+
+.post-neighbours > :last-child {
+    text-align: right;
+}
+
+.post-neighbour-title {
+    display: block;
+    margin-top: 0.5rem;
+    font-size: 1.125rem;
+    font-stretch: 125%;
+    font-weight: 800;
+    line-height: 1.1;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+    transition: color 200ms;
+}
+
+.post-neighbours a:hover .post-neighbour-title {
+    color: var(--accent);
+}
