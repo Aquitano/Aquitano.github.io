@@ -21,6 +21,8 @@ const MARKDOWN = 'text/markdown';
 
 const VARY = 'Accept, Accept-Encoding';
 
+const BLOG_POST = /^\/blog\/[^/]+$/;
+
 const markdownRoutes = new Map<string, string>([
     ['/', '/index.md'],
     ['/privacy', '/privacy.md'],
@@ -139,11 +141,7 @@ const notAcceptable = (available: string): Response =>
         },
     });
 
-export function negotiateRequest(
-    request: Request,
-    operations: RoutingOperations,
-    publishedPosts: ReadonlySet<string>,
-): Response {
+export function negotiateRequest(request: Request, operations: RoutingOperations): Response {
     if (request.method !== 'GET' && request.method !== 'HEAD') return operations.next();
 
     const { pathname } = new URL(request.url);
@@ -153,9 +151,10 @@ export function negotiateRequest(
     // the direct Markdown sibling headers without invoking negotiation.
     if (pathname.split('/').at(-1)?.includes('.')) return operations.next();
 
-    const markdownAsset = publishedPosts.has(normalizedPath)
-        ? `${normalizedPath}.md`
-        : markdownRoutes.get(normalizedPath);
+    // Every post has a Markdown copy next to it. A slug without a post rewrites to a missing file,
+    // which Vercel answers with its 404.
+    const markdownAsset =
+        markdownRoutes.get(normalizedPath) ?? (BLOG_POST.test(normalizedPath) ? `${normalizedPath}.md` : undefined);
 
     const isKnownHtmlRoute = Boolean(markdownAsset) || htmlOnlyRoutes.has(normalizedPath);
     const accept = request.headers.get('accept');

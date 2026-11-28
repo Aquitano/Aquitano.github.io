@@ -1,11 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { existsSync } from 'node:fs';
-import { readdir } from 'node:fs/promises';
 import { negotiateRequest, parseAccept, preferredType } from '../src/lib/contentNegotiation';
+import vercelMiddleware from '../middleware';
 
 const origin = 'https://thomasbreindl.me';
-
-const noPublishedPosts: ReadonlySet<string> = new Set();
 
 const operations = () => ({
     next: (init?: ResponseInit) =>
@@ -42,35 +39,17 @@ describe('Accept parsing', () => {
 });
 
 describe('response negotiation', () => {
-    test.skipIf(!process.env.CI && !existsSync(new URL('../.astro/blog-routes.json', import.meta.url)))(
-        'the built middleware rewrites published blog URLs to their Markdown files',
-        async () => {
-            const { default: middleware } = await import('../middleware');
-            const files = await readdir(new URL('../dist/blog/', import.meta.url), { withFileTypes: true });
-            const slugs = files.flatMap((file) => (file.isDirectory() ? [file.name] : [])).toSorted();
+    test('uses Vercel’s official rewrite helper in the deployed middleware entrypoint', () => {
+        const response = vercelMiddleware(new Request(`${origin}/`, { headers: { accept: 'text/markdown' } }));
 
-            expect(files.flatMap(({ name }) => (name.endsWith('.md') ? [name] : [])).toSorted()).toEqual(
-                slugs.map((slug) => `${slug}.md`),
-            );
-
-            for (const slug of ['', ...slugs]) {
-                const url = new URL(slug ? `/blog/${slug}` : '/blog', origin);
-                const response = middleware(new Request(url, { headers: { accept: 'text/markdown' } }));
-
-                expect(response.headers.get('x-middleware-rewrite')).toBe(`${url}.md`);
-                expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
-            }
-
-            const home = middleware(new Request(origin, { headers: { accept: 'text/markdown' } }));
-            expect(home.headers.get('x-middleware-rewrite')).toBe(`${origin}/index.md`);
-        },
-    );
+        expect(response.headers.get('x-middleware-rewrite')).toBe(`${origin}/index.md`);
+        expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
+    });
 
     test('serves Markdown from a canonical URL with protocol headers', async () => {
         const response = negotiateRequest(
             new Request(`${origin}/`, { headers: { accept: 'text/markdown' } }),
             operations(),
-            noPublishedPosts,
         );
 
         expect(response.status).toBe(200);
@@ -83,7 +62,6 @@ describe('response negotiation', () => {
         const response = negotiateRequest(
             new Request(`${origin}/`, { headers: { accept: 'text/html' } }),
             operations(),
-            noPublishedPosts,
         );
 
         expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
@@ -91,26 +69,19 @@ describe('response negotiation', () => {
         expect(response.headers.get('x-middleware-next')).toBe('1');
     });
 
-    test('offers Markdown for the index and published slugs, and returns 404 for unpublished slugs', () => {
-        const published = new Set(['/blog/second-post']);
-
+    test('rewrites the blog index and any post URL to its Markdown copy', () => {
         const request = (path: string) =>
-            negotiateRequest(
-                new Request(origin + path, { headers: { accept: 'text/markdown' } }),
-                operations(),
-                published,
-            );
+            negotiateRequest(new Request(origin + path, { headers: { accept: 'text/markdown' } }), operations());
 
         expect(request('/blog').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog.md`);
-        expect(request('/blog/second-post/').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog/second-post.md`);
-        expect(request('/blog/draft').status).toBe(404);
+        expect(request('/blog/some-post/').headers.get('x-middleware-rewrite')).toBe(`${origin}/blog/some-post.md`);
+        expect(request('/blog/some-post/extra').status).toBe(404);
     });
 
     test('returns a real Markdown 404 with recovery content for unknown paths', async () => {
         const response = negotiateRequest(
             new Request(`${origin}/definitely-missing`, { headers: { accept: 'text/markdown' } }),
             operations(),
-            noPublishedPosts,
         );
 
         expect(response.status).toBe(404);
@@ -122,7 +93,6 @@ describe('response negotiation', () => {
         const response = negotiateRequest(
             new Request(`${origin}/definitely-missing`, { headers: { accept: 'text/html' } }),
             operations(),
-            noPublishedPosts,
         );
 
         expect(response.status).toBe(200);
@@ -134,7 +104,6 @@ describe('response negotiation', () => {
         const response = negotiateRequest(
             new Request(`${origin}/`, { headers: { accept: 'application/pdf' } }),
             operations(),
-            noPublishedPosts,
         );
 
         expect(response.status).toBe(406);
@@ -145,24 +114,19 @@ describe('response negotiation', () => {
         const response = negotiateRequest(
             new Request(`${origin}/showcase/griffin`, { headers: { accept: 'text/markdown' } }),
             operations(),
-            noPublishedPosts,
         );
 
         expect(response.status).toBe(406);
     });
 
     test('does not intercept assets or non-read methods', async () => {
+        expect(negotiateRequest(new Request(`${origin}/app.css`), operations()).headers.get('x-middleware-next')).toBe(
+            '1',
+        );
         expect(
-            negotiateRequest(new Request(`${origin}/app.css`), operations(), noPublishedPosts).headers.get(
+            negotiateRequest(new Request(`${origin}/about`, { method: 'POST' }), operations()).headers.get(
                 'x-middleware-next',
             ),
-        ).toBe('1');
-        expect(
-            negotiateRequest(
-                new Request(`${origin}/about`, { method: 'POST' }),
-                operations(),
-                noPublishedPosts,
-            ).headers.get('x-middleware-next'),
         ).toBe('1');
     });
 });
