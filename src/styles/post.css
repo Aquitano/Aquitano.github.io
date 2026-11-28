@@ -23,15 +23,15 @@
     border-bottom: 1px solid color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
-.post-meter,
-.post-toc {
-    display: none;
-}
-
 /* Below the rail's breakpoint only the closed section list is left of it, and a post without sections leaves no gap. */
 @media (max-width: 1023.98px) {
     .post-rail {
         display: contents;
+    }
+
+    .post-meter,
+    .post-toc {
+        display: none;
     }
 }
 
@@ -50,13 +50,12 @@
         scrollbar-color: var(--line) transparent;
     }
 
-    .post-meter,
-    .post-toc {
-        display: block;
-    }
-
     .post-toc {
         margin-top: 2.25rem;
+    }
+
+    .post-contents {
+        display: none;
     }
 }
 
@@ -207,86 +206,10 @@
     color: var(--muted);
 }
 
-@media (min-width: 1024px) {
-    .post-contents {
-        display: none;
-    }
-}
-
-/* Status line for screens too narrow for the rail. */
-.post-status {
-    position: fixed;
-    inset: auto 0 0;
-    z-index: 40;
-    display: flex;
-    align-items: stretch;
-    gap: 1.5ch;
-    padding-right: 1.25rem;
-    border-top: 1px solid var(--line);
-    background: var(--bg-raise);
-    font-family: var(--font-mono);
-    font-size: 0.6875rem;
-    line-height: 1.9rem;
-    letter-spacing: 0.06em;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    color: var(--muted);
-    transition: transform 300ms var(--ease-out-strong);
-}
-
-.post-status[data-done] {
-    transform: translateY(100%);
-}
-
-.post-status-mode {
-    padding-inline: 0.9rem;
-    background: var(--accent);
-    font-weight: 600;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--bg);
-}
-
-.post-status-file {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    color: var(--fg);
-}
-
-/* The time left shows where the section name leaves room for it. */
-@media (min-width: 30rem) {
-    .post-status [data-left]::after {
-        content: ' · ' attr(data-left);
-    }
-}
-
-@media (min-width: 1024px) {
-    .post-status {
-        display: none;
-    }
-}
-
-/* Without scripts the meter and status line would sit at 0% for good. */
+/* Without scripts the meter would sit at 0% for good. */
 @media (scripting: none) {
-    .post-meter,
-    .post-status {
+    .post-meter {
         display: none;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .post-status {
-        transition: none;
-    }
-}
-
-/* The season pill shares the bottom edge with the status line on narrow mouse-driven windows.
-   Short landscape windows are left out, because the pill already moves to the top there. */
-@media (max-width: 1023.98px) and (pointer: fine) and (not ((orientation: landscape) and (max-height: 30rem))) {
-    body:has(.post-status:not([data-done])) .season-toggle {
-        bottom: 3rem;
     }
 }
 

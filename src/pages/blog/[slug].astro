@@ -86,7 +86,7 @@ const neighbours = [
             </header>
 
             <div class="section-x relative grid gap-8 border-t border-line pt-8 pb-12 md:pt-12 md:pb-20 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8 xl:grid-cols-[17rem_minmax(0,1fr)] xl:gap-24">
-                <PostRail slug={post.id} words={words} minutes={minutes} sections={sections} />
+                <PostRail words={words} minutes={minutes} sections={sections} />
 
                 <div class="min-w-0">
                     {/* Arrowheads for every Diagram in the post, defined once so their ids stay unique. */}
@@ -94,7 +94,7 @@ const neighbours = [
                         <defs>
                             {['', 'quiet'].map((tone) => (
                                 <marker
-                                    id={['diagram-arrow', tone].filter(Boolean).join('-')}
+                                    id={tone ? `diagram-arrow-${tone}` : 'diagram-arrow'}
                                     viewBox="0 0 8 8"
                                     refX="7"
                                     refY="4"

@@ -3,13 +3,12 @@ import type { MarkdownHeading } from 'astro';
 import { formatCount } from '../../lib/blog';
 
 interface Props {
-    slug: string;
     words: number;
     minutes: number;
     sections: MarkdownHeading[];
 }
 
-const { slug, words, minutes, sections } = Astro.props;
+const { words, minutes, sections } = Astro.props;
 ---
 
 <aside
@@ -76,16 +75,6 @@ const { slug, words, minutes, sections } = Astro.props;
     )}
 </aside>
 
-<div class="post-status" data-post-status aria-hidden="true">
-    <span class="post-status-mode">Read</span>
-    <span class="post-status-file" data-post-status-file>
-        {slug}.mdx
-    </span>
-    <span data-post-status-info data-left={`~${minutes} min left`}>
-        0%
-    </span>
-</div>
-
 <script>
     const READING_LINE = 1 / 3;
 
@@ -112,10 +101,6 @@ const { slug, words, minutes, sections } = Astro.props;
         const percentLabel = rail.querySelector<HTMLElement>('[data-post-percent]');
         const wordsLabel = rail.querySelector<HTMLElement>('[data-post-words]');
         const leftLabel = rail.querySelector<HTMLElement>('[data-post-left]');
-        const status = document.querySelector<HTMLElement>('[data-post-status]');
-        const statusInfo = status?.querySelector<HTMLElement>('[data-post-status-info]');
-        const statusFile = status?.querySelector<HTMLElement>('[data-post-status-file]');
-        const fileName = statusFile?.textContent ?? '';
 
         const lane = Array.from(rail.querySelectorAll<HTMLLIElement>('.post-lane li'), (item) => {
             const link = item.querySelector('a');
@@ -148,7 +133,6 @@ const { slug, words, minutes, sections } = Astro.props;
 
             // Rounded down, so that 100% only shows once the whole post is above the line.
             const percent = Math.floor(progress * 100);
-            const leftText = timeLeft((1 - progress) * minutes);
 
             rail.style.setProperty('--progress', String(progress));
 
@@ -160,15 +144,7 @@ const { slug, words, minutes, sections } = Astro.props;
 
             if (wordsLabel) wordsLabel.textContent = Math.round(progress * words).toLocaleString('en-US');
 
-            if (leftLabel) leftLabel.textContent = leftText;
-
-            if (statusInfo) {
-                statusInfo.textContent = `${percent}%`;
-                statusInfo.dataset.left = leftText;
-            }
-
-            // The status line leaves once the end of the post is on screen, before it can cover the footer.
-            status?.toggleAttribute('data-done', top + height <= window.scrollY + window.innerHeight);
+            if (leftLabel) leftLabel.textContent = timeLeft((1 - progress) * minutes);
 
             lane.forEach(({ item, link }, index) => {
                 const start = starts[index] ?? Infinity;
@@ -184,14 +160,6 @@ const { slug, words, minutes, sections } = Astro.props;
                 if (state === 'here') link?.setAttribute('aria-current', 'location');
                 else link?.removeAttribute('aria-current');
             });
-
-            // The status line names the section being read, and the file before the first one.
-            const current = lane.findIndex(({ item }) => item.dataset.state === 'here');
-            const section = lane[current]?.link?.textContent;
-
-            if (statusFile) {
-                statusFile.textContent = section ? `/${String(current + 1).padStart(2, '0')} ${section}` : fileName;
-            }
         };
 
         const schedule = () => {
