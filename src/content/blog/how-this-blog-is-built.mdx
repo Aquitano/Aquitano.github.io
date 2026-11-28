@@ -225,7 +225,7 @@ src/
 
 ## The reading rail
 
-The rail holds a progress meter and the section list. The publish date, reading time and word count sit in the post header. The meter shows the percentage of the article above the reading line and an estimate of the time left.
+The rail holds a progress meter and the section list. The publish date, reading time and word count sit in the post header. The meter shows the percentage of the article above the reading line, the words read so far and an estimate of the time left. Code blocks and figures hold no counted words, so the word count stands still while they scroll past.
 
 The section list marks a section as current once its heading crosses a reading line. The line sits a third of the way down the window, and at least 150px from the top. The meter reports how much of the post lies above that line. Little content follows a post, so the page often ends before its last sections reach that line. The script measures the gap in pixels. Once that many pixels of scrolling are left, the line moves down the window one pixel for each pixel scrolled. At the bottom of the page the line has crossed the whole post.
 
