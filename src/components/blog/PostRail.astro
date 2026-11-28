@@ -1,23 +1,15 @@
 ---
 import type { MarkdownHeading } from 'astro';
-import { formatCount } from '../../lib/blog';
 
 interface Props {
-    words: number;
     minutes: number;
     sections: MarkdownHeading[];
 }
 
-const { words, minutes, sections } = Astro.props;
+const { minutes, sections } = Astro.props;
 ---
 
-<aside
-    class="post-rail"
-    data-post-rail
-    data-words={words}
-    data-minutes={minutes}
-    aria-label="Reading progress and sections"
->
+<aside class="post-rail" data-post-rail data-minutes={minutes} aria-label="Reading progress and sections">
     {sections.length > 0 && (
         <details class="post-contents">
             <summary class="meta">
@@ -49,10 +41,7 @@ const { words, minutes, sections } = Astro.props;
     >
         <div class="post-meter-bar" aria-hidden="true"></div>
         <p aria-hidden="true">
-            <span data-post-percent>0%</span> · <span data-post-words>0</span> of {formatCount(words)} words
-        </p>
-        <p aria-hidden="true" data-post-left>
-            ~{minutes} min left
+            <span data-post-percent>0%</span> · <span data-post-left>~{minutes} min left</span>
         </p>
     </div>
 
@@ -94,12 +83,10 @@ const { words, minutes, sections } = Astro.props;
     const body = document.querySelector<HTMLElement>('[data-post-body]');
 
     if (rail && body) {
-        const words = Number(rail.dataset.words);
         const minutes = Number(rail.dataset.minutes);
 
         const meter = rail.querySelector<HTMLElement>('[data-post-meter]');
         const percentLabel = rail.querySelector<HTMLElement>('[data-post-percent]');
-        const wordsLabel = rail.querySelector<HTMLElement>('[data-post-words]');
         const leftLabel = rail.querySelector<HTMLElement>('[data-post-left]');
 
         const lane = Array.from(rail.querySelectorAll<HTMLLIElement>('.post-lane li'), (item) => {
@@ -108,10 +95,11 @@ const { words, minutes, sections } = Astro.props;
             return { item, link, heading: link && document.getElementById(decodeURIComponent(link.hash.slice(1))) };
         });
 
-        let queued = false;
+        const desktop = matchMedia('(min-width: 64rem)');
+        let frame = 0;
 
         const update = () => {
-            queued = false;
+            frame = 0;
 
             const top = body.getBoundingClientRect().top + window.scrollY;
             const height = body.offsetHeight;
@@ -142,8 +130,6 @@ const { words, minutes, sections } = Astro.props;
 
             if (percentLabel) percentLabel.textContent = `${percent}%`;
 
-            if (wordsLabel) wordsLabel.textContent = Math.round(progress * words).toLocaleString('en-US');
-
             if (leftLabel) leftLabel.textContent = timeLeft((1 - progress) * minutes);
 
             lane.forEach(({ item, link }, index) => {
@@ -163,16 +149,28 @@ const { words, minutes, sections } = Astro.props;
         };
 
         const schedule = () => {
-            if (queued) return;
-            queued = true;
-            requestAnimationFrame(update);
+            if (!frame && desktop.matches) frame = requestAnimationFrame(update);
         };
 
-        window.addEventListener('scroll', schedule, { passive: true });
-        window.addEventListener('resize', schedule);
+        const observer = new ResizeObserver(schedule);
 
-        // Late fonts and images resize the post and move its headings.
-        new ResizeObserver(schedule).observe(body);
-        update();
+        const syncViewport = () => {
+            if (desktop.matches) {
+                window.addEventListener('scroll', schedule, { passive: true });
+                window.addEventListener('resize', schedule);
+                observer.observe(body);
+                schedule();
+            } else {
+                window.removeEventListener('scroll', schedule);
+                window.removeEventListener('resize', schedule);
+                observer.disconnect();
+                cancelAnimationFrame(frame);
+                frame = 0;
+                rail.removeAttribute('data-lenis-prevent');
+            }
+        };
+
+        desktop.addEventListener('change', syncViewport);
+        syncViewport();
     }
 </script>

@@ -24,7 +24,7 @@
 }
 
 /* Below the rail's breakpoint only the closed section list is left of it, and a post without sections leaves no gap. */
-@media (max-width: 1023.98px) {
+@media (width < 64rem) {
     .post-rail {
         display: contents;
     }
@@ -35,7 +35,7 @@
     }
 }
 
-@media (min-width: 1024px) {
+@media (width >= 64rem) {
     .post-rail {
         position: sticky;
         top: 7rem;
