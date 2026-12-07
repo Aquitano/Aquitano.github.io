@@ -1,6 +1,7 @@
 ---
 interface Props {
-    caption?: string;
+    /** Names the figure on the page and stands in for a custom drawing in the Markdown copy. */
+    caption: string;
 }
 
 const { caption } = Astro.props;
@@ -12,5 +13,5 @@ const { caption } = Astro.props;
             <slot />
         </div>
     </div>
-    {caption && <figcaption>{caption}</figcaption>}
+    <figcaption>{caption}</figcaption>
 </figure>

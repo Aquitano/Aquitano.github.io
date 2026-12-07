@@ -1,5 +1,20 @@
 import { mdxToMdast, type MdastNode, type MdxJsxFlowElement } from 'satteri';
-import { createScanner, LanguageVariant, ScriptTarget, SyntaxKind } from 'typescript';
+
+/** Where a post's body starts in its file, so that an export error names the right line. */
+interface Source {
+    file: string;
+    firstLine: number;
+}
+
+// A template literal without substitutions or escapes, so its source text is its value.
+const PLAIN_TEMPLATE = /^\s*`([^`\\]*)`\s*$/;
+
+const ONLY_COMMENTS = /^\s*(?:\/\*[\s\S]*?\*\/\s*)*$/;
+
+const ABSOLUTE_URL = /^(?:[a-z][a-z\d+.-]*:|\/)/i;
+
+const isChart = (node: MdastNode): node is MdxJsxFlowElement =>
+    node.type === 'mdxJsxFlowElement' && (node.name === 'Mermaid' || node.name === 'MermaidText');
 
 function literalProp(element: MdxJsxFlowElement, name: string) {
     const attribute = element.attributes.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === name);
@@ -8,79 +23,56 @@ function literalProp(element: MdxJsxFlowElement, name: string) {
 
     if (!(attribute.value instanceof Object)) return attribute.value;
 
-    let invalid = false;
+    const template = attribute.value.value.match(PLAIN_TEMPLATE)?.[1];
 
-    const scanner = createScanner(ScriptTarget.Latest, true, LanguageVariant.Standard, attribute.value.value, () => {
-        invalid = true;
-    });
-
-    const kind = scanner.scan();
-
-    if (kind === SyntaxKind.NoSubstitutionTemplateLiteral) scanner.reScanTemplateToken(false);
-    else if (kind !== SyntaxKind.StringLiteral) return undefined;
-
-    const literal = scanner.getTokenValue();
-
-    if (scanner.isUnterminated() || scanner.scan() !== SyntaxKind.EndOfFileToken || invalid) return undefined;
-
-    const indent = literal.match(/^([ \t]*)\S/m)?.[1] ?? '';
-
-    return literal
-        .split('\n')
-        .map((line) => (line.startsWith(indent) ? line.slice(indent.length) : line))
-        .join('\n')
-        .trim();
+    return template?.includes('${') ? undefined : template;
 }
 
-function figureMarkdown(element: MdxJsxFlowElement) {
-    const caption = literalProp(element, 'caption')?.trim() || undefined;
-    const [drawing, alternative, ...extra] = element.children;
+function dedent(text: string) {
+    const indent = text.match(/^([ \t]*)\S/m)?.[1] ?? '';
 
-    if (drawing?.type !== 'mdxJsxFlowElement') return undefined;
+    return text.replaceAll(new RegExp(`^${indent}`, 'gm'), '').trim();
+}
 
-    if (alternative) {
-        if (
-            extra.length ||
-            drawing.name !== 'Diagram' ||
-            alternative.type !== 'mdxJsxFlowElement' ||
-            alternative.name !== 'Diagram'
-        )
-            return undefined;
+function figureMarkdown(figure: MdxJsxFlowElement) {
+    const caption = literalProp(figure, 'caption')?.trim();
 
-        const sizes = new Set([literalProp(drawing, 'only'), literalProp(alternative, 'only')]);
+    if (!caption) return undefined;
 
-        return sizes.has('wide') && sizes.has('narrow') ? caption : undefined;
+    const chart = figure.children.find(isChart);
+
+    if (!chart) return caption;
+
+    const source = figure.children.length === 1 && literalProp(chart, 'chart');
+
+    if (!source) return undefined;
+
+    const mermaid = dedent(source);
+
+    const fence = '~'.repeat(
+        Math.max(3, ...Array.from(mermaid.matchAll(/^ {0,3}(~+)/gm), ([, run]) => run.length + 1)),
+    );
+
+    return `${caption}\n\n${fence}mermaid\n${mermaid}\n${fence}`;
+}
+
+function replacementFor(node: MdastNode, topLevel: boolean) {
+    if (node.type === 'mdxjsEsm') return '';
+
+    if (node.type === 'mdxTextExpression' || node.type === 'mdxFlowExpression') {
+        return ONLY_COMMENTS.test(node.value) ? '' : undefined;
     }
 
-    if (drawing.name !== 'Mermaid' && drawing.name !== 'MermaidText') return caption;
-
-    const chart = literalProp(drawing, 'chart');
-    const description = caption ?? literalProp(drawing, 'label');
-
-    if (!chart) return undefined;
-
-    const fence = '~'.repeat(Math.max(3, ...Array.from(chart.matchAll(/^ {0,3}(~+)/gm), ([, run]) => run.length + 1)));
-
-    return [description, `${fence}mermaid\n${chart}\n${fence}`].filter(Boolean).join('\n\n');
+    return node.type === 'mdxJsxFlowElement' && node.name === 'Figure' && topLevel ? figureMarkdown(node) : undefined;
 }
 
-export function postMarkdown(body: string, source = 'post') {
-    let markdown = body;
+/** A post's MDX body as Markdown. Throws, naming the file and line, on MDX that has no Markdown form. */
+export function postMarkdown(body: string, { file, firstLine }: Source = { file: 'post', firstLine: 1 }) {
     const edits: { start: number; end: number; text: string }[] = [];
 
     const visit = (node: MdastNode, topLevel: boolean) => {
         const { start, end } = node.position ?? {};
-        let replacement: string | undefined;
-
-        if (node.type === 'mdxjsEsm') {
-            replacement = '';
-        } else if (node.type === 'mdxTextExpression' || node.type === 'mdxFlowExpression') {
-            const scanner = createScanner(ScriptTarget.Latest, true, LanguageVariant.Standard, node.value);
-
-            if (scanner.scan() === SyntaxKind.EndOfFileToken) replacement = '';
-        } else if (node.type === 'mdxJsxFlowElement' && node.name === 'Figure' && topLevel) {
-            replacement = figureMarkdown(node);
-        }
+        const replacement = replacementFor(node, topLevel);
 
         if (replacement !== undefined && start?.offset !== undefined && end?.offset !== undefined) {
             edits.push({ start: start.offset, end: end.offset, text: replacement });
@@ -88,12 +80,19 @@ export function postMarkdown(body: string, source = 'post') {
             return;
         }
 
+        const location = `${file}:${firstLine + (start?.line ?? 1) - 1}`;
+
         if (node.type.startsWith('mdx')) {
-            const location = `${source}:${start?.line ?? 1}`;
-            const element = 'name' in node && node.name ? `<${node.name}>` : 'MDX expression';
+            const element = 'name' in node && node.name ? `<${node.name}>` : 'an MDX expression';
 
             throw new Error(
-                `${location}: Cannot export ${element} to Markdown. Use Markdown or a top-level Figure with one drawing or a wide/narrow Diagram pair. Provide a caption for custom drawings or a literal chart for Mermaid.`,
+                `${location}: Cannot export ${element} to Markdown. Write it as Markdown, or as a top-level <Figure> with a caption. A Mermaid chart has to be the only drawing in its figure, with its source in a template literal that has no \${} and no backslash.`,
+            );
+        }
+
+        if (node.type === 'image' && !ABSOLUTE_URL.test(node.url)) {
+            throw new Error(
+                `${location}: Cannot export the image ${node.url} to Markdown, because the build renames it. Put it in a <Figure> with a caption.`,
             );
         }
 
@@ -102,10 +101,9 @@ export function postMarkdown(body: string, source = 'post') {
 
     for (const node of mdxToMdast(body).children) visit(node, true);
 
-    // Work backwards so every offset still points into the original MDX.
-    for (const { start, end, text } of edits.toReversed()) {
-        markdown = markdown.slice(0, start) + text + markdown.slice(end);
-    }
-
-    return markdown.trim();
+    // From the last edit to the first, so that every offset still points into the original MDX.
+    return edits
+        .toReversed()
+        .reduce((markdown, { start, end, text }) => markdown.slice(0, start) + text + markdown.slice(end), body)
+        .trim();
 }
