@@ -1,12 +1,6 @@
 ---
 import { renderMermaidASCII } from 'beautiful-mermaid';
-
-interface Props {
-    /** Mermaid source: flowchart, sequence, state, class or ER diagram. */
-    chart: string;
-    /** What the diagram shows, for readers who can't see it. */
-    label: string;
-}
+import type { Props } from './Mermaid.astro';
 
 const { chart, label } = Astro.props;
 
