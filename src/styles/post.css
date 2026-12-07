@@ -40,14 +40,11 @@
         position: sticky;
         top: 7rem;
         align-self: start;
-        max-width: 17rem;
         max-height: calc(100svh - 8.5rem);
         /* Room for the current marker's ring and for focus rings, which the scroll container would otherwise clip. */
         margin-inline: -6px;
         padding-inline: 6px;
         overflow-y: auto;
-        scrollbar-width: thin;
-        scrollbar-color: var(--line) transparent;
     }
 
     .post-toc {
@@ -132,6 +129,7 @@
 
 .post-lane a {
     display: block;
+    overflow-wrap: anywhere;
     color: color-mix(in srgb, var(--fg) 72%, var(--bg));
     transition: color 200ms;
 }
@@ -175,7 +173,7 @@
     color: var(--fg);
 }
 
-.post-contents[open] summary::after {
+.post-contents [open] summary::after {
     content: '[-]';
     content: '[-]' / '';
 }
@@ -197,6 +195,7 @@
     gap: 1.5ch;
     padding: 0.75rem 0;
     counter-increment: entry;
+    overflow-wrap: anywhere;
     color: var(--fg);
 }
 
@@ -220,10 +219,12 @@
     counter-reset: section figure;
     font-size: 1.0625rem;
     line-height: 1.75;
+    /* A bare URL or a long identifier breaks instead of running off a phone's screen. */
+    overflow-wrap: break-word;
     color: color-mix(in srgb, var(--fg) 86%, var(--bg));
 }
 
-@media (min-width: 768px) {
+@media (width >= 48rem) {
     .post-body {
         font-size: 1.125rem;
         line-height: 1.7;
@@ -310,7 +311,7 @@
     color: var(--muted);
 }
 
-@media (min-width: 768px) {
+@media (width >= 48rem) {
     .post-body h2 {
         font-size: 1.25rem;
     }
@@ -357,7 +358,7 @@
     gap: 0.6rem;
 }
 
-.post-body li {
+.post-body ul > li {
     position: relative;
     padding-left: 1.75rem;
 }
@@ -376,22 +377,15 @@
     background: var(--muted);
 }
 
+/* The browser numbers the items, so a list that continues after a code block keeps counting. */
 .post-body ol {
-    counter-reset: step;
+    padding-left: 1.75rem;
+    list-style: decimal-leading-zero;
 }
 
-.post-body ol > li {
-    counter-increment: step;
-}
-
-.post-body ol > li::before {
-    content: counter(step, decimal-leading-zero);
-    position: absolute;
-    top: 0.42em;
-    left: 0;
+.post-body ol > li::marker {
     font-family: var(--font-mono);
     font-size: 0.6875rem;
-    line-height: 1.75;
     color: var(--muted);
 }
 
@@ -411,20 +405,17 @@
     border-top: 1px dashed color-mix(in srgb, var(--muted) 55%, transparent);
 }
 
-.post-body img {
-    max-width: 100%;
-    height: auto;
-}
-
 .post-table {
     overflow-x: auto;
+}
+
+:is(.post-rail, .post-table, .post-figure-scroll) {
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
 }
 
 .post-body table {
     width: 100%;
-    border-collapse: collapse;
     font-size: 0.9375rem;
     line-height: 1.6;
 }
@@ -466,20 +457,17 @@
     margin-block: 1.75rem;
 }
 
-/* Code is a step larger where the column has room for it. */
-@media (min-width: 1024px) {
-    .post-body .expressive-code {
-        --ec-codeFontSize: 0.875rem;
-        --ec-uiFontSize: 0.75rem;
-    }
-}
-
 .post-body .expressive-code .frame {
     --bar: 1.6875rem;
 }
 
-/* The bar grows with its larger label. */
-@media (min-width: 1024px) {
+/* Code and its bar are a step larger where the column has room for them. */
+@media (width >= 64rem) {
+    .post-body .expressive-code {
+        --ec-codeFontSize: 0.875rem;
+        --ec-uiFontSize: 0.75rem;
+    }
+
     .post-body .expressive-code .frame {
         --bar: 1.8125rem;
     }
@@ -540,6 +528,9 @@
     /* No padding above and below, so that every kind of frame has a bar of the same height. */
     padding-block: 0;
     padding-inline-start: var(--ec-uiPadInl);
+    /* Expressive Code sets a terminal's title tighter and bolder than a file name. */
+    font-weight: 400;
+    letter-spacing: 0.06em;
 }
 
 .post-body .expressive-code .frame.is-terminal .header::before {
@@ -612,7 +603,7 @@
     --ec-codeLineHt: calc(16 / 13);
 }
 
-@media (min-width: 1024px) {
+@media (width >= 64rem) {
     .post-body .expressive-code pre[data-language='text']:not(.wrap) {
         --ec-codeLineHt: calc(17 / 14);
     }
@@ -621,13 +612,14 @@
 /* Figures */
 
 .post-figure {
+    --figure-bg: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
     margin-block: clamp(2rem, 5vw, 2.75rem);
 }
 
 .post-figure-frame {
     position: relative;
     border: 1px solid var(--line);
-    background: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
+    background: var(--figure-bg);
 }
 
 /* Corner ticks drawn over the border. */
@@ -653,8 +645,6 @@
 .post-figure-scroll {
     padding: clamp(0.75rem, 3vw, 1.75rem);
     overflow-x: auto;
-    scrollbar-width: thin;
-    scrollbar-color: var(--line) transparent;
 }
 
 :is(.post-figure-scroll, .post-table):focus-visible {
@@ -708,7 +698,6 @@
     font-family: var(--font-mono);
     font-size: 0.8125rem;
     line-height: 1.65;
-    letter-spacing: 0;
     color: var(--muted);
 }
 
@@ -721,21 +710,21 @@
     color: var(--accent);
 }
 
-@media (max-width: 639.98px) {
+@media (width < 40rem) {
     .post-figure figcaption {
         flex-direction: column;
         gap: 0.15rem;
     }
 }
 
-/* Every kind of diagram draws its lines in one grey. */
 .ascii-art,
 .diagram,
 .diagram-defs,
 .mermaid,
 .flow {
     --stroke: color-mix(in srgb, var(--fg) 78%, var(--bg));
-    --zone: color-mix(in srgb, var(--muted) 60%, var(--bg));
+    /* The border of a group is fainter than a box, and still 3:1 against the figure. */
+    --zone: color-mix(in srgb, var(--muted) 70%, var(--bg));
 }
 
 .ascii-art {
@@ -743,13 +732,13 @@
     margin-inline: auto;
     font-family: var(--font-mono);
     font-size: 0.75rem;
-    /* 15px lines at 12px type are shorter than the box-drawing glyphs, about 1.3em, so vertical strokes join up. */
+    /* Shorter than the box-drawing glyphs, as in a file listing, so that vertical strokes join up. */
     line-height: 1.25;
     color: var(--fg);
 }
 
-/* A step smaller on a phone, where a 49-column sequence diagram then fits a 390px window. */
-@media (max-width: 639.98px) {
+/* A step smaller on a phone, where 49 columns then fit a 390px window. */
+@media (width < 40rem) {
     .ascii-art {
         font-size: 0.6875rem;
         line-height: calc(14 / 11);
@@ -783,13 +772,13 @@
     min-width: 0;
 }
 
-@media (min-width: 640px) {
+@media (width >= 40rem) {
     .diagram[data-only='narrow'] {
         display: none;
     }
 }
 
-@media (max-width: 639.98px) {
+@media (width < 40rem) {
     .diagram[data-only='wide'] {
         display: none;
     }
@@ -903,12 +892,12 @@
 /* A label on an edge sits on a patch in the colour of the figure, which hides the line behind it.
    A message label in a sequence diagram has no patch, so it gets an outline in that colour instead. */
 .mermaid .edge-label rect {
-    fill: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
+    fill: var(--figure-bg);
 }
 
 .mermaid .message text {
     paint-order: stroke;
-    stroke: color-mix(in srgb, var(--bg-raise) 55%, var(--bg));
+    stroke: var(--figure-bg);
     stroke-width: 5px;
     stroke-linejoin: round;
 }
@@ -993,7 +982,7 @@
 }
 
 /* In a row the same arrow points right, with its label above the line. */
-@media (min-width: 768px) {
+@media (width >= 48rem) {
     .flow-row {
         flex-direction: row;
         align-items: center;
