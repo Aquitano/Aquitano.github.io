@@ -90,6 +90,17 @@ const { words, minutes, sections } = Astro.props;
         return minutes < 1 ? '<1 min left' : `~${Math.round(minutes)} min left`;
     };
 
+    const countWords = (block: Element | Range) => {
+        if (block instanceof Range) return wordsIn(block.toString());
+
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        let count = 0;
+
+        while (walker.nextNode()) count += wordsIn(walker.currentNode.textContent ?? '');
+
+        return count;
+    };
+
     const rail = document.querySelector<HTMLElement>('[data-post-rail]');
 
     const body = document.querySelector<HTMLElement>('[data-post-body]');
@@ -105,21 +116,25 @@ const { words, minutes, sections } = Astro.props;
 
         // A block that holds code or a figure, such as a list item with a sample in it, is measured by
         // its children. Its words would otherwise be spread over the height of the sample as well.
-        const proseBlocks = (parent: Element): Element[] =>
-            Array.from(parent.children).flatMap((child) => {
-                if (child.matches(NOT_COUNTED)) return [];
+        // Text that sits next to the sample without a paragraph of its own is measured as a range.
+        const proseBlocks = (parent: Element): (Element | Range)[] =>
+            Array.from(parent.childNodes).flatMap((child) => {
+                if (child instanceof Text) {
+                    const range = document.createRange();
+
+                    range.selectNodeContents(child);
+
+                    return [range];
+                }
+
+                if (!(child instanceof Element) || child.matches(NOT_COUNTED)) return [];
 
                 return child.querySelector(NOT_COUNTED) ? proseBlocks(child) : [child];
             });
 
-        const blocks = proseBlocks(body).map((block) => {
-            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
-            let count = 0;
-
-            while (walker.nextNode()) count += wordsIn(walker.currentNode.textContent ?? '');
-
-            return { block, count };
-        });
+        const blocks = proseBlocks(body)
+            .map((block) => ({ block, count: countWords(block) }))
+            .filter(({ count }) => count > 0);
 
         const counted = blocks.reduce((total, { count }) => total + count, 0);
 
@@ -160,7 +175,8 @@ const { words, minutes, sections } = Astro.props;
             }, 0);
 
             // Positions are fractions of a pixel, so the end of the post can stop a hair short of the line.
-            const finished = (1 - progress) * height < 1;
+            // At the bottom of the page the line has passed the post on any window.
+            const finished = remaining < 1 || (1 - progress) * height < 1;
 
             // Scaled to the build's count, so the two agree at the end of the post.
             const share = finished ? 1 : counted ? read / counted : progress;
@@ -206,7 +222,11 @@ const { words, minutes, sections } = Astro.props;
 
         window.addEventListener('scroll', schedule, { passive: true });
         window.addEventListener('resize', schedule);
-        desktop.addEventListener('change', schedule);
         new ResizeObserver(schedule).observe(body);
+
+        desktop.addEventListener('change', () => {
+            rail.removeAttribute('data-lenis-prevent');
+            schedule();
+        });
     }
 </script>

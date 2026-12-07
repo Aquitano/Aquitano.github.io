@@ -9,12 +9,18 @@ interface Source {
 // A template literal without substitutions or escapes, so its source text is its value.
 const PLAIN_TEMPLATE = /^\s*`([^`\\]*)`\s*$/;
 
-const ONLY_COMMENTS = /^\s*(?:\/\*[\s\S]*?\*\/\s*)*$/;
+const ONLY_COMMENTS = /^\s*(?:\/\*(?:[^*]|\*(?!\/))*\*\/\s*)*$/;
 
 const ABSOLUTE_URL = /^(?:[a-z][a-z\d+.-]*:|\/)/i;
 
-const isChart = (node: MdastNode): node is MdxJsxFlowElement =>
-    node.type === 'mdxJsxFlowElement' && (node.name === 'Mermaid' || node.name === 'MermaidText');
+const isComment = (node: MdastNode) =>
+    (node.type === 'mdxTextExpression' || node.type === 'mdxFlowExpression') && ONLY_COMMENTS.test(node.value);
+
+/** A component with nothing but components inside it, so that leaving it out loses no Markdown. */
+const isDrawing = (node: MdastNode): node is MdxJsxFlowElement =>
+    node.type === 'mdxJsxFlowElement' && node.children.every((child) => isDrawing(child) || isComment(child));
+
+const isChart = ({ name }: MdxJsxFlowElement) => name === 'Mermaid' || name === 'MermaidText';
 
 function literalProp(element: MdxJsxFlowElement, name: string) {
     const attribute = element.attributes.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === name);
@@ -37,13 +43,14 @@ function dedent(text: string) {
 function figureMarkdown(figure: MdxJsxFlowElement) {
     const caption = literalProp(figure, 'caption')?.trim();
 
-    if (!caption) return undefined;
+    if (!caption || !isDrawing(figure)) return undefined;
 
-    const chart = figure.children.find(isChart);
+    const drawings = figure.children.filter(isDrawing);
+    const chart = drawings.find(isChart);
 
     if (!chart) return caption;
 
-    const source = figure.children.length === 1 && literalProp(chart, 'chart');
+    const source = drawings.length === 1 && literalProp(chart, 'chart');
 
     if (!source) return undefined;
 
@@ -59,9 +66,7 @@ function figureMarkdown(figure: MdxJsxFlowElement) {
 function replacementFor(node: MdastNode, topLevel: boolean) {
     if (node.type === 'mdxjsEsm') return '';
 
-    if (node.type === 'mdxTextExpression' || node.type === 'mdxFlowExpression') {
-        return ONLY_COMMENTS.test(node.value) ? '' : undefined;
-    }
+    if (isComment(node)) return '';
 
     return node.type === 'mdxJsxFlowElement' && node.name === 'Figure' && topLevel ? figureMarkdown(node) : undefined;
 }
@@ -86,13 +91,19 @@ export function postMarkdown(body: string, { file, firstLine }: Source = { file:
             const element = 'name' in node && node.name ? `<${node.name}>` : 'an MDX expression';
 
             throw new Error(
-                `${location}: Cannot export ${element} to Markdown. Write it as Markdown, or as a top-level <Figure> with a caption. A Mermaid chart has to be the only drawing in its figure, with its source in a template literal that has no \${} and no backslash.`,
+                `${location}: Cannot export ${element} to Markdown. Write it as Markdown, or as a top-level <Figure caption="..."> that holds only drawings. A Mermaid chart has to be the only drawing in its figure, with its source in a template literal that has no \${} and no backslash.`,
             );
         }
 
         if (node.type === 'image' && !ABSOLUTE_URL.test(node.url)) {
             throw new Error(
                 `${location}: Cannot export the image ${node.url} to Markdown, because the build renames it. Put it in a <Figure> with a caption.`,
+            );
+        }
+
+        if (node.type === 'imageReference') {
+            throw new Error(
+                `${location}: Cannot export the image [${node.label ?? node.identifier}] to Markdown, because its address is defined elsewhere and is not checked. Write it as ![alt](address).`,
             );
         }
 

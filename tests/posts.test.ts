@@ -67,16 +67,27 @@ describe('the Markdown copy of a post', () => {
         expect(markdown).toContain('~~~mdx\n{/* example */}\n~~~');
     });
 
+    test('allows a comment next to the drawing in a figure', () => {
+        const body = '<Figure caption="Build once.">\n{/* drawn by hand */}\n<BuildPipeline />\n</Figure>';
+
+        expect(postMarkdown(body)).toBe('Build once.');
+    });
+
     test.each([
         ['<Figure>\n    <BuildPipeline />\n</Figure>', '<Figure>'],
         ['<Figure caption="   "><BuildPipeline /></Figure>', '<Figure>'],
         ['<Figure caption="Sequence"><Mermaid chart={chart} /></Figure>', '<Figure>'],
         ['<Figure caption="Sequence"><Mermaid chart={`A->>B: ${name}`} /></Figure>', '<Figure>'],
+        ['<Figure caption="Escaped"><Mermaid chart={`A-->B: a\\nb`} /></Figure>', '<Figure>'],
         ['<Figure caption="Two"><Mermaid chart={`A-->B`} /><BuildPipeline /></Figure>', '<Figure>'],
+        ['<Figure caption="Output">\n\n~~~\nnot a drawing\n~~~\n\n</Figure>', '<Figure>'],
+        ['<Figure caption="Output"><div>\n\nNot a drawing.\n\n</div></Figure>', '<Figure>'],
         ['> <Figure caption="Diagram"><BuildPipeline /></Figure>', '<Figure>'],
         ['<Table />', '<Table>'],
         ['A count of {1 + 1}.', 'an MDX expression'],
+        ['A count of {/* one */ 1 + 1 /* two */}.', 'an MDX expression'],
         ['![A screenshot](./screenshot.png)', 'the image ./screenshot.png'],
+        ['![A screenshot][shot]\n\n[shot]: ./screenshot.png', 'the image [shot]'],
     ])('fails the build instead of publishing an incomplete copy (%s)', (body, subject) => {
         expect(() => postMarkdown(body, { file: 'example.mdx', firstLine: 1 })).toThrow(
             `example.mdx:1: Cannot export ${subject}`,
