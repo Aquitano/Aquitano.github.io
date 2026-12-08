@@ -21,6 +21,7 @@ links:
       href: https://github.com/Aquitano/chill-flow
 accent: '#4fd1c5'
 image: ../../assets/work/chill-flow.webp
+imagePosition: center
 order: 3
 ---
 
