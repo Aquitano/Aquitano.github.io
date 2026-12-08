@@ -2,7 +2,7 @@
 
 version: 2
 updates:
-    - package-ecosystem: npm
+    - package-ecosystem: bun
       directory: /
       schedule:
           interval: daily
@@ -17,3 +17,9 @@ updates:
           # @astrojs/check does not support TypeScript 7 yet.
           - dependency-name: typescript
             update-types: ['version-update:semver-major']
+    - package-ecosystem: github-actions
+      directory: /
+      schedule:
+          interval: daily
+      labels:
+          - dependencies
