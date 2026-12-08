@@ -39,7 +39,7 @@ const {
 
 const baseURL = Astro.site ?? Astro.url;
 
-const canonicalURL = new URL(Astro.url.pathname, baseURL);
+const canonicalURL = new URL(Astro.url.pathname.replace(/(?<=.)\/$/, ''), baseURL);
 
 const homeURL = new URL('/', baseURL);
 
