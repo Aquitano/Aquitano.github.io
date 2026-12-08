@@ -35,3 +35,4 @@ Where each capture, run and dataset on the case studies and project cards came f
 - **FrontiersToSpace.** The banner plots the mission's 429 recorded positions over OpenStreetMap, credited in its caption, because the live dashboard can no longer show the route. The plots read `src/data/flight.json`, the 429 [filtered telemetry records](https://github.com/Aquitano/FrontiersToSpace/blob/2fb1b9a35821a83a70aa6f4bb118f472eaba2ae5/data/filtered_data.json) from the 8 July 2023 flight, with times in UTC.
 - **BetterGaming.** The banner is a capture of the live demo, searching for "Assassin" and sorted by price.
 - **Griffin Energy.** The banner is a Blender render and photo composite from the original 2020 site.
+- **Card art.** Each card draws a small source image from `src/assets/pixel/` on its LED grid. The FrontiersToSpace card shows the recorded flight profile.
