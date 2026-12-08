@@ -1,0 +1,220 @@
+---
+import type { MarkdownHeading } from 'astro';
+import { formatCount } from '../../lib/blog';
+
+interface Props {
+    words: number;
+    minutes: number;
+    sections: MarkdownHeading[];
+}
+
+const { words, minutes, sections } = Astro.props;
+---
+
+<aside
+    class="post-rail"
+    data-post-rail
+    data-words={words}
+    data-minutes={minutes}
+    aria-label="Reading progress and sections"
+>
+    {sections.length > 0 && (
+        <details class="post-contents">
+            <summary class="meta">
+                <span>
+                    <span class="text-accent" aria-hidden="true">
+                        /
+                    </span>{' '}
+                    On this page
+                </span>
+            </summary>
+            <ol>
+                {sections.map((section) => (
+                    <li>
+                        <a href={`#${section.slug}`}>{section.text}</a>
+                    </li>
+                ))}
+            </ol>
+        </details>
+    )}
+
+    <div
+        class="post-meter"
+        role="progressbar"
+        aria-label="Reading progress"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        data-post-meter
+    >
+        <div class="post-meter-bar" aria-hidden="true"></div>
+        <p aria-hidden="true">
+            <span data-post-percent>0%</span> · <span data-post-words>0</span> of {formatCount(words)} words
+        </p>
+        <p aria-hidden="true" data-post-left>
+            ~{minutes} min left
+        </p>
+    </div>
+
+    {sections.length > 0 && (
+        <nav class="post-toc" aria-label="On this page">
+            <p class="meta post-rail-head">
+                <span class="text-accent" aria-hidden="true">
+                    /
+                </span>{' '}
+                On this page
+            </p>
+            <ol class="post-lane">
+                {sections.map((section) => (
+                    <li data-state="next">
+                        <a href={`#${section.slug}`}>{section.text}</a>
+                    </li>
+                ))}
+            </ol>
+        </nav>
+    )}
+</aside>
+
+<script>
+    import { wordsIn } from '../../lib/words';
+
+    const READING_LINE = 1 / 3;
+
+    // The build counts no words in code blocks and figures, so reading past them adds none.
+    const NOT_COUNTED = '.expressive-code, .post-figure, pre, svg';
+
+    // Section jumps land a heading 104px down (its scroll margin), and the line has to sit below that.
+    const MIN_READING_LINE = 150;
+
+    const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+    const timeLeft = (minutes: number) => {
+        if (minutes <= 0) return 'done';
+
+        return minutes < 1 ? '<1 min left' : `~${Math.round(minutes)} min left`;
+    };
+
+    const rail = document.querySelector<HTMLElement>('[data-post-rail]');
+
+    const body = document.querySelector<HTMLElement>('[data-post-body]');
+
+    if (rail && body) {
+        const words = Number(rail.dataset.words);
+        const minutes = Number(rail.dataset.minutes);
+
+        const meter = rail.querySelector<HTMLElement>('[data-post-meter]');
+        const percentLabel = rail.querySelector<HTMLElement>('[data-post-percent]');
+        const wordsLabel = rail.querySelector<HTMLElement>('[data-post-words]');
+        const leftLabel = rail.querySelector<HTMLElement>('[data-post-left]');
+
+        const blocks = Array.from(body.children, (block) => {
+            const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+            let count = 0;
+
+            while (walker.nextNode()) {
+                if (!walker.currentNode.parentElement?.closest(NOT_COUNTED)) {
+                    count += wordsIn(walker.currentNode.textContent ?? '');
+                }
+            }
+
+            return { block, count };
+        });
+
+        const counted = blocks.reduce((total, { count }) => total + count, 0);
+
+        const lane = Array.from(rail.querySelectorAll<HTMLLIElement>('.post-lane li'), (item) => {
+            const link = item.querySelector('a');
+
+            return { item, link, heading: link && document.getElementById(decodeURIComponent(link.hash.slice(1))) };
+        });
+
+        const desktop = matchMedia('(min-width: 64rem)');
+        let frame = 0;
+
+        const update = () => {
+            frame = 0;
+
+            const top = body.getBoundingClientRect().top + window.scrollY;
+            const height = body.offsetHeight;
+            const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+            const railOverflows = rail.scrollHeight > rail.clientHeight;
+
+            const starts = lane.map(({ heading }) =>
+                heading ? heading.getBoundingClientRect().top + window.scrollY : Infinity,
+            );
+
+            // The reading line rests a third of the way down the window. On a tall window too little
+            // follows the post for its end to get that high, so the line makes up the shortfall by
+            // sliding down over the last stretch of scrolling.
+            const rest = Math.max(window.innerHeight * READING_LINE, MIN_READING_LINE);
+            const shortfall = Math.max(0, top + height - maxScroll - rest);
+            const remaining = Math.max(0, maxScroll - window.scrollY);
+            const line = window.scrollY + rest + Math.max(0, shortfall - remaining);
+            const progress = clamp((line - top) / height);
+
+            const read = blocks.reduce((total, { block, count }) => {
+                const box = block.getBoundingClientRect();
+
+                return total + count * clamp((line - box.top - window.scrollY) / Math.max(box.height, 1));
+            }, 0);
+
+            // Scaled to the build's count, so the two agree at the end of the post.
+            const share = counted ? read / counted : progress;
+
+            // Rounded down, so that 100% only shows once the whole post is above the line.
+            const percent = Math.floor(progress * 100);
+
+            rail.style.setProperty('--progress', String(progress));
+
+            // Lenis leaves wheel events alone inside this attribute, which only a rail taller than the window needs.
+            rail.toggleAttribute('data-lenis-prevent', railOverflows);
+            meter?.setAttribute('aria-valuenow', String(percent));
+
+            if (percentLabel) percentLabel.textContent = `${percent}%`;
+
+            if (wordsLabel) wordsLabel.textContent = Math.round(share * words).toLocaleString('en-US');
+
+            if (leftLabel) leftLabel.textContent = timeLeft((1 - share) * minutes);
+
+            lane.forEach(({ item, link }, index) => {
+                const start = starts[index] ?? Infinity;
+                const end = starts[index + 1] ?? top + height;
+                const fill = clamp((line - start) / (end - start));
+                const isLast = index === lane.length - 1;
+                // Nothing follows the last section, so it stays current once the post is read.
+                const state = fill >= 1 && !isLast ? 'read' : line >= start ? 'here' : 'next';
+
+                item.dataset.state = state;
+                item.style.setProperty('--fill', String(fill));
+
+                if (state === 'here') link?.setAttribute('aria-current', 'location');
+                else link?.removeAttribute('aria-current');
+            });
+        };
+
+        const schedule = () => {
+            if (!frame && desktop.matches) frame = requestAnimationFrame(update);
+        };
+
+        const observer = new ResizeObserver(schedule);
+
+        const syncViewport = () => {
+            if (desktop.matches) {
+                window.addEventListener('scroll', schedule, { passive: true });
+                window.addEventListener('resize', schedule);
+                observer.observe(body);
+                schedule();
+            } else {
+                window.removeEventListener('scroll', schedule);
+                window.removeEventListener('resize', schedule);
+                observer.disconnect();
+                cancelAnimationFrame(frame);
+                frame = 0;
+                rail.removeAttribute('data-lenis-prevent');
+            }
+        };
+
+        desktop.addEventListener('change', syncViewport);
+        syncViewport();
+    }
+</script>

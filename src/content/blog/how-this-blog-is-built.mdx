@@ -1,0 +1,261 @@
+---
+title: How this blog is built
+description: Posts are MDX files in this site's repository. The build renders code blocks and diagrams. Every post also has a Markdown copy for agents.
+date: 2026-11-25
+tags: [astro, mdx, tooling]
+draft: true
+---
+
+import Arrow from '../../components/blog/Arrow.astro';
+import Box from '../../components/blog/Box.astro';
+import Figure from '../../components/blog/Figure.astro';
+import Flow from '../../components/blog/Flow.astro';
+import Mermaid from '../../components/blog/Mermaid.astro';
+import MermaidText from '../../components/blog/MermaidText.astro';
+import BuildPipeline from './figures/BuildPipeline.astro';
+
+This is the first post, so it documents the blog itself. The code blocks, the diagrams and the reading progress on this page are examples of what it describes.
+
+## Posts are files
+
+A post is one `.mdx` file in `src/content/blog`. The file name becomes the URL. Astro checks the frontmatter against a schema at build time. A post with a missing date or a misspelled field fails the build instead of rendering a broken page.
+
+```mdx title="src/content/blog/a-post.mdx"
+---
+title: A post
+description: A short summary for the index and for link previews.
+date: 2026-11-25
+tags: [astro, mdx]
+---
+
+The first paragraph.
+```
+
+Setting `draft: true` keeps a post out of the production build. It still renders in `astro dev`, so a post can be written over several days without a long-lived branch.
+
+```ts title="src/content.config.ts" {8}
+const blog = defineCollection({
+    loader: glob({ pattern: '*.mdx', base: './src/content/blog' }),
+    schema: z.strictObject({
+        title: z.string(),
+        description: z.string(),
+        date: z.coerce.date(),
+        tags: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).default([]),
+        draft: z.boolean().default(false),
+    }),
+});
+```
+
+Posts are MDX, not plain Markdown, because a post can import a component. The prose stays Markdown, and a figure is a `<Figure>` tag around a drawing.
+
+<Figure caption="The build writes two outputs from one file. The page route runs Sätteri, with Expressive Code as a plugin, and then renders the components. An endpoint writes the Markdown copy from the source.">
+    <BuildPipeline />
+</Figure>
+
+## Code blocks
+
+[Expressive Code](https://expressive-code.com) renders fenced code at build time. It draws the frame, the file name and the copy button. The theme starts from the palette of this site. Keywords use the accent orange, and comments are grey. Strings, types and function names get three colours of their own.
+
+Options go on the opening fence:
+
+| Fence option        | Result                               |
+| ------------------- | ------------------------------------ |
+| `title="main.go"`   | File name in the frame header        |
+| `{2,5-7}`           | Highlighted lines                    |
+| `ins={3}` `del={4}` | Added and removed lines              |
+| `wrap`              | Long lines wrap instead of scrolling |
+
+Added and removed lines get a green or red tint and a `+` or `-` marker. The code stays highlighted:
+
+```js title="astro.config.mjs" del={1} ins={2}
+integrations: [sitemap(/* ... */)],
+integrations: [expressiveCode(), mdx(), sitemap(/* ... */)],
+```
+
+Expressive Code has to come before `mdx()` in that list. The build stops with this error otherwise:
+
+```text title="astro build" wrap
+Incorrect integration order: To allow code blocks on MDX pages to use astro-expressive-code, please move astroExpressiveCode() before mdx() in the "integrations" array of your Astro config file.
+```
+
+A fence in a shell language gets a terminal frame:
+
+```sh
+bun run dev
+```
+
+## Diagrams, four ways
+
+### Mermaid
+
+Flowcharts and sequence diagrams start as Mermaid source. [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) turns it into SVG while the site builds. The page ships the drawing and no diagram script.
+
+```mdx
+<Figure caption="An agent asks for a post as Markdown.">
+    <Mermaid
+        label="Content negotiation for a blog post"
+        chart={`
+            sequenceDiagram
+                participant A as Agent
+                participant M as Middleware
+                participant F as Files
+                A->>M: GET /blog/post
+                M->>F: rewrite to .md
+                F-->>A: text/markdown
+        `}
+    />
+</Figure>
+```
+
+<Figure caption="An agent asks for a post as Markdown.">
+    <Mermaid
+        label="Content negotiation for a blog post"
+        chart={`
+            sequenceDiagram
+                participant A as Agent
+                participant M as Middleware
+                participant F as Files
+                A->>M: GET /blog/post
+                M->>F: rewrite to .md
+                F-->>A: text/markdown
+        `}
+    />
+</Figure>
+
+The library sizes each box for a proportional font, and Geist Mono is wider. The component sets the labels smaller and shows the whole drawing larger by the same factor, so a label fits its box at 13px.
+
+`MermaidText` takes the same source and draws it with box-drawing characters. A small chart then fits a phone without scrolling sideways.
+
+<Figure caption="A flowchart drawn as text.">
+    <MermaidText
+        label="A post file is built into a page"
+        chart={`
+            flowchart LR
+                A[post.mdx] --> B[astro build] --> C[HTML]
+        `}
+    />
+</Figure>
+
+The fonts on this site are subset to Latin characters. Text diagrams need box-drawing characters, which that subset lacks. A browser would draw them in a system font with a different width, and the columns would stop lining up. A 6 KB subset of Geist Mono with only those characters fixes that. Browsers fetch it only on pages that use them.
+
+### Blocks
+
+A pipeline that runs in one row or one column is put together from three components, without coordinates. `Box` is a step and `Arrow` connects two steps. `Flow` lays them out in a column, or in a row with the `row` prop. A row turns into a column on a phone, and its arrows turn with it. A `Flow` with a `label` draws a border around its steps.
+
+The figure shows how the reading time in the post header is worked out. The build counts the words in the source of the post and leaves out imports, code fences, component tags and link targets.
+
+```mdx
+<Figure caption="The build counts words in prose and inline code, then divides by 220 to estimate reading time.">
+    <Flow row>
+        <Box title="post.mdx" note="the source" />
+        <Arrow />
+        <Flow label="readingStats()">
+            <Box title="Prose and inline code" note="skip code blocks, imports and tags" />
+            <Arrow label="count" />
+            <Box title="Words" />
+            <Arrow label="÷ 220" />
+            <Box title="Minutes" />
+        </Flow>
+        <Arrow />
+        <Box title="Index and post" note="reading time" />
+    </Flow>
+</Figure>
+```
+
+<Figure caption="The build counts words in prose and inline code, then divides by 220 to estimate reading time.">
+    <Flow row>
+        <Box title="post.mdx" note="the source" />
+        <Arrow />
+        <Flow label="readingStats()">
+            <Box title="Prose and inline code" note="skip code blocks, imports and tags" />
+            <Arrow label="count" />
+            <Box title="Words" />
+            <Arrow label="÷ 220" />
+            <Box title="Minutes" />
+        </Flow>
+        <Arrow />
+        <Box title="Index and post" note="reading time" />
+    </Flow>
+</Figure>
+
+Blocks cannot draw a branch or a line that skips a step. Mermaid or hand-written SVG covers those.
+
+### SVG by hand
+
+A diagram that needs a specific layout is SVG, written by hand inside a `Diagram` component. The post page supplies arrowheads and a few classes, so every drawing uses the font and colours of the page. A figure can hold a second, narrow drawing of the same diagram for phones. The `only` prop says which of the two a drawing is. The build pipeline figure above starts like this:
+
+```astro title="src/content/blog/figures/BuildPipeline.astro"
+<Diagram width={640} height={322} label={label} only="wide">
+    <rect class="box" x="8" y="14" width="224" height="46"></rect>
+    <text class="t-strong mid" x="120" y="42">
+        content/blog/post.mdx
+    </text>
+
+    <path class="edge" d="M120 60 V104"></path>
+    <text class="t-muted" x="134" y="87">
+        [slug].astro
+    </text>
+```
+
+### Plain text
+
+Anything that is already text goes into a fence as it is, such as this listing of the blog's components, content and routes:
+
+```text title="Files of the blog"
+src/
+├── components/blog/
+│   ├── Arrow.astro
+│   ├── Box.astro
+│   ├── Diagram.astro
+│   ├── Figure.astro
+│   ├── Flow.astro
+│   ├── Mermaid.astro
+│   ├── MermaidText.astro
+│   ├── PostRail.astro
+│   └── Table.astro
+├── content/blog/
+│   ├── figures/BuildPipeline.astro
+│   └── how-this-blog-is-built.mdx
+└── pages/
+    ├── blog/
+    │   ├── [slug].astro
+    │   ├── [slug].md.ts
+    │   └── index.astro
+    └── blog.md.ts
+```
+
+## The reading rail
+
+The rail holds a progress meter and the section list. The publish date, reading time and word count sit in the post header. The meter shows the percentage of the article above the reading line, the words read so far and an estimate of the time left. Code blocks and figures hold no counted words, so the word count stands still while they scroll past.
+
+The section list marks a section as current once its heading crosses a reading line. The line sits a third of the way down the window, and at least 150px from the top. The meter reports how much of the post lies above that line. Little content follows a post, so the page often ends before its last sections reach that line. The script measures the gap in pixels. Once that many pixels of scrolling are left, the line moves down the window one pixel for each pixel scrolled. At the bottom of the page the line has crossed the whole post.
+
+```ts title="src/components/blog/PostRail.astro" {4}
+const rest = Math.max(window.innerHeight * READING_LINE, MIN_READING_LINE);
+const shortfall = Math.max(0, top + height - maxScroll - rest);
+const remaining = Math.max(0, maxScroll - window.scrollY);
+const line = window.scrollY + rest + Math.max(0, shortfall - remaining);
+const progress = clamp((line - top) / height);
+```
+
+Each entry in the section list fills as the line crosses its section.
+
+On screens too narrow for the rail, the section list sits above the post, closed until it is opened. The browser tracks scrolling for the meter only while the rail is visible.
+
+## A Markdown copy for agents
+
+The project pages of this site each have a Markdown copy, and so do posts. A request for a post with `Accept: text/markdown` returns its Markdown copy, as in the sequence diagram above. The copy includes the post metadata, prose and code samples. Mermaid figures include a fenced chart, and custom drawings use their captions.
+
+```sh
+curl -H "Accept: text/markdown" \
+    https://thomasbreindl.me/blog/how-this-blog-is-built
+```
+
+An endpoint generates the copies from the same collection as the pages. The middleware rewrites any post URL to the Markdown file of the same name, so a new post needs no change there.
+
+## Left out
+
+- **Comments.** The footer has an email address.
+- **A framework runtime.** A post adds three small scripts to the ones every page of this site loads. One drives the rail. One marks figures and tables that are wider than the column. One comes from Expressive Code. It runs the copy button and lets a keyboard scroll wide code blocks.
+- **Tag pages.** A tag links to the index, filtered to that tag.
+- **RSS.** A feed can wait until there are more posts.

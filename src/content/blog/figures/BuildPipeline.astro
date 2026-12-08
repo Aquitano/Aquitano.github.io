@@ -1,0 +1,127 @@
+---
+import Diagram from '../../../components/blog/Diagram.astro';
+
+const label = 'One MDX file becomes an HTML page and a Markdown copy';
+---
+
+<Diagram width={640} height={322} label={label} only="wide">
+    <rect class="box" x="8" y="14" width="224" height="46"></rect>
+    <text class="t-strong mid" x="120" y="42">
+        content/blog/post.mdx
+    </text>
+
+    <path class="edge" d="M120 60 V104"></path>
+    <text class="t-muted" x="134" y="87">
+        [slug].astro
+    </text>
+
+    <path class="edge quiet" d="M232 37 H544 V256"></path>
+    <text class="t-muted" x="248" y="28">
+        [slug].md.ts: a header and the source
+    </text>
+
+    <rect class="zone" x="8" y="104" width="480" height="112"></rect>
+    <text class="t-label" x="22" y="126">
+        Page render
+    </text>
+
+    <rect class="box" x="22" y="140" width="214" height="60"></rect>
+    <text class="t-strong mid" x="129" y="166">
+        Sätteri
+    </text>
+    <text class="t-muted mid" x="129" y="184">
+        Markdown, code frames
+    </text>
+
+    <path class="edge" d="M236 170 H260"></path>
+
+    <rect class="box" x="260" y="140" width="214" height="60"></rect>
+    <text class="t-strong mid" x="367" y="166">
+        Astro components
+    </text>
+    <text class="t-muted mid" x="367" y="184">
+        figures, diagrams
+    </text>
+
+    <path class="edge" d="M158 216 V256"></path>
+    <text class="t-muted" x="172" y="241">
+        page
+    </text>
+
+    <rect class="box" x="8" y="256" width="300" height="52"></rect>
+    <text class="t-strong mid" x="158" y="279">
+        /blog/post
+    </text>
+    <text class="t-muted mid" x="158" y="296">
+        HTML for browsers
+    </text>
+
+    <rect class="box dashed" x="456" y="256" width="176" height="52"></rect>
+    <text class="t-strong mid" x="544" y="279">
+        /blog/post.md
+    </text>
+    <text class="t-muted mid" x="544" y="296">
+        Markdown for agents
+    </text>
+</Diagram>
+
+<Diagram width={262} height={444} label={label} only="narrow">
+    <rect class="box" x="4" y="8" width="210" height="44"></rect>
+    <text class="t-strong mid" x="109" y="35">
+        content/blog/post.mdx
+    </text>
+
+    <path class="edge" d="M109 52 V92"></path>
+    <text class="t-muted" x="121" y="76">
+        [slug].astro
+    </text>
+
+    <path class="edge quiet" d="M214 30 H250 V410 H214"></path>
+    <text class="t-muted end" x="240" y="372">
+        [slug].md.ts
+    </text>
+
+    <rect class="zone" x="4" y="92" width="210" height="160"></rect>
+    <text class="t-label" x="16" y="113">
+        Page render
+    </text>
+
+    <rect class="box" x="16" y="124" width="186" height="46"></rect>
+    <text class="t-strong mid" x="109" y="144">
+        Sätteri
+    </text>
+    <text class="t-muted mid" x="109" y="160">
+        Markdown, code frames
+    </text>
+
+    <path class="edge" d="M109 170 V192"></path>
+
+    <rect class="box" x="16" y="192" width="186" height="46"></rect>
+    <text class="t-strong mid" x="109" y="212">
+        Astro components
+    </text>
+    <text class="t-muted mid" x="109" y="228">
+        figures, diagrams
+    </text>
+
+    <path class="edge" d="M109 252 V294"></path>
+    <text class="t-muted" x="121" y="278">
+        page
+    </text>
+
+    <rect class="box" x="4" y="294" width="210" height="52"></rect>
+    <text class="t-strong mid" x="109" y="317">
+        /blog/post
+    </text>
+    <text class="t-muted mid" x="109" y="334">
+        HTML for browsers
+    </text>
+
+    <rect class="box dashed" x="4" y="384" width="210" height="52"></rect>
+    <text class="t-strong mid" x="109" y="407">
+        /blog/post.md
+    </text>
+    <text class="t-muted mid" x="109" y="424">
+        Markdown for agents
+    </text>
+</Diagram>
