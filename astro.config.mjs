@@ -4,6 +4,7 @@ import { defineConfig, envField } from 'astro/config';
 
 export default defineConfig({
     site: 'https://thomasbreindl.me',
+    trailingSlash: 'never',
 
     env: {
         schema: {
