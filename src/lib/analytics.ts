@@ -52,17 +52,18 @@ const load = async (key: string): Promise<PostHog> => {
     return posthog;
 };
 
-let client: Promise<PostHog> | undefined;
+let client: Promise<PostHog | undefined> | undefined;
 
 export function initAnalytics() {
-    if (PUBLIC_POSTHOG_KEY) client ??= load(PUBLIC_POSTHOG_KEY);
+    // A blocker or a failed chunk load leaves analytics off for the visit instead of rejecting on every track().
+    if (PUBLIC_POSTHOG_KEY) client ??= load(PUBLIC_POSTHOG_KEY).catch(() => undefined);
 }
 
 export function track<E extends keyof AnalyticsEvents>(
     event: E,
     ...[properties]: AnalyticsEvents[E] extends undefined ? [] : [AnalyticsEvents[E]]
 ) {
-    void client?.then((posthog) => posthog.capture(event, properties));
+    void client?.then((posthog) => posthog?.capture(event, properties));
 }
 
 export function trackSectionViews() {
