@@ -43,6 +43,7 @@ const isHome = Astro.url.pathname === '/';
                 data-copy-email
                 data-email={site.email}
                 type="button"
+                hidden
                 aria-label={`Copy email address: ${site.email}`}
                 class="pressable group/copy mt-3 flex min-h-11 cursor-pointer items-center gap-3 py-3 font-mono text-xs text-muted transition-[color,transform] duration-200 hover:text-fg"
             >
@@ -216,6 +217,7 @@ const isHome = Astro.url.pathname === '/';
     const emailText = btn?.querySelector<HTMLElement>('[data-copy-text]');
 
     if (btn && def && done && fail) {
+        btn.hidden = false;
         let timer: ReturnType<typeof setTimeout>;
 
         const selectEmail = () => {
