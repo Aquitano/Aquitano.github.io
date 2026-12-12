@@ -99,7 +99,7 @@ export function preferredType(header: string | null, produces: string[]): string
     if (!header?.trim()) return produces[0] ?? null;
     const entries = parseAccept(header);
 
-    if (entries.length === 0) return null;
+    if (entries.length === 0) return produces[0] ?? null;
 
     let best: { type: string; q: number; position: number } | null = null;
 
@@ -166,7 +166,7 @@ export function negotiateRequest(request: Request, operations: RoutingOperations
     const produces = markdownAsset ? [HTML, MARKDOWN] : [HTML];
     const chosen = preferredType(accept, produces);
 
-    if (!chosen) return notAcceptable(markdownAsset ? `${HTML}, ${MARKDOWN}` : HTML);
+    if (!chosen && isKnownHtmlRoute) return notAcceptable(markdownAsset ? `${HTML}, ${MARKDOWN}` : HTML);
 
     if (chosen === MARKDOWN && markdownAsset) {
         return operations.rewrite(new URL(markdownAsset, request.url), {

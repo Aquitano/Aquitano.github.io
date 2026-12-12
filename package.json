@@ -7,7 +7,7 @@
         "start": "astro dev",
         "build": "astro build",
         "test": "bun test",
-        "check": "astro check && oxlint && oxfmt --check && bun test",
+        "check": "astro check && oxlint --deny-warnings && oxfmt --check && bun test",
         "preview": "astro preview",
         "astro": "astro",
         "lint": "oxlint",

@@ -11,7 +11,13 @@ export default defineConfig({
         },
     },
 
-    integrations: [sitemap({ filter: (page) => !page.includes('/showcase/') })],
+    integrations: [
+        sitemap({
+            filter: (page) => !page.includes('/showcase/'),
+            // Internal links have no trailing slash, and the sitemap and canonical URLs match them.
+            serialize: (item) => ({ ...item, url: item.url.replace(/(?<=[^/:]\/.*)\/$/, '') }),
+        }),
+    ],
 
     prefetch: {
         prefetchAll: true,

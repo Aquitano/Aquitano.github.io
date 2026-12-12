@@ -10,7 +10,7 @@ Vercel Inc. (USA) hosts the site and processes your IP address, request time, UR
 
 ## Analytics
 
-PostHog counts visits in cookieless mode, so nothing is stored in your browser. It records the pages you view, where you came from, the links you click, how far you scroll, JavaScript errors, and page speed, to improve the site (Art. 6(1)(f) GDPR). PostHog Inc. (USA) processes this data under a data processing agreement on servers in Frankfurt, does not store your IP address, and keeps events for the retention period of its plan.
+PostHog counts visits in cookieless mode, so it stores nothing in your browser. The site itself keeps two settings in your browser's local storage: whether you switched off keyboard shortcuts, and whether you switched off the seasonal effects. It also notes in session storage that the shortcut hint was shown. PostHog records the pages you view, where you came from, the links you click, how far you scroll, JavaScript errors, and page speed, to improve the site (Art. 6(1)(f) GDPR). PostHog Inc. (USA) processes this data under a data processing agreement on servers in Frankfurt, does not store your IP address, and keeps events for the retention period of its plan.
 
 ## Email
 

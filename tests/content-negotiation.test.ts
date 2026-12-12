@@ -101,6 +101,25 @@ describe('response negotiation', () => {
         expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
     });
 
+    test('treats a bare or invalid Accept header as accepting anything', () => {
+        for (const accept of ['*', 'nonsense']) {
+            const response = negotiateRequest(new Request(`${origin}/`, { headers: { accept } }), operations());
+
+            expect(response.headers.get('x-middleware-next')).toBe('1');
+            expect(response.headers.get('link')).toBe('</index.md>; rel="alternate"; type="text/markdown"');
+        }
+    });
+
+    test('continues unknown paths to the site’s 404 when no representation is acceptable', () => {
+        const response = negotiateRequest(
+            new Request(`${origin}/definitely-missing`, { headers: { accept: 'application/json' } }),
+            operations(),
+        );
+
+        expect(response.headers.get('x-middleware-next')).toBe('1');
+        expect(response.headers.get('vary')).toBe('Accept, Accept-Encoding');
+    });
+
     test('does not mislabel an existing HTML-only route as missing', async () => {
         const response = negotiateRequest(
             new Request(`${origin}/showcase/griffin`, { headers: { accept: 'text/markdown' } }),

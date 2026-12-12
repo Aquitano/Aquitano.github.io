@@ -146,7 +146,12 @@
 
         const measure = () => {
             const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-minimap]'));
+            const stickyWrappers = Array.from(document.querySelectorAll<HTMLElement>('[data-card-wrapper]'));
             const scrollY = window.scrollY;
+
+            // A stuck card reports where it is pinned on screen, not where it sits in the page.
+            for (const wrapper of stickyWrappers) wrapper.style.position = 'static';
+
             pageWidth = document.documentElement.clientWidth;
             pageHeight = document.documentElement.scrollHeight;
 
@@ -192,6 +197,8 @@
                     }
                 }
             });
+
+            for (const wrapper of stickyWrappers) wrapper.style.position = '';
 
             blocks = nextBlocks;
             bars = nextBars;
