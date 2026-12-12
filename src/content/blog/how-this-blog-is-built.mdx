@@ -6,12 +6,6 @@ tags: [astro, mdx, tooling]
 draft: true
 ---
 
-import Arrow from '../../components/blog/Arrow.astro';
-import Box from '../../components/blog/Box.astro';
-import Figure from '../../components/blog/Figure.astro';
-import Flow from '../../components/blog/Flow.astro';
-import Mermaid from '../../components/blog/Mermaid.astro';
-import MermaidText from '../../components/blog/MermaidText.astro';
 import BuildPipeline from './figures/BuildPipeline.astro';
 
 This is the first post, so it documents the blog itself. The code blocks, the diagrams and the reading progress on this page are examples of what it describes.
@@ -46,7 +40,7 @@ const blog = defineCollection({
 });
 ```
 
-Posts are MDX, not plain Markdown, because a post can import a component. The prose stays Markdown, and a figure is a `<Figure>` tag around a drawing.
+Posts are MDX, not plain Markdown, because a post can use components. The post page hands the shared ones to every post, so a post imports only the drawings that are its own. The prose stays Markdown, and a figure is a `<Figure>` tag around a drawing.
 
 <Figure caption="The build writes two outputs from one file. The page route runs Sätteri, with Expressive Code as a plugin, and then renders the components. An endpoint writes the Markdown copy from the source.">
     <BuildPipeline />
@@ -240,7 +234,7 @@ const progress = clamp((line - top) / height);
 
 Each entry in the section list fills as the line crosses its section.
 
-On screens too narrow for the rail, the section list sits above the post, closed until it is opened. The browser tracks scrolling for the meter only while the rail is visible.
+On screens too narrow for the rail, the section list sits above the post, closed until it is opened. The script measures nothing while the rail is hidden.
 
 ## A Markdown copy for agents
 

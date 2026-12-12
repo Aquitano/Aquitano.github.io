@@ -1,11 +1,13 @@
 ---
 import Layout from '../../layouts/Layout.astro';
-import { formatCount, getPosts, introDelay, isoDate, postStats } from '../../lib/blog';
+import { getPosts, introDelay, isoDate } from '../../lib/blog';
 import { site } from '../../lib/data';
 import { opticalIndent } from '../../lib/displayTitle';
+import { readingStats } from '../../lib/reading';
+import { formatCount } from '../../lib/words';
 import '../../styles/blog.css';
 
-const posts = (await getPosts()).map((post) => ({ post, stats: postStats(post) }));
+const posts = (await getPosts()).map((post) => ({ post, stats: readingStats(post.body) }));
 
 const description = 'Notes on backend systems, distributed systems and the tools I build.';
 ---
@@ -46,7 +48,8 @@ const description = 'Notes on backend systems, distributed systems and the tools
                         class="pressable touch-target ml-2 cursor-pointer text-fg uppercase underline decoration-muted underline-offset-4 transition-colors duration-200 hover:decoration-accent"
                         data-posts-order
                     >
-                        newest first
+                        <span class="sr-only">Order: </span>
+                        <span data-posts-order-label>newest first</span>
                     </button>
                 </span>
                 <span class="flex gap-x-6">
@@ -135,17 +138,15 @@ const description = 'Notes on backend systems, distributed systems and the tools
 
     const tag = new URLSearchParams(location.search).get('tag');
 
-    let visible = list?.childElementCount ?? 0;
+    const rows = Array.from(list?.querySelectorAll<HTMLLIElement>(':scope > li') ?? []);
+
+    if (tag) {
+        for (const row of rows) row.hidden = !row.dataset.tags?.split(' ').includes(tag);
+    }
+
+    const visible = rows.filter((row) => !row.hidden).length;
 
     if (list && tag) {
-        visible = 0;
-
-        for (const row of list.querySelectorAll<HTMLLIElement>(':scope > li')) {
-            row.hidden = !row.dataset.tags?.split(' ').includes(tag);
-
-            if (!row.hidden) visible++;
-        }
-
         show('[data-posts-tagged]');
         show('[data-posts-tag]', tag);
         show('[data-posts-all]');
@@ -155,13 +156,16 @@ const description = 'Notes on backend systems, distributed systems and the tools
     }
 
     if (list && order && visible > 1) {
-        order.hidden = false;
+        const label = order.querySelector('[data-posts-order-label]');
         let newestFirst = true;
+
+        order.hidden = false;
 
         order.addEventListener('click', () => {
             list.append(...Array.from(list.children).toReversed());
             newestFirst = !newestFirst;
-            order.textContent = newestFirst ? 'newest first' : 'oldest first';
+
+            if (label) label.textContent = newestFirst ? 'newest first' : 'oldest first';
         });
     }
 </script>

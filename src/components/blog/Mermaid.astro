@@ -1,7 +1,7 @@
 ---
 import { renderMermaidSVG } from 'beautiful-mermaid';
 
-interface Props {
+export interface Props {
     /** Mermaid source: flowchart, sequence, state, class or ER diagram. */
     chart: string;
     /** What the diagram shows, for readers who can't see it. */
@@ -14,8 +14,7 @@ const { chart, label } = Astro.props;
 // by this factor and the whole drawing is shown larger by the same factor.
 const FIT = 11 / 13;
 
-// The width of one Geist Mono character, in em.
-const ADVANCE = 0.6;
+const GEIST_MONO_ADVANCE_EM = 0.6;
 
 const scaled = (value: string) => (Number(value) * FIT).toFixed(2);
 
@@ -28,7 +27,7 @@ const fitted = (group: string) =>
             // An escaped character such as &amp; is one character on screen.
             const length = text.replace(/&[^;]+;/g, '_').length;
 
-            return length * ADVANCE * Number(size) > room
+            return length * GEIST_MONO_ADVANCE_EM * Number(size) > room
                 ? `${start} textLength="${room.toFixed(1)}" lengthAdjust="spacingAndGlyphs">${text}<`
                 : match;
         },
@@ -44,7 +43,8 @@ const suffix = Array.from(chart)
 
 // The colours come from post.css, where the library's variables are set from the site's palette.
 // Its own style block goes, because it imports a web font and styles every SVG on the page.
-const svg = renderMermaidSVG(chart, { bg: 'var(--bg)', fg: 'var(--fg)', transparent: true })
+// Its opening tag goes too, and with it the inline colours and the fixed size.
+const svg = renderMermaidSVG(chart)
     .replace(/<style>[\s\S]*?<\/style>/, '')
     .replace(
         /<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"[^>]*>/,
@@ -59,6 +59,12 @@ const svg = renderMermaidSVG(chart, { bg: 'var(--bg)', fg: 'var(--fg)', transpar
     .replace(/( id="|="url\(#)([\w-]+)/g, `$1$2-${suffix}`)
     // Participants in a sequence diagram get the square corners of every other box on the site.
     .replace(/<g class="actor"[\s\S]*?<\/g>/g, (group) => group.replace(/ r[xy]="[^"]*"/g, ''));
+
+if (!svg.startsWith('<svg class="mermaid"')) {
+    throw new Error(
+        `Mermaid diagram "${label}": the library's opening <svg> tag is not the one Mermaid.astro rewrites.`,
+    );
+}
 ---
 
 <Fragment set:html={svg} />
