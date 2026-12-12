@@ -90,7 +90,7 @@ const frosted = /^\/blog(?:\/|$)/.test(Astro.url.pathname);
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
 
     // Section links are keyed by their hash, page links like /blog by their path.
-    const byId = new Map(
+    const linkByTarget = new Map(
         links.map((link) => {
             const { hash, pathname } = new URL(link.href);
 
@@ -98,10 +98,10 @@ const frosted = /^\/blog(?:\/|$)/.test(Astro.url.pathname);
         }),
     );
 
-    // An unmatched id clears every link.
-    const setActive = (id: string) => {
-        for (const [linkId, link] of byId) {
-            const on = linkId === id;
+    // An unmatched target clears every link.
+    const setActive = (target: string) => {
+        for (const [linkTarget, link] of linkByTarget) {
+            const on = linkTarget === target;
             link.classList.toggle('nav-active', on);
 
             if (on) link.setAttribute('aria-current', 'true');

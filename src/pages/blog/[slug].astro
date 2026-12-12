@@ -1,11 +1,19 @@
 ---
 import { render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
+import Arrow from '../../components/blog/Arrow.astro';
+import Box from '../../components/blog/Box.astro';
+import Figure from '../../components/blog/Figure.astro';
+import Flow from '../../components/blog/Flow.astro';
+import Mermaid from '../../components/blog/Mermaid.astro';
+import MermaidText from '../../components/blog/MermaidText.astro';
 import PostRail from '../../components/blog/PostRail.astro';
 import Table from '../../components/blog/Table.astro';
-import { formatCount, getPosts, introDelay, isoDate, postStats } from '../../lib/blog';
+import { getPosts, introDelay, isoDate } from '../../lib/blog';
 import { site } from '../../lib/data';
 import { opticalIndent } from '../../lib/displayTitle';
+import { readingStats } from '../../lib/reading';
+import { formatCount } from '../../lib/words';
 import '../../styles/blog.css';
 import '../../styles/post.css';
 
@@ -24,7 +32,7 @@ const { Content, headings } = await render(post);
 
 const sections = headings.filter((heading) => heading.depth === 2);
 
-const { words, minutes } = postStats(post);
+const { words, minutes } = readingStats(post.body);
 
 const { title, description, date, tags } = post.data;
 
@@ -34,7 +42,7 @@ const neighbours = [
 ];
 ---
 
-<Layout title={`${title} | ${site.name}`} description={description} article={{ title, publishedTime: date, tags }}>
+<Layout title={`${title} | ${site.name}`} description={description} article={post.data}>
     <main>
         <article id="top" class="relative">
             <header class="section-x relative pt-24 pb-8 md:pt-28 md:pb-10">
@@ -72,7 +80,7 @@ const neighbours = [
                     </p>
 
                     {tags.length > 0 && (
-                        <ul class="flex flex-wrap gap-x-4 gap-y-2" aria-label="Tags">
+                        <ul class="meta flex flex-wrap gap-x-4 gap-y-2" aria-label="Tags">
                             {tags.map((tag) => (
                                 <li>
                                     <a href={`/blog?tag=${tag}`} class="tag touch-target">
@@ -119,7 +127,7 @@ const neighbours = [
                     </style>
 
                     <div class="post-body" data-post-body>
-                        <Content components={{ table: Table }} />
+                        <Content components={{ table: Table, Arrow, Box, Figure, Flow, Mermaid, MermaidText }} />
                     </div>
 
                     <footer class="post-foot">
@@ -156,16 +164,18 @@ const neighbours = [
     const scrollers = document.querySelectorAll<HTMLElement>('[data-scroller]');
 
     const sync = () => {
-        const overflowing = Array.from(scrollers, (scroller) => scroller.scrollWidth > scroller.clientWidth);
+        // Every width is read before anything is written, so the loop lays the page out once.
+        const measured = Array.from(scrollers, (scroller) => ({
+            scroller,
+            overflows: scroller.scrollWidth > scroller.clientWidth,
+        }));
 
-        scrollers.forEach((scroller, index) => {
-            const overflows = overflowing[index] ?? false;
-
+        for (const { scroller, overflows } of measured) {
             scroller.toggleAttribute('data-overflows', overflows);
 
             if (overflows) scroller.tabIndex = 0;
             else scroller.removeAttribute('tabindex');
-        });
+        }
     };
 
     const observer = new ResizeObserver(sync);

@@ -1,4 +1,5 @@
 ---
+import type { CollectionEntry } from 'astro:content';
 import { SEO } from 'astro-seo';
 import archivoLatin from '../assets/fonts/archivo-latin.woff2?url';
 import geistMonoLatin from '../assets/fonts/geist-mono-latin.woff2?url';
@@ -13,7 +14,7 @@ export interface Props {
     description?: string;
     ogTitle?: string;
     image?: { src: string; alt: string };
-    article?: { title: string; publishedTime: Date; tags: string[] };
+    article?: Pick<CollectionEntry<'blog'>['data'], 'title' | 'date' | 'tags'>;
     noindex?: boolean;
 }
 
@@ -92,7 +93,7 @@ const jsonLd = {
                       '@type': 'BlogPosting',
                       headline: article.title,
                       description,
-                      datePublished: article.publishedTime.toISOString(),
+                      datePublished: article.date.toISOString(),
                       url: canonicalURL.toString(),
                       author: { '@id': personID },
                   },
@@ -140,7 +141,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
                     alt: ogImageAlt,
                 },
                 article: article && {
-                    publishedTime: article.publishedTime.toISOString(),
+                    publishedTime: article.date.toISOString(),
                     authors: [homeURL.toString()],
                     tags: article.tags,
                 },
