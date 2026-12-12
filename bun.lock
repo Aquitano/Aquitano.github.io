@@ -6,7 +6,7 @@
       "name": "sleepy-spectrum",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.4",
-        "@fontsource/yantramanav": "^5.3.0",
+        "@fontsource/yantramanav": "^5.3.1",
         "@tailwindcss/vite": "^4.3.3",
         "@vercel/functions": "^3.10.4",
         "astro": "^7.4.4",
@@ -127,7 +127,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ELEBe8PsLvvJ6QMr0zLt8ffvOHW/dc1m3CEzNMg7aJUv3bMaoDtw2TXyDAwkYBuroxxuHEwhRTLJSe5sya547g=="],
 
-    "@fontsource/yantramanav": ["@fontsource/yantramanav@5.3.0", "", {}, "sha512-dYzb8opnFG85DgBeL+ie3gcY8NA8jJZj9fp/ekaf8wPh6FC/qkzaj0ZNXilzZhNv6dwfMh2DadcV81I+nxMHhQ=="],
+    "@fontsource/yantramanav": ["@fontsource/yantramanav@5.3.1", "", {}, "sha512-BR7fPE7jpYbXLmb2cqytNyLl06gisJWzqZPKfLzRObb1GslLfcgbk/Vtq3sPz4krxZ61I94XFRI1r08CyDgLZw=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
@@ -471,7 +471,7 @@
 
     "cookie-es": ["cookie-es@1.2.3", "", {}, "sha512-lXVyvUvrNXblMqzIRrxHb57UUVmqsSWlxqt3XIjCkUP0wDAf6uicO6KMbEgYrMNtEvWgWHwe42CKxPu9MYAnWw=="],
 
-    "core-js": ["core-js@3.51.0", "", { "hasInstallScript": true }, "sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw=="],
+    "core-js": ["core-js@3.51.0", "", {}, "sha512-7bDKx/5jm5MxzsXxc93g6Z2+4ZsuT/MddrfRmTDJNAkWsYWHU8EVNEsBiIEWnMAMCHMmRfUEjkuo3jeNBOIHRw=="],
 
     "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, "sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA=="],
 
