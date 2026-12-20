@@ -97,7 +97,8 @@ const NAV = [
 
         const update = () => {
             queued = false;
-            const line = window.scrollY + (header?.getBoundingClientRect().height ?? 72) + 32;
+            // Section jumps land content at scroll-margin-top (5.5rem in global.css); 4px absorbs subpixel rounding.
+            const line = window.scrollY + parseFloat(getComputedStyle(document.documentElement).fontSize) * 5.5 + 4;
             const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
             let id = '';
 
