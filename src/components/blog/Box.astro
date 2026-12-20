@@ -1,0 +1,14 @@
+---
+interface Props {
+    title: string;
+    /** A second, quieter line under the title. */
+    note?: string;
+}
+
+const { title, note } = Astro.props;
+---
+
+<div class="flow-box">
+    <strong>{title}</strong>
+    {note && <span>{note}</span>}
+</div>

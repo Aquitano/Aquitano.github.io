@@ -1,4 +1,5 @@
 ---
+import type { CollectionEntry } from 'astro:content';
 import { SEO } from 'astro-seo';
 import archivoLatin from '../assets/fonts/archivo-latin.woff2?url';
 import geistMonoLatin from '../assets/fonts/geist-mono-latin.woff2?url';
@@ -13,6 +14,7 @@ export interface Props {
     description?: string;
     ogTitle?: string;
     image?: { src: string; alt: string };
+    article?: Pick<CollectionEntry<'blog'>['data'], 'title' | 'date' | 'tags'>;
     noindex?: boolean;
 }
 
@@ -34,6 +36,7 @@ const {
     description = 'Software engineer and CS student in Passau, Germany. Backend systems, data pipelines and distributed systems in Go, Java and Kotlin.',
     ogTitle,
     image,
+    article,
     noindex = false,
 } = Astro.props;
 
@@ -84,6 +87,18 @@ const jsonLd = {
                 '@id': personID,
             },
         },
+        ...(article
+            ? [
+                  {
+                      '@type': 'BlogPosting',
+                      headline: article.title,
+                      description,
+                      datePublished: article.date.toISOString(),
+                      url: canonicalURL.toString(),
+                      author: { '@id': personID },
+                  },
+              ]
+            : []),
     ],
 };
 
@@ -113,7 +128,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             openGraph={{
                 basic: {
                     title: ogTitle ?? title,
-                    type: 'website',
+                    type: article ? 'article' : 'website',
                     image: ogImageURL.toString(),
                     url: canonicalURL.toString(),
                 },
@@ -124,6 +139,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
                 },
                 image: {
                     alt: ogImageAlt,
+                },
+                article: article && {
+                    publishedTime: article.date.toISOString(),
+                    authors: [homeURL.toString()],
+                    tags: article.tags,
                 },
             }}
             twitter={{

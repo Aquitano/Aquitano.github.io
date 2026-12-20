@@ -21,9 +21,12 @@ const MARKDOWN = 'text/markdown';
 
 const VARY = 'Accept, Accept-Encoding';
 
-export const markdownRoutes = new Map<string, string>([
+const BLOG_POST = /^\/blog\/[^/]+$/;
+
+const markdownRoutes = new Map<string, string>([
     ['/', '/index.md'],
     ['/privacy', '/privacy.md'],
+    ['/blog', '/blog.md'],
     ['/work/aqt-sync', '/work/aqt-sync.md'],
     ['/work/aqt-health', '/work/aqt-health.md'],
     ['/work/chill-flow', '/work/chill-flow.md'],
@@ -49,9 +52,10 @@ Try one of these recovery points:
 - [Complete sitemap](/sitemap-index.xml)
 - [Agent instructions and content index](/llms.txt)
 - [About Thomas Breindl](/about.md)
+- [Blog](/blog.md)
 - [Contact](/contact.md)
 
-Check the URL spelling or use the sitemap to locate a project page.
+Check the URL spelling or use the sitemap to locate a page.
 `;
 
 const normalizePath = (pathname: string): string => (pathname === '/' ? pathname : pathname.replace(/\/+$/, ''));
@@ -147,7 +151,11 @@ export function negotiateRequest(request: Request, operations: RoutingOperations
     // the direct Markdown sibling headers without invoking negotiation.
     if (pathname.split('/').at(-1)?.includes('.')) return operations.next();
 
-    const markdownAsset = markdownRoutes.get(normalizedPath);
+    // Every post has a Markdown copy next to it. A slug without a post rewrites to a missing file,
+    // which Vercel answers with its 404.
+    const markdownAsset =
+        markdownRoutes.get(normalizedPath) ?? (BLOG_POST.test(normalizedPath) ? `${normalizedPath}.md` : undefined);
+
     const isKnownHtmlRoute = Boolean(markdownAsset) || htmlOnlyRoutes.has(normalizedPath);
     const accept = request.headers.get('accept');
 

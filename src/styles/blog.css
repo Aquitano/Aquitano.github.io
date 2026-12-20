@@ -1,0 +1,56 @@
+.prompt {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1ch;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    line-height: 1.6;
+    letter-spacing: 0.02em;
+    color: var(--fg);
+}
+
+.prompt-cursor {
+    width: 1ch;
+    height: 1.15em;
+    align-self: center;
+    background: var(--accent);
+    animation: prompt-blink 1.1s steps(1, end) infinite;
+}
+
+@keyframes prompt-blink {
+    50% {
+        opacity: 0;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .prompt-cursor {
+        animation: none;
+    }
+}
+
+/* A tag sits in a line of .meta labels and takes its type from there. */
+.tag {
+    color: color-mix(in srgb, var(--fg) 72%, var(--bg));
+    transition: color 200ms;
+}
+
+.tag:hover {
+    color: var(--accent);
+}
+
+.tag::before,
+.tag::after {
+    color: var(--muted);
+}
+
+/* The empty alt text keeps the brackets out of what a screen reader announces. */
+.tag::before {
+    content: '[ ';
+    content: '[ ' / '';
+}
+
+.tag::after {
+    content: ' ]';
+    content: ' ]' / '';
+}

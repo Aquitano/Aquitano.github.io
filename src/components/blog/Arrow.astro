@@ -1,0 +1,9 @@
+---
+interface Props {
+    label?: string;
+}
+
+const { label } = Astro.props;
+---
+
+<div class="flow-arrow">{label && <span>{label}</span>}</div>
