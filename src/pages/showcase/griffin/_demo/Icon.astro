@@ -1,0 +1,60 @@
+---
+interface Props {
+    name: 'long-arrow-right' | 'paper-plane' | 'shopping-bag' | 'angle-up';
+}
+
+const { name } = Astro.props;
+---
+
+{
+    name === 'long-arrow-right' && (
+        <svg class="griffin-icon griffin-icon-wide" viewBox="0 0 24 16" aria-hidden="true" focusable="false">
+            <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M2 8h19m-5-5 5 5-5 5"
+            />
+        </svg>
+    )
+}
+{
+    name === 'paper-plane' && (
+        <svg class="griffin-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M22 2 11 13M22 2l-7 20-4-9-9-4Z"
+            />
+        </svg>
+    )
+}
+{
+    name === 'shopping-bag' && (
+        <svg class="griffin-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+                fill="currentColor"
+                d="M18 6h-2a4 4 0 0 0-8 0H6a2 2 0 0 0-2 2v11a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V8a2 2 0 0 0-2-2Zm-6-2a2 2 0 0 1 2 2h-4a2 2 0 0 1 2-2Z"
+            />
+        </svg>
+    )
+}
+{
+    name === 'angle-up' && (
+        <svg class="griffin-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m6 15 6-6 6 6"
+            />
+        </svg>
+    )
+}

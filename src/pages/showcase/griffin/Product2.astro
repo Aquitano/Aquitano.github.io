@@ -1,12 +1,9 @@
 ---
 import DemoNotice from '../../../components/GriffinDemoNotice.astro';
-import "font-awesome/css/font-awesome.min.css";
-import "@fontsource/yantramanav/300.css";
-import "@fontsource/yantramanav/400.css";
-import "@fontsource/yantramanav/500.css";
-import "@fontsource/yantramanav/700.css";
-import "@fontsource/yantramanav/900.css";
-import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo/assets';
+import "@fontsource/yantramanav/latin-400.css";
+import "@fontsource/yantramanav/latin-700.css";
+import Icon from './_demo/Icon.astro';
+import { getGriffinAsset, griffinStylesheets } from './_demo/assets';
 ---
 
 <!doctype html>
@@ -40,10 +37,9 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                             <div class="navbar-brand">
                                 <a class="logo" href="/showcase/griffin/">
                                     <img
-                                        src={getGriffinAsset('images/2logo.png')}
+                                        src={getGriffinAsset('images/2logo.webp')}
                                         alt="Griffin Energy Drink Markenlogo"
                                         style="width: 73%;"
-                                        loading="lazy"
                                         width="225"
                                         height="115"
                                     />
@@ -67,7 +63,6 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                             <div class="site-header__cart item-dropdown">
                                 <a href="#" class="site-header__cart-toggle"
                                     ><span class="cartcount">0</span>
-                                    <i class="fa fa-shopping-basket" aria-hidden="true"></i>
                                     <span class="cartcost"
                                         ><span class="money" data-currency-usd="0.00€">0.00€</span></span
                                     ></a
@@ -108,7 +103,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                     ><!-- logo -->
                     <div class="navbar-brand">
                         <a class="logo" href="/showcase/griffin/"
-                            ><img src={getGriffinAsset('images/2logo.png')} alt="Griffin Energy Logo" loading="lazy" width="225" height="115" /></a
+                            ><img src={getGriffinAsset('images/2logo.webp')} alt="Griffin Energy Logo" width="225" height="115" /></a
                         >
                     </div>
                     <!-- logo -->
@@ -156,7 +151,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                 <ul class="featuredPostSlider col-md-10 col-sm-11" style="margin-top: 50px">
                                     <li>
                                         <img
-                                            src={getGriffinAsset('images/untitled5b-min.png')}
+                                            src={getGriffinAsset('images/untitled5b-min.webp')}
                                             alt="Dose Griffin Energy Drink No Caffeine Vorderansicht"
                                             class="demo-product-image"
                                             width="275"
@@ -164,14 +159,6 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                         />
                                     </li>
                                 </ul>
-                                <div id="slick-page">
-                                    <div class="pagerNavigation pagerNavigationTop">
-                                        <span class="top"><i class="fa fa-angle-up"></i></span>
-                                    </div>
-                                    <div class="pagerNavigation pagerNavigationBottom">
-                                        <span class="bottom"><i class="fa fa-angle-down"></i></span>
-                                    </div>
-                                </div>
                             </div>
                         </div>
                         <div class="col-md-6">
@@ -231,8 +218,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                         />
                                     </form>
                                     <button type="button" class="btn btn-primary" disabled
-                                        >Warenkorb (nur Demo)<i class="fa fa-shopping-bag" aria-hidden="true"
-                                        ></i></button
+                                        >Warenkorb (nur Demo)<Icon name="shopping-bag" /></button
                                     >
                                     <div class="product-actions"></div>
                                 </div>
@@ -304,7 +290,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                 <div class="container">
                     <div class="row">
                         <div class="col-md-6 col-sm-12 col-xs-12 footer-block">
-                            <img src={getGriffinAsset('images/logo.png')} alt="Griffin Energy Wortmarke" width="196" height="122" />
+                            <img src={getGriffinAsset('images/logo.webp')} alt="Griffin Energy Wortmarke" loading="lazy" width="196" height="122" />
                             <p class="address pt-30">
                                 *Dies ist ein fiktives Produkt und dient nur für schulische Zwecke.<br />
                                 <a href="/privacy" style="text-decoration: underline">Datenschutz / Privacy</a>
@@ -323,20 +309,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
         </footer>
         <!-- ==== End footer -->
         <!-- Back to top -->
-        <button id="back-to-top" type="button" aria-label="Nach oben"></button>
+        <button id="back-to-top" type="button" aria-label="Nach oben"><Icon name="angle-up" /></button>
         <!-- /Back to to -->
-        <div id="preloader">
-            <div class="preloader"><span></span> <span></span> <span></span> <span></span></div>
-        </div>
-        <!-- ====Start all js here -->
-        {
-            griffinPageScripts.map((scriptUrl) => <script src={scriptUrl} defer is:inline></script>)
-        }
-        <script defer is:inline>
-            document.addEventListener('DOMContentLoaded', () => {
-                $('#preloader').delay(600).fadeOut();
-            });
-        </script>
-        <!-- ==== End all js here -->
     </body>
 </html>

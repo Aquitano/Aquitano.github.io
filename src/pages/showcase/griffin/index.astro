@@ -1,15 +1,13 @@
 ---
 import DemoNotice from '../../../components/GriffinDemoNotice.astro';
-import "font-awesome/css/font-awesome.min.css";
-import "@fontsource/yantramanav/300.css";
-import "@fontsource/yantramanav/400.css";
-import "@fontsource/yantramanav/500.css";
-import "@fontsource/yantramanav/700.css";
-import "@fontsource/yantramanav/900.css";
-import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo/assets';
+import "@fontsource/yantramanav/latin-300.css";
+import "@fontsource/yantramanav/latin-400.css";
+import "@fontsource/yantramanav/latin-700.css";
+import Icon from './_demo/Icon.astro';
+import { getGriffinAsset, griffinStylesheets } from './_demo/assets';
 
-const heroImageUrl = getGriffinAsset('images/Callicarpa_acuminata_Woodlanders_2_1_1024x1024@2x.jpg');
-const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
+const heroImageUrl = getGriffinAsset('images/Callicarpa_acuminata_Woodlanders_2_1_1024x1024@2x.webp');
+const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.webp');
 ---
 
 <!doctype html>
@@ -42,10 +40,9 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="navbar-brand">
                                 <a class="logo" href="/showcase/griffin/">
                                     <img
-                                        src={getGriffinAsset('images/2logo.png')}
+                                        src={getGriffinAsset('images/2logo.webp')}
                                         alt="Griffin Energy Drink Markenlogo"
                                         style="width: 73%;"
-                                        loading="lazy"
                                         width="225"
                                         height="115"
                                     />
@@ -69,7 +66,6 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="site-header__cart item-dropdown">
                                 <a href="#" class="site-header__cart-toggle"
                                     ><span class="cartcount">0</span>
-                                    <i class="fa fa-shopping-basket" aria-hidden="true"></i>
                                     <span class="cartcost"
                                         ><span class="money" data-currency-usd="0.00€">0.00€</span></span
                                     ></a
@@ -110,7 +106,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                     ><!-- logo -->
                     <div class="navbar-brand">
                         <a class="logo" href="/showcase/griffin/"
-                            ><img src={getGriffinAsset('images/2logo.png')} alt="Griffin Energy Drink Markenlogo" loading="lazy" width="225" height="115" />
+                            ><img src={getGriffinAsset('images/2logo.webp')} alt="Griffin Energy Drink Markenlogo" width="225" height="115" />
                             <!-- logo -->
                         </a>
                         <div class="navbar-collapse collapse" id="bs-example-navbar-collapse-1">
@@ -146,11 +142,11 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                     <div class="griffin-hero-copy">
                         <h1><span>The Original*</span> Brummselbeeren Drink</h1>
                         <a class="btn btn-primary" href="/showcase/griffin/Product/">
-                            Produkt ansehen <i class="fa fa-long-arrow-right" aria-hidden="true"></i>
+                            Produkt ansehen <Icon name="long-arrow-right" />
                         </a>
                     </div>
                     <img
-                        src={getGriffinAsset('images/untitled2.png')}
+                        src={getGriffinAsset('images/untitled2.webp')}
                         alt="Zwei Dosen Griffin Energy Drink"
                         width="826"
                         height="1002"
@@ -167,7 +163,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="features_list">
                                 <div class="features-images">
                                     <img
-                                        src={getGriffinAsset('images/icon-feature2.png')}
+                                        src={getGriffinAsset('images/icon-feature2.webp')}
                                         alt="Symbol Blitz für Energie"
                                         loading="lazy"
                                         width="60"
@@ -184,7 +180,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="features_list">
                                 <div class="features-images">
                                     <img
-                                        src={getGriffinAsset('images/icon-feature1.png')}
+                                        src={getGriffinAsset('images/icon-feature1.webp')}
                                         alt="Icon Blatt für Bio-Zutaten"
                                         loading="lazy"
                                         width="58"
@@ -201,7 +197,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="features_list">
                                 <div class="features-images">
                                     <img
-                                        src={getGriffinAsset('images/icon-feature3.png')}
+                                        src={getGriffinAsset('images/icon-feature3.webp')}
                                         alt="Icon Dose Größe"
                                         loading="lazy"
                                         width="32"
@@ -218,7 +214,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="features_list">
                                 <div class="features-images">
                                     <img
-                                        src={getGriffinAsset('images/icon-feature9.png')}
+                                        src={getGriffinAsset('images/icon-feature9.webp')}
                                         alt="Icon Recycling-Symbol"
                                         loading="lazy"
                                         width="60"
@@ -250,7 +246,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             <div class="features_list pt-50 pb-50">
                                 <div class="features-images">
                                     <img
-                                        src={getGriffinAsset('images/icon-feature5.png')}
+                                        src={getGriffinAsset('images/icon-feature5.webp')}
                                         alt="Coffein"
                                         loading="lazy"
                                         width="46"
@@ -267,7 +263,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             </div>
                             <div class="features_list pt-50 pb-50" style="margin-top: 60px">
                                 <div class="features-images">
-                                    <img src={getGriffinAsset('images/icon-feature10.png')} alt="Icon Baum Nachhaltigkeit" loading="lazy" width="60" height="61" />
+                                    <img src={getGriffinAsset('images/icon-feature10.webp')} alt="Icon Baum Nachhaltigkeit" loading="lazy" width="60" height="61" />
                                 </div>
                                 <div class="features-description">
                                     <h4>Nachhaltigkeit</h4>
@@ -283,7 +279,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                         <div class="col-md-4">
                             <div class="features_list pt-50 pb-50">
                                 <div class="features-images">
-                                    <img src={getGriffinAsset('images/icon-feature2.png')} alt="Icon Vitamin Blitz" loading="lazy" width="60" height="60" />
+                                    <img src={getGriffinAsset('images/icon-feature2.webp')} alt="Icon Vitamin Blitz" loading="lazy" width="60" height="60" />
                                 </div>
                                 <div class="features-description">
                                     <h4>Vitamine und Minerale</h4>
@@ -296,7 +292,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                             </div>
                             <div class="features_list pt-50 pb-50">
                                 <div class="features-images">
-                                    <img src={getGriffinAsset('images/icon-feature11.png')} alt="Icon Spenden Hand Herz" loading="lazy" width="60" height="82" />
+                                    <img src={getGriffinAsset('images/icon-feature11.webp')} alt="Icon Spenden Hand Herz" loading="lazy" width="60" height="82" />
                                 </div>
                                 <div class="features-description">
                                     <h4>Spenden</h4>
@@ -325,7 +321,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                                             <div class="product-thumbnail">
                                                 <a href="/showcase/griffin/Product/"
                                                     ><img
-                                                        src={getGriffinAsset('images/untitled5-min.png')}
+                                                        src={getGriffinAsset('images/untitled5-min.webp')}
                                                         alt="Griffin Energy"
                                                         loading="lazy"
                                                         class="product-featured-image"
@@ -346,7 +342,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                                             </div>
                                             <div class="product-footer">
                                                 <a href="/showcase/griffin/Product/" class="btn btn-primary"
-                                                    >Produkt ansehen <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a
+                                                    >Produkt ansehen <Icon name="long-arrow-right" /></a
                                                 >
                                             </div>
                                         </div>
@@ -363,7 +359,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                                             <div class="product-thumbnail">
                                                 <a href="/showcase/griffin/Product2/" title=""
                                                     ><img
-                                                        src={getGriffinAsset('images/untitled5b-min.png')}
+                                                        src={getGriffinAsset('images/untitled5b-min.webp')}
                                                         alt="Griffin No Caffeine ansehen"
                                                         loading="lazy"
                                                         class="product-featured-image"
@@ -384,7 +380,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                                             </div>
                                             <div class="product-footer">
                                                 <a href="/showcase/griffin/Product2/" class="btn btn-primary"
-                                                    >Produkt ansehen <i class="fa fa-long-arrow-right" aria-hidden="true"></i></a
+                                                    >Produkt ansehen <Icon name="long-arrow-right" /></a
                                                 >
                                             </div>
                                         </div>
@@ -434,8 +430,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                                                 />
                                                 <span class="input-group-btn"
                                                     ><button type="button" class="search-submit btn" aria-label="Newsletter-Anmeldung in der Demo nicht verfügbar" disabled>
-                                                        <span class="fa fa-paper-plane-o" aria-hidden="true"
-                                                        ></span></button
+                                                        <Icon name="paper-plane" /></button
                                                     ></span
                                                 >
                                             </div>
@@ -455,7 +450,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
                 <div class="container">
                     <div class="row">
                         <div class="col-md-6 col-sm-12 col-xs-12 footer-block">
-                            <img src={getGriffinAsset('images/logo.png')} alt="Griffin Energy Wortmarke" loading="lazy" width="196" height="122" />
+                            <img src={getGriffinAsset('images/logo.webp')} alt="Griffin Energy Wortmarke" loading="lazy" width="196" height="122" />
                             <p class="address pt-30">
                                 *Dies ist ein fiktives Produkt und dient nur für schulische Zwecke.<br />
                                 <a href="/privacy" style="text-decoration: underline">Datenschutz / Privacy</a>
@@ -473,16 +468,8 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.png');
             </div>
         </footer>
         <!-- ==== End footer --><!-- Back to top -->
-        <button id="back-to-top" type="button" aria-label="Nach oben"></button>
-        <!-- /Back to to --><!-- ====Start Preloader -->
-        <div id="preloader">
-            <div class="preloader"><span></span><span></span><span></span><span></span></div>
-        </div>
-        <!-- ====End Preloader -->
-        {
-            griffinPageScripts.map((scriptUrl) => <script src={scriptUrl} defer is:inline></script>)
-        }
-
+        <button id="back-to-top" type="button" aria-label="Nach oben"><Icon name="angle-up" /></button>
+        <!-- /Back to to -->
     </body>
 </html>
 

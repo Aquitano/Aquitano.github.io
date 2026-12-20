@@ -1,12 +1,9 @@
 ---
 import DemoNotice from '../../../components/GriffinDemoNotice.astro';
-import "font-awesome/css/font-awesome.min.css";
-import "@fontsource/yantramanav/300.css";
-import "@fontsource/yantramanav/400.css";
-import "@fontsource/yantramanav/500.css";
-import "@fontsource/yantramanav/700.css";
-import "@fontsource/yantramanav/900.css";
-import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo/assets';
+import "@fontsource/yantramanav/latin-400.css";
+import "@fontsource/yantramanav/latin-700.css";
+import Icon from './_demo/Icon.astro';
+import { getGriffinAsset, griffinStylesheets } from './_demo/assets';
 ---
 
 <!doctype html>
@@ -42,10 +39,9 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                             <div class="navbar-brand">
                                 <a class="logo" href="/showcase/griffin/">
                                     <img
-                                        src={getGriffinAsset('images/2logo.png')}
+                                        src={getGriffinAsset('images/2logo.webp')}
                                         alt="Griffin Energy Drink"
                                         style="width: 73%"
-                                        loading="lazy"
                                         width="225"
                                         height="115"
                                     />
@@ -69,7 +65,6 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                             <div class="site-header__cart item-dropdown">
                                 <a href="#" class="site-header__cart-toggle"
                                     ><span class="cartcount">0</span>
-                                    <i class="fa fa-shopping-basket" aria-hidden="true"></i>
                                     <span class="cartcost"
                                         ><span class="money" data-currency-usd="0.00€">0.00€</span></span
                                     ></a
@@ -110,7 +105,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                     ><!-- logo -->
                     <div class="navbar-brand">
                         <a class="logo" href="/showcase/griffin/"
-                            ><img src={getGriffinAsset('images/2logo.png')} alt="Griffin Energy Markenlogo" loading="lazy" width="225" height="115" /></a
+                            ><img src={getGriffinAsset('images/2logo.webp')} alt="Griffin Energy Markenlogo" width="225" height="115" /></a
                         >
                     </div>
                     <!-- logo -->
@@ -184,8 +179,8 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                                         alt="Arbor Day Foundation"
                                                         style="width: 132px"
                                                         class="product-featured-image"
-                                                        width="487"
-                                                        height="487"
+                                                        width="264"
+                                                        height="264"
                                                     /></a
                                                 >
                                             </div>
@@ -207,12 +202,12 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                             <div class="product-thumbnail">
                                                 <a href="https://www.ifaw.org/de" title=""
                                                     ><img
-                                                        src={getGriffinAsset('images/ifaw.jpg')}
+                                                        src={getGriffinAsset('images/ifaw.webp')}
                                                         alt="International Fund for Animal Welfare"
                                                         style="width: 250px"
                                                         class="product-featured-image"
-                                                        width="1200"
-                                                        height="630"
+                                                        width="500"
+                                                        height="263"
                                                     /></a
                                                 >
                                             </div>
@@ -235,12 +230,12 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                             <div class="product-thumbnail">
                                                 <a href="https://www.savethechildren.org/" title=""
                                                     ><img
-                                                        src={getGriffinAsset('images/SaveTheChildren.jpg')}
+                                                        src={getGriffinAsset('images/SaveTheChildren.webp')}
                                                         alt="Save the Children"
                                                         style="width: 130px"
                                                         class="product-featured-image"
-                                                        width="1900"
-                                                        height="1900"
+                                                        width="260"
+                                                        height="260"
                                                     /></a
                                                 >
                                             </div>
@@ -271,7 +266,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                 <div class="container">
                     <div class="row">
                         <div class="col-md-6 col-sm-12 col-xs-12 footer-block">
-                            <img src={getGriffinAsset('images/logo.png')} alt="Griffin Energy Markenlogo" width="196" height="122" />
+                            <img src={getGriffinAsset('images/logo.webp')} alt="Griffin Energy Markenlogo" loading="lazy" width="196" height="122" />
                             <p class="address pt-30">
                                 *Dies ist ein fiktives Produkt und dient nur für schulische Zwecke. <br />
                                 <a href="/privacy" style="text-decoration: underline">Datenschutz / Privacy</a>
@@ -290,22 +285,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
         </footer>
         <!-- ===================================================================== ==== End footer -->
         <!-- Back to top -->
-        <button id="back-to-top" type="button" aria-label="Nach oben"></button>
+        <button id="back-to-top" type="button" aria-label="Nach oben"><Icon name="angle-up" /></button>
         <!-- / Back to to -->
-        <!-- ===================================================================== ====Start Preloader -->
-        <div id="preloader">
-            <div class="preloader"><span></span><span></span><span></span><span></span></div>
-        </div>
-        <!-- ===================================================================== ====End Preloader -->
-        <!-- ====Start all js here -->
-        {
-            griffinPageScripts.map((scriptUrl) => <script src={scriptUrl} defer is:inline></script>)
-        }
-        <script defer is:inline>
-            document.addEventListener('DOMContentLoaded', () => {
-                $('#preloader').delay(600).fadeOut();
-            });
-        </script>
-        <!-- ==== End all js here -->
     </body>
 </html>
