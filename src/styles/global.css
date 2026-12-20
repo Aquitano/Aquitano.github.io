@@ -37,19 +37,47 @@
     --ease-in-out-strong: var(--ease-in-out-strong);
 }
 
-/* Fontsource's latin files trimmed to the axis ranges the site uses (90 + 23KB down to 59 + 17KB) with
-   `fonttools varLib.instancer`: Archivo to wght=400:800 wdth=100:125, Geist Mono to wght=400:700.
-   Only the latin subset ships: Archivo's other subsets cover no character the site uses. */
+/* Instanced and subsetted from Fontsource's latin woff2 files (59.0 + 16.8 KB -> 5.7 + 7.7 + 17.0 + 9.5 KB) with
+   `fonttools varLib.instancer` + `pyftsubset --flavor=woff2`:
+   - archivo-latin.woff2 (16,964 B): wght=400:700 wdth=100, --layout-features=kern,liga,tnum,rvrn (body + strong/semibold)
+   - archivo-manifesto.woff2 (7,696 B): static wght=500 wdth=112, --layout-features=kern,liga,tnum (homepage manifesto only)
+   - archivo-display.woff2 (5,664 B): static wght=800 wdth=125, uppercase + digits/symbols, --layout-features=kern,liga,tnum
+   - geist-mono-latin.woff2 (9,544 B): wght=400:700, --layout-features=kern,liga,tnum
+   Glyph sets match each face's unicode-range below (ASCII + German umlauts/eszett + site typography). */
 @font-face {
     font-family: 'Archivo Variable';
     font-style: normal;
     font-display: swap;
-    font-weight: 400 800;
-    font-stretch: 100% 125%;
+    font-weight: 400 700;
+    font-stretch: 100%;
     src: url('../assets/fonts/archivo-latin.woff2') format('woff2');
     unicode-range:
-        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
-        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+        U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+00DF, U+00E4, U+00F6, U+00FC,
+        U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Archivo Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 500;
+    font-stretch: 112%;
+    src: url('../assets/fonts/archivo-manifesto.woff2') format('woff2');
+    unicode-range:
+        U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+00DF, U+00E4, U+00F6, U+00FC,
+        U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
+}
+
+@font-face {
+    font-family: 'Archivo Variable';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 800;
+    font-stretch: 125%;
+    src: url('../assets/fonts/archivo-display.woff2') format('woff2');
+    unicode-range:
+        U+0020-0060, U+007B-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+2013-2014, U+2018-2019,
+        U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
 }
 
 @font-face {
@@ -59,8 +87,8 @@
     font-weight: 400 700;
     src: url('../assets/fonts/geist-mono-latin.woff2') format('woff2');
     unicode-range:
-        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
-        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+        U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+00DF, U+00E4, U+00F6, U+00FC,
+        U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
 }
 
 /* No-JS only. ScrollTrigger copies a computed smooth value inline onto <html> after every refresh,
