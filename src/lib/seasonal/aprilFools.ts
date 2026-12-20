@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from '../gsap';
+import { prefersReducedMotion } from '../media';
 import type { EffectRun } from '../seasons';
 import { EASE_OUT_STRONG, fadeOutOnAbort, styleUntil } from './stage';
 

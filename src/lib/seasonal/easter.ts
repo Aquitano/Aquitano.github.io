@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from '../gsap';
+import { prefersReducedMotion } from '../media';
 import type { EffectRun } from '../seasons';
 import { placeOnLedge } from './ledge';
 import { EASE_OUT_STRONG, GOLD } from './stage';

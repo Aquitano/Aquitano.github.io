@@ -32,27 +32,6 @@ const ROWS = [focusAreas.slice(0, 3), focusAreas.slice(3)];
     ))}
 </div>
 
-<script>
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
-
-    const root = document.querySelector<HTMLElement>('[data-focus]');
-
-    if (root && !prefersReducedMotion()) {
-        const rows = gsap.utils.toArray<HTMLElement>('[data-kw-row]');
-        rows.forEach((row, i) => {
-            gsap.fromTo(
-                row,
-                { xPercent: i % 2 ? -7 : 0 },
-                {
-                    xPercent: i % 2 ? 0 : -7,
-                    ease: 'none',
-                    scrollTrigger: { trigger: root, start: 'top bottom', end: 'bottom top', scrub: true },
-                },
-            );
-        });
-    }
-</script>
-
 <style>
     @media (prefers-reduced-motion: reduce) {
         [data-kw-row],
