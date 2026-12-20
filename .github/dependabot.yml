@@ -5,14 +5,19 @@ updates:
     - package-ecosystem: bun
       directory: /
       schedule:
-          interval: daily
+          interval: weekly
       labels:
           - dependencies
-      open-pull-requests-limit: 15
+      open-pull-requests-limit: 5
       commit-message:
           prefix: fix
           prefix-development: chore
           include: scope
+      # Major bumps stay in their own PRs so one breaking change cannot block the rest.
+      groups:
+          bun-minor-and-patch:
+              patterns: ['*']
+              update-types: [minor, patch]
       ignore:
           # @astrojs/check does not support TypeScript 7 yet.
           - dependency-name: typescript
@@ -20,9 +25,12 @@ updates:
     - package-ecosystem: github-actions
       directory: /
       schedule:
-          interval: daily
+          interval: weekly
       labels:
           - dependencies
       commit-message:
           prefix: chore
           include: scope
+      groups:
+          github-actions:
+              patterns: ['*']
