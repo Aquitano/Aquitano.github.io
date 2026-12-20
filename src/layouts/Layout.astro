@@ -1,5 +1,4 @@
 ---
-import { SEO } from 'astro-seo';
 import archivoLatin from '../assets/fonts/archivo-latin.woff2?url';
 import geistMonoLatin from '../assets/fonts/geist-mono-latin.woff2?url';
 import '../styles/global.css';
@@ -105,53 +104,31 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <meta name="theme-color" content="#0a0a0b" />
         <meta name="color-scheme" content="dark" />
 
-        <SEO
-            title={title}
-            description={description}
-            canonical={noindex ? null : canonicalURL.toString()}
-            noindex={noindex}
-            openGraph={{
-                basic: {
-                    title: ogTitle ?? title,
-                    type: 'website',
-                    image: ogImageURL.toString(),
-                    url: canonicalURL.toString(),
-                },
-                optional: {
-                    locale: 'en_US',
-                    siteName: site.name,
-                    description,
-                },
-                image: {
-                    alt: ogImageAlt,
-                },
-            }}
-            twitter={{
-                creator: '@breindlthomas',
-                card: 'summary_large_image',
-                image: ogImageURL.toString(),
-                imageAlt: ogImageAlt,
-            }}
-            extend={{
-                meta: [
-                    { name: 'keywords', content: defaultKeywords.join(', ') },
-                    { name: 'author', content: site.name },
-                    { name: 'format-detection', content: 'telephone=no' },
-                ],
-                link: [
-                    {
-                        rel: 'alternate',
-                        type: 'text/markdown',
-                        href: markdownPath,
-                    },
-                    {
-                        rel: 'sitemap',
-                        type: 'application/xml',
-                        href: sitemapURL.pathname,
-                    },
-                ],
-            }}
-        />
+        <title>{title}</title>
+        {!noindex && <link rel="canonical" href={canonicalURL.toString()} />}
+        {description && <meta name="description" content={description} />}
+        <meta name="robots" content={`${noindex ? 'noindex' : 'index'}, follow`} />
+
+        <meta property="og:title" content={ogTitle ?? title} />
+        <meta property="og:type" content="website" />
+        <meta property="og:image" content={ogImageURL.toString()} />
+        <meta property="og:url" content={canonicalURL.toString()} />
+        {description && <meta property="og:description" content={description} />}
+        <meta property="og:locale" content="en_US" />
+        <meta property="og:site_name" content={site.name} />
+        <meta property="og:image:url" content={ogImageURL.toString()} />
+        <meta property="og:image:alt" content={ogImageAlt} />
+
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:image" content={ogImageURL.toString()} />
+        <meta name="twitter:image:alt" content={ogImageAlt} />
+        <meta name="twitter:creator" content="@breindlthomas" />
+
+        <link rel="alternate" type="text/markdown" href={markdownPath} />
+        <link rel="sitemap" type="application/xml" href={sitemapURL.pathname} />
+        <meta name="keywords" content={defaultKeywords.join(', ')} />
+        <meta name="author" content={site.name} />
+        <meta name="format-detection" content="telephone=no" />
 
         <script is:inline type="application/ld+json" set:html={safeJsonLd}></script>
     </head>
