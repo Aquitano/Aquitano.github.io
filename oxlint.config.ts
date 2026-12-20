@@ -8,14 +8,7 @@ export default defineConfig({
         perf: 'warn',
     },
     env: { browser: true, node: true },
-    ignorePatterns: [
-        '.astro/**',
-        'dist/**',
-        'public/**',
-        'src/pages/showcase/griffin/**',
-        '.claude/**',
-        'tools/oxlint/anti-slop/**',
-    ],
+    ignorePatterns: ['.astro/**', 'dist/**', 'public/**', 'src/pages/showcase/griffin/**', 'tools/oxlint/anti-slop/**'],
     jsPlugins: [{ name: 'anti-slop', specifier: './tools/oxlint/anti-slop/index.ts' }],
     rules: {
         'typescript/no-explicit-any': 'error',

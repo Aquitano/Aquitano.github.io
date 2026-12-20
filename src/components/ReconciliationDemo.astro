@@ -24,7 +24,7 @@ import { evidenceLinkClass } from '../lib/evidenceClasses';
                     {rule.label}
                 </label>
                 <div class="policy-panel" id={`${rule.id}-policy-panel`}>
-                    <ProviderTracks rule={rule} compact />
+                    <ProviderTracks rule={rule} />
                     <div class="policy-result" id={`${rule.id}-policy-result`}>
                         <h3 class="display text-[clamp(1.1rem,1.9vw,1.6rem)] leading-[1.1]">{rule.result}</h3>
                         <p class="mt-3 text-sm leading-relaxed text-fg/85 md:text-base">{rule.policy}</p>
