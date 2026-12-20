@@ -257,22 +257,43 @@ const pixelArt = import.meta.glob<{ default: ImageMetadata }>('../assets/pixel/*
                     !!next &&
                     next.getBoundingClientRect().top < card.getBoundingClientRect().top + chip.offsetHeight * 2;
 
-                const show = () => {
-                    if (!stacked()) gsap.to(chip, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' });
-                };
+                let hovered = false;
+                let overFooter = false;
+                let shown = false;
 
-                const hide = () => gsap.to(chip, { autoAlpha: 0, scale: 0.6, duration: 0.25 });
+                const sync = () => {
+                    const visible = hovered && !overFooter && !stacked();
+
+                    if (visible === shown) return;
+                    shown = visible;
+
+                    if (visible) gsap.to(chip, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' });
+                    else gsap.to(chip, { autoAlpha: 0, scale: 0.6, duration: 0.25 });
+                };
 
                 card.addEventListener('mouseenter', (e) => {
                     gsap.set(chip, chipAt(e));
-                    show();
+                    hovered = true;
+                    sync();
                 });
                 card.addEventListener('mousemove', place);
-                card.addEventListener('mouseleave', hide);
+                card.addEventListener('mouseleave', () => {
+                    hovered = false;
+                    sync();
+                });
+
+                // Scrolling under a still pointer can stack or uncover the card without any mouse event.
+                window.addEventListener('scroll', () => hovered && sync(), { passive: true });
 
                 const footer = card.querySelector('footer');
-                footer?.addEventListener('mouseenter', hide);
-                footer?.addEventListener('mouseleave', show);
+                footer?.addEventListener('mouseenter', () => {
+                    overFooter = true;
+                    sync();
+                });
+                footer?.addEventListener('mouseleave', () => {
+                    overFooter = false;
+                    sync();
+                });
             }
         }
 
