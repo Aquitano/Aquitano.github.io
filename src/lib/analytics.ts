@@ -1,5 +1,5 @@
 import { PUBLIC_POSTHOG_KEY } from 'astro:env/client';
-import type { PostHog } from 'posthog-js';
+import type { PostHog } from 'posthog-js/dist/module.slim';
 import { isExternalHref } from './links';
 import type { Season } from './seasons';
 
@@ -29,27 +29,22 @@ const firstInteractionOrTimeout = (ms: number) =>
         setTimeout(start, ms);
     });
 
-const load = async (key: string): Promise<PostHog> => {
-    await firstInteractionOrTimeout(5000);
-    const { posthog } = await import('posthog-js');
-
-    // Cookieless and EU-hosted so the site needs no consent banner; /ingest is proxied in vercel.json.
-    posthog.init(key, {
-        api_host: '/ingest',
-        ui_host: 'https://eu.posthog.com',
-        defaults: '2026-08-30',
-        cookieless_mode: 'always',
-        person_profiles: 'never',
-        advanced_disable_flags: true,
-        disable_session_recording: true,
-        disable_surveys: true,
-        capture_heatmaps: false,
-        capture_dead_clicks: false,
-        capture_exceptions: true,
-        capture_performance: { web_vitals: true, network_timing: false },
+// Let the browser paint the response to the first interaction before fetching and parsing the SDK.
+const nextIdle = () =>
+    new Promise<void>((resolve) => {
+        if (typeof requestIdleCallback !== 'undefined') {
+            requestIdleCallback(() => resolve(), { timeout: 1000 });
+        } else {
+            setTimeout(resolve, 0);
+        }
     });
 
-    return posthog;
+const load = async (key: string): Promise<PostHog> => {
+    await firstInteractionOrTimeout(5000);
+    await nextIdle();
+    const { initPostHog } = await import('./posthog');
+
+    return initPostHog(key);
 };
 
 let client: Promise<PostHog | undefined> | undefined;
