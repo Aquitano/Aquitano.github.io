@@ -24,7 +24,9 @@ const { rule, compact = false } = Astro.props;
                         class:list={['record-segment', segment.kept ? 'kept' : 'raw-only']}
                         style={`grid-column:${segment.start} / span ${segment.span}`}
                     >
-                        <span class="sr-only">{segment.kept ? 'Kept in canonical read' : 'Raw record only'}</span>
+                        <span class="sr-only">
+                            {segment.context}: {segment.kept ? 'kept in canonical read' : 'raw record only'}
+                        </span>
                     </span>
                 ))}
             </div>
