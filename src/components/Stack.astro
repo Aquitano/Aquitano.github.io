@@ -36,20 +36,3 @@ import SectionHeading from './SectionHeading.astro';
         </div>
     </div>
 </section>
-
-<script>
-    import { gsap, offscreen, prefersReducedMotion } from '../lib/gsap';
-
-    const root = document.querySelector<HTMLElement>('[data-stack-section]');
-
-    const items = offscreen(gsap.utils.toArray<HTMLElement>('[data-stack-col] > *'));
-
-    if (root && items.length && !prefersReducedMotion()) {
-        gsap.from(items, {
-            opacity: 0,
-            y: 32,
-            stagger: 0.07,
-            scrollTrigger: { trigger: root, start: 'top 80%', once: true },
-        });
-    }
-</script>

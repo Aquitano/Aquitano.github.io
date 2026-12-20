@@ -7,6 +7,8 @@ const NAV = [
 ];
 ---
 
+<div data-header-sentinel aria-hidden="true" class="pointer-events-none absolute top-0 left-0 h-8 w-px"></div>
+
 <header
     data-header
     class="fixed inset-x-0 top-0 z-50 border-b border-transparent bg-transparent mix-blend-difference transition-[background-color,border-color] duration-300"
@@ -40,99 +42,3 @@ const NAV = [
         </div>
     </div>
 </header>
-
-<script>
-    const header = document.querySelector<HTMLElement>('[data-header]');
-
-    const inner = document.querySelector<HTMLElement>('[data-header-inner]');
-
-    if (header && inner) {
-        const apply = (scrolled: boolean) => {
-            header.classList.toggle('border-line/70', scrolled);
-            header.classList.toggle('bg-bg', scrolled);
-            header.classList.toggle('border-transparent', !scrolled);
-            header.classList.toggle('bg-transparent', !scrolled);
-            header.classList.toggle('mix-blend-difference', !scrolled);
-            inner.classList.toggle('py-3', scrolled);
-            inner.classList.toggle('md:py-3.5', scrolled);
-            inner.classList.toggle('py-4', !scrolled);
-            inner.classList.toggle('md:py-5', !scrolled);
-        };
-
-        const sentinel = document.createElement('div');
-        sentinel.setAttribute('aria-hidden', 'true');
-        sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:32px;pointer-events:none;';
-        document.body.prepend(sentinel);
-
-        new IntersectionObserver(([entry]) => apply(!entry.isIntersecting)).observe(sentinel);
-    }
-
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
-
-    const byId = new Map(links.map((link) => [new URL(link.href).hash.slice(1), link]));
-
-    // An unmatched id clears every link.
-    const setActive = (id: string) => {
-        for (const [linkId, link] of byId) {
-            const on = linkId === id;
-            link.classList.toggle('nav-active', on);
-
-            if (on) link.setAttribute('aria-current', 'true');
-            else link.removeAttribute('aria-current');
-        }
-    };
-
-    // Jumps land a section's content, not its top padding, under the header, so measure from there.
-    const contentTop = (el: HTMLElement) =>
-        el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingTop);
-
-    if (location.pathname === '/') {
-        const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-minimap]')).map((el) => ({
-            el,
-            navId: el.dataset.nav ?? el.id,
-        }));
-
-        let current: string | undefined;
-        let queued = false;
-
-        const update = () => {
-            queued = false;
-            // Section jumps land content at scroll-margin-top (5.5rem in global.css); 4px absorbs subpixel rounding.
-            const line = window.scrollY + parseFloat(getComputedStyle(document.documentElement).fontSize) * 5.5 + 4;
-            const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-            let id = '';
-
-            for (const { el, navId } of sections) {
-                if (contentTop(el) + window.scrollY <= line) id = navId;
-            }
-
-            // The last sections can't reach the reading line. At the end, honour a jump to one still on screen, else the last.
-            if (atEnd) {
-                const jumpedTo = sections.find(
-                    ({ el }) => el.id && `#${el.id}` === location.hash && contentTop(el) >= 0,
-                );
-
-                id = (jumpedTo ?? sections.at(-1))?.navId ?? id;
-            }
-
-            if (id === current) return;
-            current = id;
-            setActive(id);
-        };
-
-        window.addEventListener(
-            'scroll',
-            () => {
-                if (queued) return;
-                queued = true;
-                requestAnimationFrame(update);
-            },
-            { passive: true },
-        );
-        window.addEventListener('hashchange', update);
-        window.addEventListener('resize', update);
-        update();
-    } else if (location.pathname.startsWith('/work')) {
-        setActive('work');
-    }
-</script>
