@@ -267,8 +267,9 @@ const pixelArt = import.meta.glob<{ default: ImageMetadata }>('../assets/pixel/*
                     if (visible === shown) return;
                     shown = visible;
 
-                    if (visible) gsap.to(chip, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(2)' });
-                    else gsap.to(chip, { autoAlpha: 0, scale: 0.6, duration: 0.25 });
+                    if (visible)
+                        gsap.to(chip, { autoAlpha: 1, scale: 1, duration: 0.3, ease: 'back.out(2)', overwrite: true });
+                    else gsap.to(chip, { autoAlpha: 0, scale: 0.6, duration: 0.25, overwrite: true });
                 };
 
                 card.addEventListener('mouseenter', (e) => {
