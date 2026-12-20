@@ -53,8 +53,6 @@ if (uncovered) {
 }
 ---
 
-<pre
-    class="ascii-art"
-    role="img"
-    aria-label={label}
->{runs.map((run, index) => (index % 2 ? <span class="ascii-line">{run}</span> : run))}</pre>
+<pre class="ascii-art" role="img" aria-label={label}>{runs.map((run, index) =>
+    index % 2 ? <span class="ascii-line">{run}</span> : run,
+)}</pre>
