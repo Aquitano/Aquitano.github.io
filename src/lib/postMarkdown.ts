@@ -22,6 +22,9 @@ const isDrawing = (node: MdastNode): node is MdxJsxFlowElement =>
 
 const isChart = ({ name }: MdxJsxFlowElement) => name === 'Mermaid' || name === 'MermaidText';
 
+const holdsChart = (drawing: MdxJsxFlowElement): boolean =>
+    drawing.children.some((child) => child.type === 'mdxJsxFlowElement' && (isChart(child) || holdsChart(child)));
+
 function literalProp(element: MdxJsxFlowElement, name: string) {
     const attribute = element.attributes.find((attr) => attr.type === 'mdxJsxAttribute' && attr.name === name);
 
@@ -48,7 +51,7 @@ function figureMarkdown(figure: MdxJsxFlowElement) {
     const drawings = figure.children.filter(isDrawing);
     const chart = drawings.find(isChart);
 
-    if (!chart) return caption;
+    if (!chart) return drawings.some(holdsChart) ? undefined : caption;
 
     const source = drawings.length === 1 && literalProp(chart, 'chart');
 

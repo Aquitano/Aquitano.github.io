@@ -80,6 +80,7 @@ describe('the Markdown copy of a post', () => {
         ['<Figure caption="Sequence"><Mermaid chart={`A->>B: ${name}`} /></Figure>', '<Figure>'],
         ['<Figure caption="Escaped"><Mermaid chart={`A-->B: a\\nb`} /></Figure>', '<Figure>'],
         ['<Figure caption="Two"><Mermaid chart={`A-->B`} /><BuildPipeline /></Figure>', '<Figure>'],
+        ['<Figure caption="Nested">\n<div>\n<Mermaid chart={`A-->B`} />\n</div>\n</Figure>', '<Figure>'],
         ['<Figure caption="Output">\n\n~~~\nnot a drawing\n~~~\n\n</Figure>', '<Figure>'],
         ['<Figure caption="Output"><div>\n\nNot a drawing.\n\n</div></Figure>', '<Figure>'],
         ['> <Figure caption="Diagram"><BuildPipeline /></Figure>', '<Figure>'],
