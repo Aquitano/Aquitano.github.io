@@ -94,7 +94,7 @@ export function postMarkdown(body: string, { file, firstLine }: Source = { file:
             const element = 'name' in node && node.name ? `<${node.name}>` : 'an MDX expression';
 
             throw new Error(
-                `${location}: Cannot export ${element} to Markdown. Write it as Markdown, or as a top-level <Figure caption="..."> that holds only drawings. A Mermaid chart has to be the only drawing in its figure, with its source in a template literal that has no \${} and no backslash.`,
+                `${location}: Cannot export ${element} to Markdown. Write it as Markdown, or as a top-level <Figure caption="..."> that holds only drawings. A Mermaid chart has to be the only drawing in its figure and a direct child of it, with its source in a template literal that has no \${} and no backslash.`,
             );
         }
 
