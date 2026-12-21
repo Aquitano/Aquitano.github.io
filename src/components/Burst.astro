@@ -1,18 +1,42 @@
 ---
 import { clockOf, flight } from '../lib/flight';
+import Figure from './Figure.astro';
+
+const minutesDown = Math.round((flight.landing - flight.burst) / 60);
 ---
 
-<section id="burst" data-section="Burst" data-apex class="burst">
+<section id="burst" data-section="Burst" data-stop="Burst" data-apex class="burst">
+    {/* The balloon bursts when the page passes the first mark, and the altitude holds until the second. */}
+    <div data-utc={clockOf(flight.burst, 8)} class="mark" style="top: 90svh"></div>
+    <div data-utc="12:19" class="mark" style="top: 118svh"></div>
     <div data-apex-stage class="burst-stage section-x">
-        <div class="relative z-10 max-w-lg">
-            <h2 class="display text-[clamp(3.75rem,11vw,10rem)] whitespace-nowrap">
-                {(flight.ceiling / 1000).toFixed(2)} km
-            </h2>
-            <div class="aftermath">
-                <p class="mt-6 max-w-sm text-lg leading-relaxed md:text-xl">
-                    The balloon burst here at {clockOf(flight.burst)} UTC. The rest of the page is the way down.
+        <div class="relative z-10 w-fit">
+            <h2 class="sr-only">{(flight.ceiling / 1000).toFixed(2)} km</h2>
+            <div
+                data-packets
+                role="slider"
+                tabindex="0"
+                aria-label="Packets the probe sent"
+                aria-valuemin="1"
+                aria-valuemax={flight.packets}
+                aria-valuenow="1"
+                class="packets"
+            >
+                <Figure name="flight" />
+            </div>
+            <p data-packet-note class="scale mt-6 text-muted">
+                <span>
+                    <i class="swatch" />
+                    One pixel is one of the {flight.packets} packets the probe sent.
+                </span>
+            </p>
+            <div data-quiet-sky class="aftermath">
+                <p class="mt-5 max-w-[27em] text-[clamp(1.25rem,2vw,1.75rem)] leading-snug font-bold tracking-[-0.015em]">
+                    The balloon burst at {clockOf(flight.burst)} UTC. The probe kept sending for another{' '}
+                    {`${minutesDown} minutes`}
+                    <span class="noscript:hidden">, in orange</span>.
                 </p>
-                <a href="/work/frontiers-to-space" class="link touch-target mt-6 inline-block font-bold">
+                <a href="/work/frontiers-to-space" class="link touch-target mt-5 inline-block text-lg font-bold">
                     See the flight
                 </a>
             </div>
@@ -22,8 +46,13 @@ import { clockOf, flight } from '../lib/flight';
 
 <style>
     .burst {
-        height: 260svh;
-        scroll-margin-top: 0;
+        position: relative;
+        height: 230svh;
+        scroll-margin-top: -28svh;
+    }
+
+    .mark {
+        position: absolute;
     }
 
     .burst-stage {
@@ -35,10 +64,37 @@ import { clockOf, flight } from '../lib/flight';
         padding-bottom: 12svh;
     }
 
+    .packets {
+        width: fit-content;
+        touch-action: pan-y;
+    }
+
+    .packets :global(img) {
+        width: min(100vw - 2.5rem, 40rem);
+    }
+
+    .scale {
+        min-height: 1.6em;
+    }
+
+    .swatch {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin-right: 0.35rem;
+        background: #fff;
+    }
+
+    @media (min-width: 768px) {
+        .packets :global(img) {
+            width: min(54vw, 50rem);
+        }
+    }
+
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
         .aftermath {
             opacity: 0;
-            transition: opacity 500ms;
+            transition: opacity 500ms 500ms;
         }
 
         .burst[data-burst] .aftermath,
@@ -47,16 +103,131 @@ import { clockOf, flight } from '../lib/flight';
         }
     }
 
-    @media (max-width: 1023px) {
+    @media (max-width: 1023px), (max-height: 30rem) {
         .burst-stage {
             align-items: start;
-            padding-top: calc(var(--header) + 6svh);
+            padding-top: calc(var(--header) + 5svh);
         }
     }
 
     @media (prefers-reduced-motion: reduce), (scripting: none) {
         .burst {
             height: 100svh;
+            scroll-margin-top: 0;
+        }
+
+        .mark {
+            top: 50svh !important;
         }
     }
 </style>
+
+<script>
+    import { ScrollTrigger, gsap, prefersReducedMotion } from '../lib/gsap';
+    import { createFigure } from '../lib/figure';
+    import { altitudes, clockOf, currentReading, flight, inKm, packetAt } from '../lib/flight';
+    import { readArt } from '../lib/swarm';
+
+    const HEIGHT = 30;
+
+    const burst = document.querySelector<HTMLElement>('[data-apex]');
+
+    const slider = burst?.querySelector<HTMLElement>('[data-packets]');
+
+    const figure = slider?.querySelector<HTMLElement>('[data-figure]');
+
+    const image = figure?.querySelector('img');
+
+    const canvas = figure?.querySelector('canvas');
+
+    const note = burst?.querySelector<HTMLElement>('[data-packet-note]');
+
+    /** The packets as they came in: time to the right, altitude up. The number is made of the same pixels. */
+    const plot = (width: number) =>
+        altitudes.map((altitude, i) => ({
+            x: (i / altitudes.length - 0.5) * width,
+            y: HEIGHT / 2 - 6 - (altitude / flight.ceiling) * HEIGHT,
+            color: 'rgb(255 255 255)',
+        }));
+
+    const describe = (index: number) => {
+        const { time, altitude, temperature, pressure } = packetAt(index);
+        const degrees = Math.round(temperature);
+
+        return `${clockOf(time)} UTC: ${inKm(altitude)}, ${degrees < 0 ? '−' : ''}${Math.abs(degrees)} °C, ${Math.round(pressure)} hPa`;
+    };
+
+    if (burst && slider && figure && image && canvas && note) {
+        const legend = [...note.childNodes];
+        let index = 0;
+        let pick: ((index: number | undefined) => void) | undefined;
+
+        const read = (next: number | undefined) => {
+            pick?.(next);
+
+            if (next === undefined) {
+                note.replaceChildren(...legend);
+
+                return;
+            }
+
+            index = next;
+            slider.setAttribute('aria-valuenow', String(index + 1));
+            slider.setAttribute('aria-valuetext', describe(index));
+            note.replaceChildren(describe(index));
+        };
+
+        const stage = async () => {
+            const drawn = createFigure(canvas, image, await readArt(image), { before: plot(image.naturalWidth) });
+
+            if (!drawn) return;
+
+            figure.toggleAttribute('data-staged', true);
+            pick = drawn.pick;
+
+            const still = prefersReducedMotion();
+
+            if (still) drawn.finish();
+            else ScrollTrigger.create({ trigger: figure, start: 'top 82%', once: true, onEnter: drawn.play });
+
+            let tinted = false;
+
+            gsap.ticker.add(() => {
+                const burstNow = still || currentReading().time >= flight.burst;
+
+                if (burstNow === tinted) return;
+
+                tinted = burstNow;
+                drawn.tint(burstNow ? flight.packetsAfterBurst : 0);
+            });
+
+            slider.addEventListener('pointermove', ({ clientX, clientY }) => read(drawn.nearest(clientX, clientY)));
+            slider.addEventListener('pointerdown', ({ clientX, clientY }) => read(drawn.nearest(clientX, clientY)));
+            // A lifted finger leaves too, and its reading should stay until the next tap.
+            slider.addEventListener('pointerleave', ({ pointerType }) => pointerType === 'mouse' && read(undefined));
+        };
+
+        const STEPS = new Map([
+            ['ArrowLeft', -1],
+            ['ArrowDown', -1],
+            ['ArrowRight', 1],
+            ['ArrowUp', 1],
+            ['PageDown', -20],
+            ['PageUp', 20],
+            ['Home', -Infinity],
+            ['End', Infinity],
+        ]);
+
+        slider.addEventListener('keydown', (e) => {
+            const step = STEPS.get(e.key);
+
+            if (step === undefined || e.metaKey || e.ctrlKey || e.altKey) return;
+
+            e.preventDefault();
+            read(Math.max(0, Math.min(altitudes.length - 1, index + step)));
+        });
+        slider.addEventListener('blur', () => read(undefined));
+
+        stage().catch(() => {});
+    }
+</script>

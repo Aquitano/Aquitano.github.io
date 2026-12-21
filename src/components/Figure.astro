@@ -1,0 +1,73 @@
+---
+interface Props {
+    /** The drawing in src/assets/figures/, without its extension. */
+    name: string;
+    fillSeconds?: number;
+}
+
+const { name, fillSeconds } = Astro.props;
+
+const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
+
+const drawing = drawings[`../assets/figures/${name}.png`]?.default;
+
+const before = drawings[`../assets/figures/${name}-before.png`]?.default;
+
+if (!drawing) throw new Error(`No drawing for the figure ${name}`);
+---
+
+<div
+    data-figure={name}
+    data-before={before?.src}
+    data-fill-seconds={fillSeconds}
+    class="figure"
+    style={`--w: ${drawing.width}; --h: ${drawing.height}`}
+>
+    <img src={drawing.src} width={drawing.width} height={drawing.height} alt="" class="pixels" />
+    <canvas aria-hidden="true"></canvas>
+</div>
+
+<style>
+    .figure {
+        position: relative;
+        width: fit-content;
+    }
+
+    img {
+        /* As wide as the column, unless that would make the figure taller than half a screen. */
+        width: min(100vw - 2.5rem, 52rem, 46svh * var(--w) / var(--h));
+        max-width: none;
+        height: auto;
+    }
+
+    canvas {
+        display: none;
+        position: absolute;
+        max-width: none;
+        pointer-events: none;
+    }
+
+    .figure[data-staged] {
+        cursor: pointer;
+    }
+
+    .figure[data-staged] img {
+        visibility: hidden;
+    }
+
+    .figure[data-staged] canvas {
+        display: block;
+    }
+
+    @media (min-width: 768px) {
+        img {
+            width: min(58vw, 56rem, 46svh * var(--w) / var(--h));
+        }
+    }
+
+    @media (max-height: 30rem) {
+        img {
+            width: min(58vw, 36svh * var(--w) / var(--h));
+        }
+    }
+</style>

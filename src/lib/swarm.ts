@@ -1,6 +1,7 @@
-import { supportsHover } from './gsap';
+import { isWide } from './layout';
+import type { Act } from './acts';
 
-type Pixel = { x: number; y: number; color: string };
+export type Pixel = { x: number; y: number; color: string };
 
 export type Art = Pixel[];
 
@@ -39,15 +40,15 @@ export async function readArt(image: HTMLImageElement): Promise<Art> {
 
 const STAR = '#cfdcfb';
 
-/** Share of the way between two projects during which the pixels hold still, half at either end. */
-const HOLD = 0.5;
+/** The part of the way between two projects in which the pixels fly. The next picture is whole before its title is up. */
+const LEAVE = 0.22;
+
+const ARRIVE = 0.6;
 
 /** How much of a crossing separates the first pixel to leave from the last. */
 const STRAGGLE = 0.45;
 
-const PUSH_RADIUS = 110;
-
-const PUSH = 34;
+const ACT_SECONDS = 1.7;
 
 const shuffled = <T>(items: T[]) => {
     const copy = [...items];
@@ -62,19 +63,26 @@ const shuffled = <T>(items: T[]) => {
 
 const extent = (art: Art, axis: 'x' | 'y') => art.reduce((most, pixel) => Math.max(most, Math.abs(pixel[axis])), 1) * 2;
 
+export type Cast = { art: Art; act: Act };
+
 /**
  * One set of pixels that is a sky of stars between projects and gathers into each project's art as it comes up.
- * The returned `draw(1.5)` is halfway from the second art to the third.
+ * The returned `draw(1.5)` is halfway from the second art to the third, and `play(1)` has the second one do its act.
  * A `pinned` canvas stays on screen while the page scrolls past it.
  */
-export function createSwarm(canvas: HTMLCanvasElement, arts: Art[], { pinned = false } = {}) {
+export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { pinned = false } = {}) {
     const ctx = canvas.getContext('2d');
 
-    if (!ctx || !arts.length) return undefined;
+    if (!ctx || !cast.length) return undefined;
 
-    const casts = arts.map((art) => ({ pixels: shuffled(art), width: extent(art, 'x'), height: extent(art, 'y') }));
+    const casts = cast.map(({ art, act }) => ({
+        pixels: shuffled(art),
+        act,
+        width: extent(art, 'x'),
+        height: extent(art, 'y'),
+    }));
 
-    const particles = Array.from({ length: Math.max(...arts.map((art) => art.length)) }, () => ({
+    const particles = Array.from({ length: Math.max(...cast.map(({ art }) => art.length)) }, () => ({
         starX: Math.random(),
         starY: Math.random(),
         lag: Math.random(),
@@ -83,20 +91,19 @@ export function createSwarm(canvas: HTMLCanvasElement, arts: Art[], { pinned = f
     }));
 
     let scale = 1;
+    let beside = true;
     let frame: Frame = { x: 0, y: 0, width: 1, height: 1 };
     let sizes = casts.map(() => 1);
     let shown = '';
-    const pointer = { x: -1000, y: -1000 };
-    let nearX = -1000;
-    let nearY = -1000;
+    let acting: { index: number; began: number } | undefined;
 
     // The art stands beside the text on wide screens and above it on phones, where the hidden image keeps its place.
     const resize = () => {
         const { clientWidth: width, clientHeight: height } = canvas;
-        frame =
-            width >= 1024
-                ? { x: width * 0.72, y: height * 0.5, width: width * 0.4, height: height * 0.7 }
-                : { x: width / 2, y: height * 0.27, width: width * 0.78, height: height * 0.36 };
+        beside = isWide();
+        frame = beside
+            ? { x: width * 0.72, y: height * 0.5, width: width * 0.4, height: height * 0.7 }
+            : { x: width / 2, y: height * 0.27, width: width * 0.78, height: height * 0.36 };
         scale = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.round(width * scale);
         canvas.height = Math.round(height * scale);
@@ -107,27 +114,29 @@ export function createSwarm(canvas: HTMLCanvasElement, arts: Art[], { pinned = f
     };
 
     const draw = (position: number) => {
-        nearX += (pointer.x - nearX) * 0.18;
-        nearY += (pointer.y - canvas.getBoundingClientRect().top - nearY) * 0.18;
+        const progress = acting ? (performance.now() / 1000 - acting.began) / ACT_SECONDS : 1;
 
-        const key = `${position.toFixed(4)} ${nearX.toFixed(0)} ${nearY.toFixed(0)}`;
+        if (progress >= 1) acting = undefined;
+
+        const key = `${position.toFixed(4)} ${acting ? progress.toFixed(3) : ''}`;
 
         if (key === shown) return;
 
         shown = key;
         const index = Math.floor(position);
-        const crossing = Math.min(1, Math.max(0, (position - index - HOLD / 2) / (1 - HOLD)));
+        const crossing = Math.min(1, Math.max(0, (position - index - LEAVE) / (ARRIVE - LEAVE)));
         const from = casts[index];
         const to = casts[index + 1];
         const fromSize = sizes[index] ?? 2;
         const toSize = sizes[index + 1] ?? 2;
         const width = canvas.width / scale;
         const height = canvas.height / scale;
-        const pushable = nearX > -500;
         // Under a pinned canvas on a phone the text would slide over the art, so there the art scrolls along with it.
-        const scrolls = pinned && width < 1024 ? height : 0;
+        const scrolls = pinned && !beside ? height : 0;
         const fromY = frame.y - (position - index) * scrolls;
         const toY = frame.y + (index + 1 - position) * scrolls;
+        const act = acting && casts[acting.index].act;
+        const inAct = (at: number, pixel: Pixel) => (act && acting?.index === at ? act(pixel, progress) : pixel);
         let color = '';
 
         ctx.setTransform(scale, 0, 0, scale, 0, 0);
@@ -136,37 +145,29 @@ export function createSwarm(canvas: HTMLCanvasElement, arts: Art[], { pinned = f
         for (const [i, particle] of particles.entries()) {
             const share = Math.min(1, Math.max(0, crossing * (1 + STRAGGLE) - particle.lag * STRAGGLE));
             const eased = share * share * (3 - 2 * share);
-            const start = from?.pixels[i];
-            const end = to?.pixels[i];
+            const leaving = from?.pixels[i];
+            const arriving = to?.pixels[i];
+            const start = leaving && inAct(index, leaving);
+            const end = arriving && inAct(index + 1, arriving);
+
+            if ((leaving && !start) || (arriving && !end)) continue;
 
             // Pixels with no place in either drawing stay stars, and only the brighter ones are worth drawing.
             if (!start && !end && !particle.bright) continue;
 
-            const starX = particle.starX * width;
-            const starY = particle.starY * height;
+            // Beside the text, stars stay on the picture's side, so none of them ends up behind it.
+            const starX = (beside ? 0.48 + particle.starX * 0.52 : particle.starX) * width;
+            const starY = (beside ? particle.starY : particle.starY * 0.48) * height;
             const x0 = start ? frame.x + start.x * fromSize : starX;
             const y0 = start ? fromY + start.y * fromSize : starY;
             const x1 = end ? frame.x + end.x * toSize : starX;
             const y1 = end ? toY + end.y * toSize : starY;
             const swell = Math.sin(eased * Math.PI);
-            let x = x0 + (x1 - x0) * eased + swell * (starX - (x0 + x1) / 2) * 0.55;
-            let y = y0 + (y1 - y0) * eased + swell * ((starY - (y0 + y1) / 2) * 0.55 + particle.bend * 90);
+            const x = x0 + (x1 - x0) * eased + swell * (starX - (x0 + x1) / 2) * 0.55;
+            const y = y0 + (y1 - y0) * eased + swell * ((starY - (y0 + y1) / 2) * 0.55 + particle.bend * 90);
             const home = eased < 0.5 ? start : end;
             const homeSize = eased < 0.5 ? fromSize : toSize;
             const gathered = home ? 1 - swell : 0;
-
-            if (pushable && gathered > 0.5) {
-                const dx = x - nearX;
-                const dy = y - nearY;
-                const distance = Math.hypot(dx, dy) || 1;
-
-                if (distance < PUSH_RADIUS) {
-                    const force = (1 - distance / PUSH_RADIUS) ** 2 * PUSH;
-                    x += (dx / distance) * force;
-                    y += (dy / distance) * force;
-                }
-            }
-
             const size = 2 + (homeSize - 1 - 2) * gathered;
             const next = home && gathered > 0.12 ? home.color : STAR;
 
@@ -184,10 +185,8 @@ export function createSwarm(canvas: HTMLCanvasElement, arts: Art[], { pinned = f
     resize();
     window.addEventListener('resize', resize);
 
-    if (supportsHover()) {
-        const follow = ({ clientX, clientY }: PointerEvent) => Object.assign(pointer, { x: clientX, y: clientY });
-        window.addEventListener('pointermove', follow, { passive: true });
-    }
-
-    return draw;
+    return {
+        draw,
+        play: (index: number) => (acting ??= { index, began: performance.now() / 1000 }),
+    };
 }

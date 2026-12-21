@@ -10,6 +10,8 @@ const work = defineCollection({
             subtitle: z.string(),
             year: z.string(),
             description: z.string(),
+            /** At most two short sentences for the home page. */
+            summary: z.string(),
             tags: z.array(z.string()),
             tasks: z.array(z.string()),
             links: z

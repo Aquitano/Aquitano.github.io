@@ -10,6 +10,9 @@
         height: 100lvh;
         image-rendering: pixelated;
         pointer-events: none;
+        /* Far too little to see. Without it Chromium can leave out the part of this canvas behind an opaque box, and it
+           leaves it out mirrored top to bottom, where nothing covers the hole. */
+        transform: rotate(0.0001deg);
     }
 </style>
 
@@ -20,8 +23,6 @@
     import { WORDS_EDGE, drawWords } from '../lib/skyWords';
 
     const FRAMES_PER_SECOND = 12;
-
-    const GUST_CELLS = 16;
 
     const root = document.documentElement;
 
@@ -52,12 +53,9 @@
         const apex = document.querySelector<HTMLElement>('[data-apex]');
         const still = prefersReducedMotion();
         const grainFor = gsap.utils.pipe(gsap.utils.mapRange(0, 90, 0, 1), gsap.utils.clamp(0.4, 1.2));
-        const clampGust = gsap.utils.clamp(-GUST_CELLS, GUST_CELLS);
         const clamp01 = gsap.utils.clamp(0, 1);
         const intro = { scatter: still || !heading || window.scrollY > window.innerHeight ? 0 : 0.9 };
         const dusk = { night: 0 };
-        const pointer = { x: -1000, y: -1000 };
-        const gust = { x: 0, y: 0 };
         let cell = 3;
         let rows = 1;
         let grain = 1;
@@ -86,18 +84,15 @@
             return clamp01(-top / Math.max(1, height - window.innerHeight));
         };
 
-        /** The text the clouds should not drift behind right now, in cells. */
-        const quietBox = () => {
-            for (const text of texts) {
+        /** The text on screen right now that clouds and stars should stay away from, in cells. */
+        const quietBoxes = () =>
+            [...texts].flatMap((text) => {
                 const { left, top, bottom, width, height } = text.getBoundingClientRect();
 
-                if (bottom > 0 && top < window.innerHeight) {
-                    return { x: left / cell, y: top / cell, width: width / cell, height: height / cell };
-                }
-            }
-
-            return { x: -1000, y: -1000, width: 0, height: 0 };
-        };
+                return bottom > 0 && top < window.innerHeight
+                    ? [{ x: left / cell, y: top / cell, width: width / cell, height: height / cell }]
+                    : [];
+            });
 
         const paint = (seconds: number) => {
             const { altitude } = currentReading();
@@ -121,12 +116,10 @@
                 scatter: wordsGone ? 1 : Math.max(intro.scatter, still ? 0 : clamp01((lift - 0.04) / 0.5)),
                 words: {
                     x: (wordsBox?.left ?? 0) / cell - WORDS_EDGE,
-                    y: (wordsBox?.top ?? 0) / cell - WORDS_EDGE + (still ? 0 : lift * rows * 0.55),
+                    y: (wordsBox?.top ?? 0) / cell - WORDS_EDGE + (still ? 0 : Math.max(0, lift - 0.12) * rows * 0.55),
                 },
                 grain,
-                pointer,
-                gust,
-                quiet: quietBox(),
+                quiet: quietBoxes(),
                 night: dusk.night,
             };
 
@@ -161,30 +154,6 @@
             gsap.to(dusk, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 1.2 });
         }).observe(root, { attributeFilter: ['data-night'] });
 
-        if (!still) {
-            window.addEventListener(
-                'pointermove',
-                ({ clientX, clientY }) => {
-                    const x = clientX / cell;
-                    const y = clientY / cell;
-
-                    if (pointer.x > -1000) {
-                        gust.x = clampGust(gust.x + (x - pointer.x) * 0.7);
-                        gust.y = clampGust(gust.y + (y - pointer.y) * 0.7);
-                    }
-
-                    pointer.x = x;
-                    pointer.y = y;
-                },
-                { passive: true },
-            );
-        }
-
-        gsap.ticker.add((time, delta) => {
-            const calm = Math.exp(-delta / 420);
-            gust.x = Math.abs(gust.x) < 0.05 ? 0 : gust.x * calm;
-            gust.y = Math.abs(gust.y) < 0.05 ? 0 : gust.y * calm;
-            paint(time);
-        });
+        gsap.ticker.add(paint);
     }
 </script>

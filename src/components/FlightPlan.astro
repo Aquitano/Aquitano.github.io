@@ -1,0 +1,141 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { jobs } from '../lib/data';
+
+interface Props {
+    work: CollectionEntry<'work'>[];
+}
+
+const { work } = Astro.props;
+
+const stops = [
+    { id: 'top', label: 'Launch' },
+    { id: 'about', label: 'About' },
+    ...jobs.map(({ id, company }) => ({ id, label: company })),
+    ...work.map(({ id, data }) => ({ id: `project-${id}`, label: data.title })),
+    { id: 'burst', label: 'Burst' },
+    { id: 'stack', label: 'Descent' },
+    { id: 'contact', label: 'Contact' },
+];
+---
+
+{/* The altitude profile as a list: every place on the page, with a bar as long as the balloon was high there. */}
+<nav id="flight-plan" popover aria-label="Flight plan" data-lenis-prevent>
+    <ul>
+        {stops.map(({ id, label }) => (
+            <li>
+                <a href={`#${id}`} data-plan-stop={id}>
+                    <span class="bar" aria-hidden="true" />
+                    <span class="relative">{label}</span>
+                    <span data-plan-altitude class="relative" />
+                </a>
+            </li>
+        ))}
+    </ul>
+</nav>
+
+<style>
+    nav {
+        inset: calc(var(--header) + 0.25rem) 0.75rem auto auto;
+        width: min(22rem, 100vw - 1.5rem);
+        max-height: calc(100dvh - var(--header) - 1rem);
+        margin: 0;
+        padding: 0.5rem 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: 0;
+        background: var(--deep);
+        color: var(--fg);
+        box-shadow: 0 0 0 var(--cell) rgb(255 255 255 / 0.16);
+    }
+
+    a {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        min-height: 2.75rem;
+        padding-inline: 1rem;
+    }
+
+    a:focus-visible {
+        outline-offset: -4px;
+    }
+
+    .bar {
+        position: absolute;
+        inset: 0 0 0 auto;
+        width: calc(var(--share, 0) * 100%);
+        background: repeating-conic-gradient(#2b67e4 0 25%, #1d54d2 0 50%) 0 0 / calc(2 * var(--cell))
+            calc(2 * var(--cell));
+        opacity: 0.55;
+    }
+
+    a[aria-current] {
+        font-weight: 700;
+    }
+
+    a[aria-current] .bar {
+        background: #b0431c;
+        opacity: 1;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        a:hover .bar {
+            opacity: 1;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        nav:popover-open {
+            transition: translate 260ms var(--ease-out-strong);
+        }
+
+        @starting-style {
+            nav:popover-open {
+                translate: 0 -0.75rem;
+            }
+        }
+    }
+</style>
+
+<script>
+    import { flight, inKm, readingAtScroll } from '../lib/flight';
+    import { stopAt, stopsOnPage } from '../lib/stops';
+
+    const plan = document.querySelector<HTMLElement>('#flight-plan');
+
+    const rows = new Map(
+        [...(plan?.querySelectorAll<HTMLAnchorElement>('[data-plan-stop]') ?? [])].map((row) => [
+            row.dataset.planStop,
+            row,
+        ]),
+    );
+
+    // Measured on opening, when the page has its final height.
+    plan?.addEventListener('beforetoggle', (e) => {
+        if (e.newState !== 'open') return;
+
+        const stops = stopsOnPage();
+        const current = stopAt(stops, window.scrollY);
+
+        for (const [i, { el, top }] of stops.entries()) {
+            const row = rows.get(el.id);
+            const altitude = row?.querySelector('[data-plan-altitude]');
+
+            if (!row || !altitude) continue;
+
+            const reading = readingAtScroll(top);
+            altitude.textContent = inKm(reading.altitude);
+            row.style.setProperty('--share', String(reading.altitude / flight.ceiling));
+
+            if (i === current) row.setAttribute('aria-current', 'true');
+            else row.removeAttribute('aria-current');
+        }
+    });
+
+    plan?.addEventListener('click', (e) => {
+        if (e.target instanceof Element && e.target.closest('a')) plan.hidePopover();
+    });
+</script>

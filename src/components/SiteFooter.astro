@@ -2,12 +2,15 @@
 import far from '../assets/land/land-far.png';
 import field from '../assets/land/land-field.png';
 import { site, socials } from '../lib/data';
+import { flight } from '../lib/flight';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
+
+const onFlight = Astro.url.pathname === '/';
 ---
 
-<footer id="contact" data-section="Contact" data-utc="12:55" class="relative overflow-clip">
-    <div data-quiet-sky class="section-x relative z-10 pt-(--section-gap)">
-        <h2 class="text-xl md:text-2xl">Got an interesting problem?</h2>
+<footer id="contact" data-section="Contact" data-stop="Contact" data-utc="12:55" class="relative overflow-clip">
+    <div data-quiet-sky class="section-x relative z-10 pt-[3svh]">
+        <h2 class="text-xl font-bold md:text-2xl">Got an interesting problem?</h2>
         <a
             href={`mailto:${site.email}`}
             data-email-text
@@ -55,7 +58,17 @@ import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
         />
     </div>
     <div class="ground relative z-10">
-        <div class="section-x flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6 pt-4 pb-10 text-[0.9375rem]">
+        {onFlight && (
+            <div class="section-x flex flex-wrap items-center gap-x-8 gap-y-2 pt-1 text-lg noscript:hidden">
+                <p data-landing-report role="status" class="landing-report">
+                    Steer the probe to its crew with the mouse, a finger or the arrow keys.
+                </p>
+                <button data-landing-again type="button" class="again pressable">
+                    Drop it again
+                </button>
+            </div>
+        )}
+        <div class="section-x flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6 pt-7 pb-8">
             <ul class="flex flex-wrap gap-x-8 gap-y-5 text-lg">
                 {socials.map((social) => (
                     <li>
@@ -92,13 +105,54 @@ import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
                 </a>
             </p>
         </div>
+        {onFlight && (
+            <p class="section-x sources">
+                Job figures are from my CV, and the 77% was measured in tests, not in production. Commits were counted
+                on 21 December 2026. Altitude, temperature and pressure are from the probe's {flight.packets} packets of
+                8 July 2023, with the temperature averaged over 21 of them. The landscapes and the landing are drawings.
+            </p>
+        )}
     </div>
 </footer>
 
 <style>
     .landscape {
         position: relative;
-        height: max(calc(126 * var(--cell)), 50svh);
+        height: max(calc(112 * var(--cell)), 37svh);
+        touch-action: pan-y;
+    }
+
+    /* Room for the parachute between the address and the hills */
+    @media (max-width: 639px) and (orientation: portrait) {
+        .landscape {
+            height: 50svh;
+        }
+    }
+
+    .landing-report {
+        flex: 0 1 auto;
+        font-weight: 700;
+    }
+
+    .again {
+        min-height: 2.75rem;
+        padding: 0.4rem 1rem 0.55rem;
+        background: var(--fg);
+        color: var(--deep);
+        font-weight: 700;
+        cursor: pointer;
+        box-shadow: inset 0 calc(-1 * var(--cell)) #93bdfb;
+        visibility: hidden;
+    }
+
+    .again[data-ready] {
+        visibility: visible;
+    }
+
+    .sources {
+        padding-bottom: 2rem;
+        color: var(--muted);
+        text-wrap: pretty;
     }
 
     /* The last colour of the field, so the picture runs on under the links. */

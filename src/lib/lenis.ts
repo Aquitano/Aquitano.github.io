@@ -2,7 +2,10 @@ import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
 
-const JUMP_DURATION = 1.2;
+/** Long jumps take longer, so the flight in between stays visible, but never so long that a visitor waits for it. */
+const jumpSeconds = gsap.utils.pipe(gsap.utils.mapRange(0, 9000, 0.9, 2.8), gsap.utils.clamp(0.9, 2.8));
+
+const jumpEase = gsap.parseEase('power2.inOut');
 
 let lenis: Lenis | null = null;
 
@@ -16,7 +19,7 @@ const jumpDestinations = new WeakMap<object, number>();
 export function initSmoothScroll() {
     if (lenis || prefersReducedMotion()) return;
 
-    const instance = new Lenis({ autoRaf: false, anchors: { duration: JUMP_DURATION } });
+    const instance = new Lenis({ autoRaf: false });
     instance.on('scroll', () => ScrollTrigger.update());
 
     // Lenis derives its delta from this clock, so it needs real wall-clock time.
@@ -26,6 +29,27 @@ export function initSmoothScroll() {
     gsap.ticker.add(() => instance.raf(performance.now()));
 
     lenis = instance;
+    document.addEventListener('click', followAnchor);
+}
+
+/**
+ * Links within the page scroll there. Lenis can do this too, but it lets the browser jump as well, and then the
+ * destination shows for a frame before the scroll starts.
+ */
+function followAnchor(e: MouseEvent) {
+    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+
+    const link = e.target instanceof Element ? e.target.closest('a') : null;
+    const target = link?.hash && document.getElementById(link.hash.slice(1));
+
+    if (!link || !target || link.host !== location.host || link.pathname !== location.pathname) return;
+
+    e.preventDefault();
+    history.pushState(null, '', link.hash);
+    scrollToTarget(target);
+
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
 }
 
 /**
@@ -55,7 +79,8 @@ export function scrollToTarget(target: number | HTMLElement, { immediate = false
             jumpDestinations.set(userData, Math.max(0, Math.min(target, lenis.limit)));
         }
 
-        lenis.scrollTo(target, { immediate, duration: JUMP_DURATION, userData });
+        const top = target instanceof HTMLElement ? target.getBoundingClientRect().top : target - window.scrollY;
+        lenis.scrollTo(target, { immediate, duration: jumpSeconds(Math.abs(top)), easing: jumpEase, userData });
 
         return;
     }

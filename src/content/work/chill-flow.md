@@ -3,6 +3,7 @@ title: ChillFlow
 subtitle: Terminal Focus Player
 year: '2026'
 description: 'A terminal player for focused work, written in Rust. It plays lo‑fi from a hosted catalog or from YouTube, layers ambient sound underneath, and runs a focus timer that tracks the time actually spent focusing. It ships as one binary for macOS and Windows.'
+summary: 'A terminal player for focused work, written in Rust. It makes white, pink and brown noise itself, so it also plays offline.'
 tags:
     - Rust
     - Ratatui

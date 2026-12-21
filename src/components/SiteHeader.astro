@@ -2,15 +2,16 @@
 import { site } from '../lib/data';
 
 const NAV = [
-    { label: 'Experience', href: '/#experience' },
-    { label: 'Work', href: '/#work' },
-    { label: 'Stack', href: '/#stack', wideOnly: true },
+    { label: 'Jobs', href: '/#experience' },
+    { label: 'Projects', href: '/#work' },
     { label: 'Contact', href: '/#contact' },
 ];
+
+const onFlight = Astro.url.pathname === '/';
 ---
 
 <header data-header class="fixed inset-x-0 top-0 z-50">
-    <div class="section-x flex h-(--header) items-center justify-between gap-6 text-[0.9375rem] lg:grid lg:grid-cols-[1fr_auto_1fr]">
+    <div class="section-x flex h-(--header) items-center justify-between gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <a href="/#top" class="touch-target w-fit font-bold whitespace-nowrap">
             <span class="max-sm:hidden">{site.name}</span>
             <span class="sm:hidden" aria-hidden="true">
@@ -19,49 +20,72 @@ const NAV = [
             <span class="sr-only sm:hidden">{site.name}, home</span>
         </a>
         <nav aria-label="Main navigation" class="flex items-center gap-4 md:gap-8">
-            {NAV.map(({ label, href, wideOnly }) => (
+            {NAV.map(({ label, href }) => (
                 <a
                     href={href}
                     data-nav-link
-                    class:list={[
-                        'link touch-target decoration-transparent aria-[current]:decoration-white',
-                        wideOnly && 'max-sm:hidden',
-                    ]}
+                    class="link touch-target decoration-transparent aria-[current]:decoration-white"
                 >
                     {label}
                 </a>
             ))}
         </nav>
-        <a
-            href="/work/frontiers-to-space"
-            aria-label="Readings from the balloon flight this page follows. Open the project."
-            class="touch-target flex gap-5 text-right whitespace-nowrap lg:justify-end"
-        >
-            <span data-altitude class="font-bold">
-                0.40 km
-            </span>
-            <span data-temperature class="max-lg:hidden">
-                35 °C
-            </span>
-            <span data-pressure class="max-lg:hidden">
-                974 hPa
-            </span>
-        </a>
+        {onFlight && (
+            <button
+                type="button"
+                popovertarget="flight-plan"
+                class="readout touch-target cursor-pointer whitespace-nowrap lg:justify-self-end"
+            >
+                <span class="sr-only">Flight plan. The balloon is at</span>
+                <span data-altitude class="font-bold">
+                    0.40 km
+                </span>
+                <span data-temperature class="max-lg:hidden">
+                    35 °C
+                </span>
+                <span data-pressure class="max-lg:hidden">
+                    974 hPa
+                </span>
+                <svg viewBox="0 0 9 6" aria-hidden="true">
+                    <path d="M0 5h1v1H0zM1 4h1v2H1zM2 3h1v3H2zM3 2h1v4H3zM4 1h1v5H4zM5 0h1v6H5zM6 2h1v4H6zM7 4h1v2H7zM8 5h1v1H8z" />
+                </svg>
+            </button>
+        )}
     </div>
 </header>
 
 <style>
+    .readout {
+        display: flex;
+        align-items: center;
+        gap: 1.1rem;
+        /* Readings change on every frame, and digits of one width keep them from nudging each other. */
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* The altitude profile, which is what the button opens */
+    .readout svg {
+        width: 1.6875rem;
+        height: 1.125rem;
+        margin-left: -0.35rem;
+        fill: var(--accent);
+        shape-rendering: crispEdges;
+    }
+
+    @media (max-width: 1023px) {
+        .readout {
+            gap: 0.85rem;
+        }
+    }
+
     /* Past the first screen the header wears the colour of the sky behind it, so the page disappears into the air
-       above instead of under a bar. Its lower edge is one dithered row of the sky's cells. */
+       above instead of under a bar. */
     [data-header]::before {
         content: '';
         position: absolute;
-        inset: 0 0 calc(-2 * var(--cell));
+        inset: 0;
         z-index: -1;
-        background:
-            linear-gradient(var(--sky) 0 0) 0 0 / 100% calc(100% - 2 * var(--cell)) no-repeat,
-            repeating-conic-gradient(var(--sky) 0 25%, transparent 0 50%) 0 100% / calc(2 * var(--cell))
-                calc(2 * var(--cell)) repeat-x;
+        background: var(--sky);
         opacity: 0;
         transition: opacity 300ms;
     }
@@ -80,7 +104,7 @@ const NAV = [
 
 <script>
     import { gsap } from '../lib/gsap';
-    import { currentReading } from '../lib/flight';
+    import { currentReading, inKm } from '../lib/flight';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
@@ -112,7 +136,7 @@ const NAV = [
 
             shown = reading.time;
             const degrees = Math.round(reading.temperature);
-            altitude.textContent = `${(reading.altitude / 1000).toFixed(2)} km`;
+            altitude.textContent = inKm(reading.altitude);
             temperature.textContent = `${degrees < 0 ? '−' : ''}${Math.abs(degrees)} °C`;
             pressure.textContent = `${Math.round(reading.pressure)} hPa`;
         });

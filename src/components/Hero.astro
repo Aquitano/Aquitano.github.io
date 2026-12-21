@@ -2,7 +2,7 @@
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
-import { site } from '../lib/data';
+import { site, tagline } from '../lib/data';
 
 const LAYERS = [
     { image: far, bottom: 40, drop: 0.55 },
@@ -11,17 +11,18 @@ const LAYERS = [
 ];
 ---
 
-<section id="top" data-hero data-section="Launch" data-utc="08:54" class="hero">
+<section id="top" data-hero data-section="Launch" data-stop="Launch" data-utc="08:54" class="hero">
     <div data-hero-stage class="hero-stage">
-        <div class="section-x relative z-10 gap-10 pt-[calc(var(--header)+1svh)] min-[900px]:flex min-[900px]:items-end short:flex short:items-start">
+        <div class="section-x relative z-10 pt-[calc(var(--header)+1svh)]">
             <h1 data-sky-words class="hero-name display">
-                <span class="block">Thomas</span>{' '}
-                <span data-hero-surname class="block">
+                <span class="hero-word">Thomas</span>{' '}
+                <span data-hero-surname class="hero-word">
                     Breindl
                 </span>
             </h1>
-            <div data-hero-copy data-quiet-sky class="mt-5 max-w-64 min-[900px]:mb-24 short:mt-1 short:mb-0">
-                <p data-hero-status class="intro-fade text-xl leading-snug" style="--intro-delay: 900ms">
+            <div data-hero-copy data-quiet-sky class="hero-copy">
+                <p class="tagline">{tagline}</p>
+                <p data-hero-status class="mt-3 text-lg leading-snug md:mt-5 md:text-xl">
                     {site.role} and {site.status} in {site.location}
                 </p>
             </div>
@@ -40,6 +41,9 @@ const LAYERS = [
                 />
             ))}
         </div>
+        <a href="#about" data-hero-cue class="cue">
+            Scroll to launch
+        </a>
         {/* Where a season can stand something on the meadow */}
         <div data-hero-ledge class="absolute bottom-[calc(6*var(--cell))] left-1/4"></div>
     </div>
@@ -47,7 +51,7 @@ const LAYERS = [
 
 <style>
     .hero {
-        height: 200svh;
+        height: 170svh;
     }
 
     .hero-stage {
@@ -57,21 +61,120 @@ const LAYERS = [
         overflow: clip;
     }
 
+    /* The sky between the header and the hills has to hold the name, the tagline and the role line. */
     .hero-name {
+        --sky-height: calc(100svh - var(--header) - 112 * var(--cell));
         margin-left: -0.05em;
-        /* Two lines fill the sky between the header and the hills. */
-        font-size: max(4rem, min(25.5vw, (100svh - var(--header) - 110 * var(--cell)) / 1.72));
+        font-size: max(3rem, min(25.5vw, (var(--sky-height) - 11rem) / 1.72));
         letter-spacing: -0.015em;
         line-height: 0.86;
     }
 
+    .hero-word {
+        display: block;
+    }
+
+    .hero-copy {
+        width: fit-content;
+        margin-top: 1.25rem;
+    }
+
+    .tagline {
+        max-width: 17em;
+        font-size: clamp(1.625rem, 4.1vw, 4rem);
+        font-weight: 700;
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+    }
+
     @media (min-width: 900px) {
         .hero-name {
-            font-size: max(4rem, min(20.5vw, (100svh - var(--header) - 110 * var(--cell)) / 1.72));
+            font-size: min(12.9vw, (var(--sky-height) - 5rem) / 1.9);
+            line-height: 1;
+            white-space: nowrap;
+        }
+
+        .hero-word {
+            display: inline;
+        }
+
+        .hero-copy {
+            margin-top: 2svh;
+        }
+
+        .tagline {
+            font-size: min(4.1vw, 4rem, 9svh);
         }
     }
 
-    /* The canvas draws the letters as clouds. Until it does, or if it never does, they are plain white type. */
+    /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .hero-stage .land {
+            translate: 0 4.75rem;
+        }
+
+        .hero-name {
+            font-size: 3.75rem;
+            line-height: 0.95;
+        }
+
+        .hero-copy {
+            margin-top: 0.4rem;
+        }
+
+        .tagline {
+            max-width: none;
+            font-size: min(2.9vw, 1.75rem);
+        }
+
+        .hero-copy > :last-child {
+            margin-top: 0.3rem;
+            font-size: 1rem;
+        }
+    }
+
+    .cue {
+        position: absolute;
+        bottom: 1rem;
+        left: 50%;
+        z-index: 10;
+        padding: 0.5rem 0.9rem 0.6rem;
+        background: var(--fg);
+        color: var(--deep);
+        font-weight: 700;
+        /* A key, lit from above in whole pixels, like the ones in the shortcuts panel */
+        box-shadow: inset 0 calc(-1 * var(--cell)) #93bdfb;
+        translate: -50% 0;
+    }
+
+    /* The crew stands to the right of the middle on a phone. */
+    @media (max-width: 639px) {
+        .cue {
+            left: 39%;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .cue:hover {
+            background: #deecff;
+        }
+    }
+
+    /* The canvas draws the letters as clouds. Until it does the name stays out of sight, so that plain type never
+       flashes first. If the script fails, the name comes back by itself. */
+    @media (scripting: enabled) {
+        :global(html:not([data-sky])) .hero-name {
+            animation: wait-for-sky 3s step-end;
+        }
+    }
+
+    @keyframes wait-for-sky {
+        from {
+            color: transparent;
+        }
+    }
+
     :global(html[data-sky='on']) .hero-name {
         color: transparent;
     }
@@ -97,6 +200,10 @@ const LAYERS = [
             });
         }
 
-        gsap.to('[data-hero-copy]', { autoAlpha: 0, ease: 'none', scrollTrigger: { ...lift, end: '25% top' } });
+        gsap.to('[data-hero-copy], [data-hero-cue]', {
+            autoAlpha: 0,
+            ease: 'none',
+            scrollTrigger: { ...lift, start: '5% top', end: '17% top' },
+        });
     }
 </script>

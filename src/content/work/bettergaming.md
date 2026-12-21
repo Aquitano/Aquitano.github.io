@@ -3,6 +3,7 @@ title: BetterGaming
 subtitle: E-Commerce Platform
 year: '2021'
 description: 'An e-commerce platform for video games with Ajax-powered live search, sorting, and dynamic product data served by PHP and MySQL. User management built on hashed & salted passwords with client-side validation for secure registration and login.'
+summary: 'A game shop with live search, written in PHP and MySQL in 44 commits.'
 tags:
     - PHP
     - MySQL
@@ -20,7 +21,7 @@ accent: '#5ee9b5'
 image: ../../assets/work/bettergaming-interface.webp
 imageAlt: 'Game catalogue filtered to three Assassin’s Creed titles and sorted from cheapest to most expensive.'
 imageCaption: 'The live demo: a search for “Assassin”, sorted by price.'
-order: 5
+order: 4
 ---
 
 BetterGaming is an e-commerce platform for video games. The application uses server-side PHP and a MySQL database to load and display product data dynamically.

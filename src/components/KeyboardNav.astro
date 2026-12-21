@@ -1,7 +1,7 @@
 ---
 const SHORTCUTS = [
-    { keys: ['j'], label: 'Next section' },
-    { keys: ['k'], label: 'Previous section' },
+    { keys: ['j'], label: 'Next stop' },
+    { keys: ['k'], label: 'Previous stop' },
     { keys: ['g', 'g'], label: 'Jump to top' },
     { keys: ['Shift', 'G'], label: 'Jump to contact' },
     { keys: ['?'], label: 'Toggle this panel' },
@@ -60,7 +60,7 @@ const SHORTCUTS = [
     data-kbd-hint
     type="button"
     aria-label="Show keyboard shortcuts"
-    class="kbd-hint corner-pill fixed bottom-3 left-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 text-sm data-off:flex pointer-fine:md:flex"
+    class="kbd-hint corner-pill fixed bottom-3 left-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 data-off:flex pointer-fine:md:flex"
 >
     <kbd class="kbd-cap">?</kbd>
     <span class="sr-only">Shortcuts</span>
@@ -74,7 +74,7 @@ const SHORTCUTS = [
         padding: 0.2rem 0.5rem 0.25rem;
         color: var(--deep);
         font-weight: 700;
-        font-size: 0.8125rem;
+        font-size: 1rem;
         line-height: 1.4;
         text-align: center;
         /* A key, lit from above in whole pixels */
@@ -144,41 +144,24 @@ const SHORTCUTS = [
 
 <script>
     import { track } from '../lib/analytics';
+    import { stopsOnPage } from '../lib/stops';
     import { pauseScroll, resumeScroll, scrollToTarget, targetScrollY } from '../lib/lenis';
 
     const dialog = document.querySelector<HTMLDialogElement>('[data-kbd-dialog]');
 
     const hint = document.querySelector<HTMLElement>('[data-kbd-hint]');
 
-    const stops: HTMLElement[] = [];
-
-    for (const section of document.querySelectorAll<HTMLElement>('[data-section]')) {
-        stops.push(section);
-
-        for (const card of section.querySelectorAll<HTMLElement>('[data-project]')) stops.push(card);
-    }
+    const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')];
 
     const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     const isTyping = (el: Element | null) =>
         el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
-    /** Lands a stop where an anchor jump would. */
-    const offsetOf = (el: HTMLElement) => parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
-
     if (dialog && stops.length) {
         let targets: number[] = [];
 
-        const measure = () => {
-            const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
-
-            targets = stops.map((el) =>
-                Math.max(
-                    0,
-                    Math.min(maxScroll, Math.round(el.getBoundingClientRect().top + window.scrollY - offsetOf(el))),
-                ),
-            );
-        };
+        const measure = () => (targets = stopsOnPage().map(({ top }) => top));
 
         const currentIndex = () => {
             const line = targetScrollY() + 8;

@@ -1,0 +1,154 @@
+---
+import { jobs } from '../lib/data';
+import Figure from './Figure.astro';
+---
+
+<section id="experience" data-section="Experience" data-utc="09:12" class="relative z-10 -scroll-mt-[4svh]">
+    <h2 class="sr-only">Jobs</h2>
+    {jobs.map(({ id, company, role, value, sentence, scale, changed, fillSeconds }) => (
+        <article id={id} data-job data-stop={company} class="job section-x">
+            <header data-quiet-sky class="job-head">
+                <h3 class="display text-[clamp(2rem,3.6vw,3.25rem)]">{company}</h3>
+                <p class="text-base text-muted md:text-lg">{role}</p>
+            </header>
+            <Figure name={id} fillSeconds={fillSeconds} />
+            <div data-quiet-sky class="job-text">
+                <p class="text-[clamp(1.25rem,2vw,1.75rem)] leading-snug font-bold tracking-[-0.015em]">
+                    <span class="sr-only">{value} </span>
+                    {sentence}
+                </p>
+                <p class="scale">
+                    <span>
+                        <i class="swatch" />
+                        {scale}
+                    </span>
+                    {changed && (
+                        <span>
+                            <i class="swatch bg-accent" />
+                            {changed}
+                        </span>
+                    )}
+                    <button data-replay type="button" class="link touch-target cursor-pointer noscript:hidden">
+                        Play again
+                        <span class="sr-only">
+                            : {company}, {value}
+                        </span>
+                    </button>
+                </p>
+            </div>
+        </article>
+    ))}
+</section>
+
+<style>
+    .job {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: clamp(1.5rem, 4svh, 2.5rem);
+        min-height: 112svh;
+        padding-block: calc(var(--header) + 1rem) 3rem;
+        scroll-margin-top: -4svh;
+    }
+
+    .job-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.5rem 1.25rem;
+        width: fit-content;
+    }
+
+    .job-text {
+        width: fit-content;
+        max-width: 48rem;
+    }
+
+    .job-text > :first-child {
+        max-width: 25em;
+    }
+
+    .scale {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1.5rem;
+        margin-top: 1.25rem;
+        color: var(--muted);
+    }
+
+    .swatch {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin-right: 0.35rem;
+        background: #fff;
+    }
+
+    .swatch.bg-accent {
+        background: var(--accent);
+    }
+
+    @media (max-height: 30rem) {
+        .job {
+            gap: 0.75rem;
+            padding-bottom: 1rem;
+        }
+
+        .job-text > :first-child {
+            max-width: none;
+        }
+
+        .scale {
+            margin-top: 0.5rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        [data-replay] {
+            display: none;
+        }
+    }
+</style>
+
+<script>
+    import { ScrollTrigger, prefersReducedMotion } from '../lib/gsap';
+    import { createFigure } from '../lib/figure';
+    import { readArt } from '../lib/swarm';
+
+    const load = async (src: string) => {
+        const image = new Image();
+        image.src = src;
+
+        return readArt(image);
+    };
+
+    const stage = async (job: HTMLElement) => {
+        const figure = job.querySelector<HTMLElement>('[data-figure]');
+        const image = figure?.querySelector('img');
+        const canvas = figure?.querySelector('canvas');
+
+        if (!figure || !image || !canvas) return;
+
+        const { before, fillSeconds } = figure.dataset;
+        const art = await readArt(image);
+        const motion = before ? { before: await load(before) } : { fillSeconds: Number(fillSeconds) };
+        const drawn = createFigure(canvas, image, art, motion);
+
+        if (!drawn) return;
+
+        if (prefersReducedMotion()) {
+            drawn.finish();
+            figure.toggleAttribute('data-staged', true);
+
+            return;
+        }
+
+        figure.toggleAttribute('data-staged', true);
+        figure.addEventListener('click', drawn.play);
+        job.querySelector('[data-replay]')?.addEventListener('click', drawn.play);
+        ScrollTrigger.create({ trigger: figure, start: 'center 72%', once: true, onEnter: drawn.play });
+    };
+
+    for (const job of document.querySelectorAll<HTMLElement>('[data-job]')) stage(job).catch(() => {});
+</script>

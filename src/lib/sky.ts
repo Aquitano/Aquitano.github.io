@@ -66,15 +66,20 @@ void main() {
     gl_Position = vec4(position, 0.0, 1.0);
 }`;
 
+/** How many blocks of text can be on the screen at once. */
+const QUIET_BOXES = 4;
+
 const fragment = /* glsl */ `#version 300 es
 precision highp float;
+
+#define QUIET_BOXES ${QUIET_BOXES}
 
 uniform vec2 uCells;
 uniform float uTime;
 uniform vec3 uRamp[16];
 uniform vec2 uGradient;
 uniform float uCover;
-uniform vec4 uQuiet;
+uniform vec4 uQuiet[QUIET_BOXES];
 uniform float uWisps;
 uniform float uStars;
 uniform float uRise;
@@ -84,8 +89,6 @@ uniform vec4 uWordsBox;
 uniform float uGrain;
 uniform float uScatter;
 uniform float uNight;
-uniform vec2 uPointer;
-uniform vec2 uGust;
 
 out vec4 color;
 
@@ -140,10 +143,9 @@ float softWords(vec2 cell) {
     return sum / 8.0;
 }
 
-// Where the wind has carried the words: drifting noise, more of it while they scatter, and the pointer's gusts.
+// Where the wind has carried the words: drifting noise, and more of it while they scatter.
 vec2 blown(vec2 cell) {
-    vec2 near = cell - uPointer;
-    vec2 at = cell - uGust * exp(-dot(near, near) / 520.0);
+    vec2 at = cell;
     at.x += (fbm(vec2(cell.x * 0.035 - uTime * 0.06, cell.y * 0.05)) - 0.47) * (3.0 * uGrain + uScatter * 150.0);
     at.y += (noise(cell * 0.06 + uTime * 0.05) - 0.5) * (1.6 * uGrain + uScatter * 60.0);
     return at;
@@ -158,13 +160,23 @@ float cumulus(vec2 cell) {
     return fbm(p + fbm(p * 1.7) * 0.35);
 }
 
+// Cells between here and the nearest text.
+float fromText(vec2 cell) {
+    float nearest = 1000.0;
+    for (int i = 0; i < QUIET_BOXES; i++) {
+        nearest = min(nearest, length(max(abs(cell - uQuiet[i].xy) - uQuiet[i].zw, 0.0)));
+    }
+    return nearest;
+}
+
 void main() {
     // Cells count from the top left, like the page.
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
     float down = cell.y / uCells.y;
     float shade = mix(uGradient.x, uGradient.y, smoothstep(0.0, 1.0, pow(down, 1.35)));
+    float clear = fromText(cell);
 
-    if (uStars > 0.0) {
+    if (uStars > 0.0 && clear > 3.0) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
         float pick = hash(at);
         float born = step(0.9972, pick) * step(1.0 - uStars, hash(at + 7.7));
@@ -175,13 +187,12 @@ void main() {
     if (uWisps > 0.0) {
         vec2 p = vec2(cell.x * 0.0065 - uTime * 0.004, (cell.y - uRise * 0.35) * 0.04 + cell.x * 0.003);
         float wisp = fbm(p + fbm(p * 2.0) * 0.6);
-        shade += smoothstep(0.52, 0.8, wisp) * 1.6 * uWisps;
+        shade += smoothstep(0.52, 0.8, wisp) * 1.6 * uWisps * smoothstep(0.0, 24.0, clear);
     }
 
     if (uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, down) * step(uCover, 0.5);
-        vec2 beside = max(abs(cell - uQuiet.xy) - uQuiet.zw, 0.0);
-        edge += 0.5 * (1.0 - smoothstep(4.0, 34.0, length(beside)));
+        edge += 0.5 * (1.0 - smoothstep(4.0, 34.0, clear));
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
         float here = cumulus(cell);
@@ -207,6 +218,8 @@ void main() {
         vec2 at = blown(cell);
         float puff = puffs(at);
         float body = softWords(at) + puff * (0.62 + uScatter * 1.5) - uScatter * 1.1;
+        // Loose pieces of the words dissolve before they drift behind other text.
+        body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(1.0, 9.0, clear));
         if (body > 0.4) {
             vec2 sun = vec2(2.6, -4.4) * uGrain;
             float slope = words(at - sun) - words(at + sun);
@@ -222,6 +235,10 @@ void main() {
     color = vec4(uRamp[int(min(15.0, floor(level) + upper))], 1.0);
 }`;
 
+type Box = { x: number; y: number; width: number; height: number };
+
+const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
+
 export type SkyState = {
     seconds: number;
     km: number;
@@ -234,10 +251,8 @@ export type SkyState = {
     words: { x: number; y: number };
     /** Size of the clouds' bumps, so that small letters keep their shape. 1 suits letters 90 cells tall. */
     grain: number;
-    pointer: { x: number; y: number };
-    gust: { x: number; y: number };
-    /** A box that cumulus keeps clear of, for the text in front of it. */
-    quiet: { x: number; y: number; width: number; height: number };
+    /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
+    quiet: Box[];
     /** Night over the hero, for the seasons that need a dark sky. */
     night: number;
 };
@@ -262,7 +277,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uRamp: { value: RAMP.map(toRgb) },
         uGradient: { value: [0, 0] },
         uCover: { value: 0 },
-        uQuiet: { value: [-1000, -1000, 0, 0] },
+        uQuiet: { value: [[0, 0, 0, 0]] },
         uWisps: { value: 0 },
         uStars: { value: 0 },
         uRise: { value: 0 },
@@ -272,8 +287,6 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uGrain: { value: 1 },
         uScatter: { value: 1 },
         uNight: { value: 0 },
-        uPointer: { value: [0, 0] },
-        uGust: { value: [0, 0] },
     };
 
     const mesh = new Mesh(gl, {
@@ -297,19 +310,18 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             words.image = image;
             words.needsUpdate = true;
         },
-        render({ seconds, km, rise, horizon, scatter, words: at, grain, pointer, gust, quiet, night }) {
+        render({ seconds, km, rise, horizon, scatter, words: at, grain, quiet, night }) {
             const air = airAt(km);
             const width = words.image instanceof HTMLCanvasElement ? words.image.width : 1;
             const height = words.image instanceof HTMLCanvasElement ? words.image.height : 1;
             uniforms.uTime.value = seconds;
             uniforms.uGradient.value = [topAt(air, night), air.bottom * (1 - night * 0.62)];
             uniforms.uCover.value = air.cover * (1 - night);
-            uniforms.uQuiet.value = [
-                quiet.x + quiet.width / 2,
-                quiet.y + quiet.height / 2,
-                quiet.width / 2,
-                quiet.height / 2,
-            ];
+            uniforms.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => {
+                const { x, y, width: across, height: tall } = quiet[i] ?? NOWHERE;
+
+                return [x + across / 2, y + tall / 2, across / 2, tall / 2];
+            });
             uniforms.uWisps.value = air.wisps;
             uniforms.uStars.value = Math.max(air.stars, night);
             uniforms.uRise.value = rise;
@@ -318,8 +330,6 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uGrain.value = grain;
             uniforms.uScatter.value = scatter;
             uniforms.uNight.value = night;
-            uniforms.uPointer.value = [pointer.x, pointer.y];
-            uniforms.uGust.value = [gust.x, gust.y];
             renderer.render({ scene: mesh });
         },
     };

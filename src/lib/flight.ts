@@ -1,6 +1,23 @@
-import records from '../data/flight.json';
+import packets from '../data/flight.json';
 
-export type Reading = (typeof records)[number];
+export type Reading = (typeof packets)[number];
+
+/** The sensor's reading can jump by several degrees between two packets, so the page shows an average. */
+const AVERAGED_PACKETS = 10;
+
+/** The packets, with each temperature averaged over the ones around it. */
+const records = packets.map((packet, i) => {
+    const around = packets.slice(Math.max(0, i - AVERAGED_PACKETS), i + AVERAGED_PACKETS + 1);
+
+    const { time, altitude, pressure } = packet;
+
+    return {
+        time,
+        altitude,
+        pressure,
+        temperature: around.reduce((sum, { temperature }) => sum + temperature, 0) / around.length,
+    };
+});
 
 const FLIGHT_DAY = Date.UTC(2023, 6, 8) / 1000;
 
@@ -8,18 +25,32 @@ const burst = records.reduce((highest, record) => (record.altitude > highest.alt
 
 const last = records[records.length - 1];
 
-export const flight = { burst: burst.time, landing: last.time, ceiling: burst.altitude };
+export const flight = {
+    burst: burst.time,
+    landing: last.time,
+    ceiling: burst.altitude,
+    packets: records.length,
+    packetsAfterBurst: records.length - 1 - records.indexOf(burst),
+};
+
+/** Altitudes in the order the packets came in. */
+export const altitudes = records.map(({ altitude }) => altitude);
+
+export const packetAt = (index: number) => records[index];
 
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
-/** Unix time of a UTC wall clock such as `12:18` on the day of the flight. */
+/** Unix time of a UTC wall clock such as `12:18` or `12:18:14` on the day of the flight. */
 const atClock = (clock: string) => {
-    const [hours, minutes] = clock.split(':').map(Number);
+    const [hours, minutes, seconds = 0] = clock.split(':').map(Number);
 
-    return FLIGHT_DAY + hours * 3600 + minutes * 60;
+    return FLIGHT_DAY + hours * 3600 + minutes * 60 + seconds;
 };
 
-export const clockOf = (time: number) => new Date(time * 1000).toISOString().slice(11, 16);
+/** The UTC wall clock at a Unix time, down to the minute unless told otherwise. */
+export const clockOf = (time: number, characters = 5) => new Date(time * 1000).toISOString().slice(11, 11 + characters);
+
+export const inKm = (altitude: number) => `${(altitude / 1000).toFixed(2)} km`;
 
 /** The recorded values at a moment of the flight, interpolated between the two packets around it. */
 export function readingAt(time: number): Reading {
@@ -83,9 +114,11 @@ export function timeAt(scrollY: number) {
     return mix(from.time, to.time, (scrollY - from.y) / (to.y - from.y));
 }
 
+export const readingAtScroll = (scrollY: number) => readingAt(timeAt(scrollY));
+
 /** Altitudes along the whole page at even scroll steps, for drawing the profile. */
 export const profile = (steps: number) =>
-    Array.from({ length: steps + 1 }, (_, i) => readingAt(timeAt((i / steps) * maxScroll)).altitude);
+    Array.from({ length: steps + 1 }, (_, i) => readingAtScroll((i / steps) * maxScroll).altitude);
 
 let cached: { scrollY: number; reading: Reading } | undefined;
 
@@ -93,7 +126,7 @@ let cached: { scrollY: number; reading: Reading } | undefined;
 export function currentReading() {
     const { scrollY } = window;
 
-    if (cached?.scrollY !== scrollY) cached = { scrollY, reading: readingAt(timeAt(scrollY)) };
+    if (cached?.scrollY !== scrollY) cached = { scrollY, reading: readingAtScroll(scrollY) };
 
     return cached.reading;
 }

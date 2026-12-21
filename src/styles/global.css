@@ -202,7 +202,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     /* Secondary facts beside a heading */
     .meta {
-        font-size: 0.9375rem;
+        font-size: 1rem;
         line-height: 1.5;
         color: var(--muted);
     }
@@ -292,7 +292,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         visibility: hidden;
     }
 
-    @media (min-width: 1024px) {
+    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
         .swarm-host[data-staged] .swarm-art {
             position: absolute;
         }

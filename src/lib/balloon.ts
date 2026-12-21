@@ -62,13 +62,16 @@ export function envelope(radius: number) {
     return canvas;
 }
 
-export const CANOPY_RADIUS = 13;
+const CANOPY_RADIUS = 13;
 
 const GORES = 6;
 
-export function drawCanopy(paint: Paint, x: number, y: number) {
-    for (let i = -CANOPY_RADIUS; i <= CANOPY_RADIUS; i++) {
-        const u = i / (CANOPY_RADIUS + 0.5);
+/** The parachute. `open` goes from a folded strip at 0 to the full canopy at 1. */
+export function drawCanopy(paint: Paint, x: number, y: number, open = 1) {
+    const radius = Math.max(1, Math.round(CANOPY_RADIUS * open));
+
+    for (let i = -radius; i <= radius; i++) {
+        const u = i / (radius + 0.5);
         const height = Math.round(Math.sqrt(1 - u * u) * 9);
         const gore = Math.floor(((u + 1) / 2) * GORES);
         const scallop = Math.abs(((((u + 1) / 2) * GORES) % 1) - 0.5) < 0.3 ? 1 : 0;
@@ -136,9 +139,11 @@ const CREW = [
     { x: 18, rows: ['g.g.g', '.ggg.', '..g..', '..g..', '..g..', '..g..', '.g.g.', 'g...g'] },
 ];
 
-/** The people and the receiver standing around the launch site. */
-export const drawCrew = (paint: Paint, x: number, bottom: number) => {
-    for (const { x: offset, rows } of CREW) drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom));
+/** The people and the receiver standing around a place. `hop` lifts them off the ground one after the other, in cells. */
+export const drawCrew = (paint: Paint, x: number, bottom: number, hop?: (member: number) => number) => {
+    for (const [i, { x: offset, rows }] of CREW.entries()) {
+        drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom) - (hop?.(i) ?? 0));
+    }
 };
 
 type Shard = { angle: number; reach: number; size: number; color: string };
@@ -146,12 +151,12 @@ type Shard = { angle: number; reach: number; size: number; color: string };
 export const makeShards = (count: number): Shard[] =>
     Array.from({ length: count }, () => ({
         angle: Math.random() * Math.PI * 2,
-        reach: 0.35 + Math.random() ** 0.6 * 1.5,
-        size: 1 + Math.floor(Math.random() ** 2 * 5),
+        reach: 0.35 + Math.random() ** 0.6 * 1.9,
+        size: 1 + Math.floor(Math.random() ** 2 * 7),
         color: LATEX[1 + Math.floor(Math.random() * 5)],
     }));
 
-export const SHARD_SECONDS = 1.8;
+export const SHARD_SECONDS = 2.2;
 
 /** The torn envelope `age` seconds after the burst. */
 export function drawShards(
@@ -167,12 +172,33 @@ export function drawShards(
 
         if (left <= 0) continue;
 
-        ctx.fillStyle = age < 0.07 ? '#ffffff' : color;
+        ctx.fillStyle = color;
         ctx.fillRect(
             Math.round(centre.x + Math.cos(angle) * reach * centre.radius * (0.55 + spread * 0.75)),
             Math.round(centre.y + Math.sin(angle) * reach * centre.radius * (0.55 + spread * 0.75) + age * age * 26),
             Math.ceil(left),
             Math.ceil(left * 0.7),
         );
+    }
+}
+
+const FLASH_SECONDS = 0.55;
+
+/** The first moment of the burst: the envelope as a white disc, then one ring of light that runs outwards. */
+export function drawFlash(paint: Paint, centre: { x: number; y: number; radius: number }, age: number) {
+    if (age > FLASH_SECONDS) return;
+
+    const whole = age < 0.08;
+    const outer = centre.radius * (1.06 + (age / FLASH_SECONDS) * 1.9);
+    const inner = whole ? 0 : outer - 5 * (1 - age / FLASH_SECONDS);
+
+    for (let y = -Math.ceil(outer); y <= outer; y++) {
+        for (let x = -Math.ceil(outer); x <= outer; x++) {
+            const distance = Math.hypot(x, y);
+
+            if (distance > outer || distance < inner) continue;
+
+            if (whole || (x + y) % 2 === 0) paint(centre.x + x, centre.y + y, whole ? '#ffffff' : '#ffe0bf');
+        }
     }
 }

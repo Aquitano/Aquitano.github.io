@@ -4,26 +4,28 @@ import Layout from '../layouts/Layout.astro';
 import About from '../components/About.astro';
 import Balloon from '../components/Balloon.astro';
 import Burst from '../components/Burst.astro';
-import Experience from '../components/Experience.astro';
+import Descent from '../components/Descent.astro';
+import FlightPlan from '../components/FlightPlan.astro';
 import FlightRail from '../components/FlightRail.astro';
 import Hero from '../components/Hero.astro';
+import Jobs from '../components/Jobs.astro';
 import KeyboardNav from '../components/KeyboardNav.astro';
 import Projects from '../components/Projects.astro';
-import Stack from '../components/Stack.astro';
 
 const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.data.order);
 ---
 
 <Layout>
     <Balloon />
-    <main id="main-content" tabindex="-1">
+    <main id="main-content" tabindex="-1" class="overflow-x-clip">
         <Hero />
         <About />
-        <Experience />
+        <Jobs />
         <Projects work={work} />
         <Burst />
-        <Stack />
+        <Descent />
     </main>
     <FlightRail />
+    <FlightPlan work={work} />
     <KeyboardNav />
 </Layout>

@@ -1,49 +1,56 @@
-<div data-rail class="rail group" aria-hidden="true">
-    <svg viewBox="0 0 40 400" preserveAspectRatio="none">
-        <path data-rail-ahead fill="none" stroke="rgb(255 255 255 / 0.38)"></path>
-        <path data-rail-flown fill="none" stroke="#fff"></path>
-    </svg>
-    <div data-rail-labels></div>
+<div data-rail class="rail" aria-hidden="true">
+    <div data-rail-labels class="labels"></div>
+    <p data-rail-tag class="tag"></p>
+    <canvas data-rail-profile></canvas>
     <div data-rail-marker class="marker"></div>
 </div>
 
 <style>
     .rail {
+        --panel-width: 15.5rem;
         position: fixed;
-        top: 50%;
-        right: 1.25rem;
+        top: calc(50% + var(--header) / 2);
+        right: 0;
         z-index: 40;
         display: none;
-        width: 2.5rem;
-        height: min(56vh, 32rem);
+        width: 5rem;
+        height: min(68vh, 38rem);
         cursor: pointer;
         touch-action: none;
+        user-select: none;
         translate: 0 -50%;
-        transition: opacity 300ms;
+        transition:
+            opacity 300ms,
+            visibility 300ms;
     }
 
+    /* A mouse's version of the flight plan in the header, which is what touch and the keyboard use. */
     @media (min-width: 1280px) and (pointer: fine) and (scripting: enabled) {
         .rail {
             display: block;
         }
     }
 
-    svg {
-        width: 100%;
-        height: 100%;
-        overflow: visible;
+    /* The first screen belongs to the town. */
+    .rail:not([data-under-way]) {
+        opacity: 0;
+        visibility: hidden;
     }
 
-    path {
-        stroke-width: 1.5;
-        vector-effect: non-scaling-stroke;
+    canvas {
+        position: absolute;
+        top: 0;
+        right: 1.25rem;
+        width: calc(14 * var(--cell));
+        height: 100%;
+        image-rendering: pixelated;
     }
 
     /* The balloon again, drawn with shadows on one 2px cell. */
     .marker {
         position: absolute;
         top: 0;
-        left: 0;
+        right: 1.25rem;
         width: 2px;
         height: 2px;
         pointer-events: none;
@@ -77,115 +84,279 @@
             0 6px #fff;
     }
 
-    .rail :global(a) {
+    .tag {
         position: absolute;
-        right: calc(100% + 0.75rem);
-        font-size: 0.875rem;
+        top: 0;
+        right: 5.25rem;
+        z-index: 1;
+        padding: 0.15rem 0.6rem 0.25rem;
+        background: var(--fg);
+        color: var(--deep);
+        font-weight: 700;
         white-space: nowrap;
-        opacity: 0;
-        translate: 6px -50%;
         pointer-events: none;
-        transition:
-            opacity 200ms,
-            translate 300ms var(--ease-out-strong);
+        opacity: 0;
+        transition: opacity 200ms;
     }
 
-    .rail:hover :global(a) {
+    .rail[data-moving] .tag {
         opacity: 1;
-        translate: 0 -50%;
+    }
+
+    .labels {
+        position: absolute;
+        inset: -1rem 0;
+        width: var(--panel-width);
+        left: auto;
+        background: var(--deep);
+        opacity: 0;
+        translate: 1rem 0;
+        pointer-events: none;
+        transition:
+            opacity 180ms,
+            translate 260ms var(--ease-out-strong);
+    }
+
+    .rail[data-open] {
+        width: var(--panel-width);
+    }
+
+    .rail[data-open] .labels {
+        opacity: 1;
+        translate: 0 0;
         pointer-events: auto;
+    }
+
+    .rail[data-open] .tag {
+        opacity: 0;
+    }
+
+    .labels :global(a) {
+        position: absolute;
+        right: 4.75rem;
+        left: 0;
+        padding: 0.1rem 0 0.1rem 1.25rem;
+        line-height: 1.35;
+        white-space: nowrap;
+        opacity: 0.85;
+        translate: 0 -50%;
+    }
+
+    .labels :global(a:hover),
+    .labels :global(a[aria-current]) {
+        font-weight: 700;
+        opacity: 1;
+    }
+
+    .labels :global(a[aria-current]) {
+        color: #ffb387;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .labels,
+        .tag {
+            transition: none;
+        }
     }
 </style>
 
 <script>
     import { gsap } from '../lib/gsap';
-    import { flight, profile } from '../lib/flight';
+    import { flight, inKm, profile, readingAtScroll } from '../lib/flight';
     import { scrollToTarget } from '../lib/lenis';
+    import { maxScroll, stopAt, stopsOnPage, type Stop } from '../lib/stops';
 
-    const STEPS = 160;
+    const COLUMNS = 14;
 
-    const WIDTH = 40;
+    /** Labels closer together than this would touch. */
+    const LABEL_PITCH = 27;
 
-    const HEIGHT = 400;
+    const TAG_MS = 900;
+
+    /** Share of the screen passing per frame from which a visitor needs telling where they are. Slower than this the
+        page says so itself. */
+    const FAST = 0.035;
+
+    /** A press that travels less than this is a click on a place, not a drag along the flight. */
+    const DRAG_FROM = 5;
 
     const rail = document.querySelector<HTMLElement>('[data-rail]');
 
-    const ahead = rail?.querySelector('[data-rail-ahead]');
+    const canvas = rail?.querySelector<HTMLCanvasElement>('[data-rail-profile]');
 
-    const flown = rail?.querySelector('[data-rail-flown]');
+    const ctx = canvas?.getContext('2d');
 
     const marker = rail?.querySelector<HTMLElement>('[data-rail-marker]');
 
     const labels = rail?.querySelector<HTMLElement>('[data-rail-labels]');
 
-    const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const tag = rail?.querySelector<HTMLElement>('[data-rail-tag]');
 
-    if (rail && ahead && flown && marker && labels) {
-        let altitudes: number[] = [];
+    if (rail && canvas && ctx && marker && labels && tag) {
+        let stops: Stop[] = [];
+        let widths: number[] = [];
+        let cell = 3;
         let shown = -1;
+        let lastY = window.scrollY;
+        let resting: ReturnType<typeof setTimeout>;
+        let pressedAt: number | undefined;
+        let dragging = false;
 
-        const across = (altitude: number) => (altitude / flight.ceiling) * WIDTH;
+        /** Keeps neighbouring labels apart, first pushing down from the top, then up from the end. */
+        const spread = (tops: number[], height: number) => {
+            const placed: number[] = [];
 
-        const pathOf = (points: number[]) =>
-            points
-                .map(
-                    (altitude, i) =>
-                        `${i ? 'L' : 'M'}${across(altitude).toFixed(1)} ${((i / STEPS) * HEIGHT).toFixed(1)}`,
-                )
-                .join('');
+            for (const top of tops) placed.push(Math.max(top, (placed.at(-1) ?? -LABEL_PITCH) + LABEL_PITCH));
+
+            let limit = height;
+
+            return placed
+                .toReversed()
+                .map((top) => {
+                    const at = Math.min(top, limit);
+                    limit = at - LABEL_PITCH;
+
+                    return at;
+                })
+                .toReversed();
+        };
 
         const measure = () => {
-            altitudes = profile(STEPS);
-            ahead.setAttribute('d', pathOf(altitudes));
-            shown = -1;
-            labels.replaceChildren(
-                ...[...document.querySelectorAll<HTMLElement>('[data-section]')].map((section) => {
-                    const label = document.createElement('a');
-                    label.href = `#${section.id}`;
-                    label.tabIndex = -1;
-                    label.textContent = section.dataset.section ?? '';
-                    const top = section.getBoundingClientRect().top + window.scrollY;
-                    label.style.top = `${Math.min(1, top / maxScroll()) * 100}%`;
+            if (!rail.clientHeight) return;
 
-                    return label;
+            cell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
+            canvas.width = COLUMNS;
+            canvas.height = Math.floor(rail.clientHeight / cell);
+            widths = profile(canvas.height).map((altitude) =>
+                Math.max(1, Math.round((altitude / flight.ceiling) * COLUMNS)),
+            );
+            stops = stopsOnPage();
+
+            const tops = spread(
+                stops.map(({ top }) => (top / maxScroll()) * rail.clientHeight),
+                rail.clientHeight,
+            );
+
+            labels.replaceChildren(
+                ...stops.map(({ el, label }, i) => {
+                    const link = document.createElement('a');
+                    link.href = `#${el.id}`;
+                    link.tabIndex = -1;
+                    link.textContent = label;
+                    link.style.top = `calc(${tops[i]}px + 1rem)`;
+
+                    return link;
                 }),
             );
+            shown = -1;
+        };
+
+        const draw = (flown: number) => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#fff';
+
+            for (let row = 0; row < canvas.height; row++) {
+                const width = widths[row];
+                const passed = row <= flown;
+                const step = Math.max(1, Math.abs(width - (widths[row - 1] ?? width)));
+
+                for (let x = 0; x < width; x++) {
+                    const edge = x >= width - step;
+                    const dithered = (x + row) % 2 === 0;
+                    ctx.globalAlpha = passed ? (edge ? 1 : dithered ? 0.75 : 0.3) : edge ? 0.6 : dithered ? 0.28 : 0.08;
+                    ctx.fillRect(COLUMNS - 1 - x, row, 1, 1);
+                }
+            }
+        };
+
+        const say = (label: string, altitude: number, top: number) => {
+            tag.textContent = `${label}, ${inKm(altitude)}`;
+            tag.style.transform = `translateY(calc(${top}px - 50%))`;
         };
 
         const sync = () => {
             const share = Math.min(1, window.scrollY / maxScroll());
 
-            if (share === shown || !altitudes.length) return;
+            if (share === shown || !widths.length) return;
 
+            const fast = Math.abs(window.scrollY - lastY) > window.innerHeight * FAST;
+            lastY = window.scrollY;
+            rail.toggleAttribute('data-under-way', window.scrollY > window.innerHeight * 0.4);
             shown = share;
-            const step = share * STEPS;
-            const from = altitudes[Math.floor(step)];
-            const to = altitudes[Math.ceil(step)];
-            const here = from + (to - from) * (step % 1);
-            flown.setAttribute('d', pathOf(altitudes.slice(0, Math.floor(step) + 1)));
-            marker.style.transform = `translate(${across(here)}px, ${share * rail.clientHeight}px)`;
+            const row = Math.min(canvas.height - 1, Math.round(share * canvas.height));
+            draw(row);
+            marker.style.transform = `translate(${(1 - widths[row]) * cell}px, ${row * cell}px)`;
+
+            const current = stopAt(stops, window.scrollY);
+
+            for (const [i, link] of [...labels.children].entries()) {
+                if (i === current) link.setAttribute('aria-current', 'true');
+                else link.removeAttribute('aria-current');
+            }
+
+            say(stops[current].label, readingAtScroll(window.scrollY).altitude, row * cell);
+
+            if (!fast && pressedAt === undefined) return;
+
+            rail.toggleAttribute('data-moving', true);
+            clearTimeout(resting);
+            resting = setTimeout(() => rail.toggleAttribute('data-moving', false), TAG_MS);
         };
 
-        let dragging = false;
-
-        const follow = ({ clientY }: PointerEvent, immediate: boolean) => {
+        const shareAt = (clientY: number) => {
             const { top, height } = rail.getBoundingClientRect();
-            scrollToTarget(((clientY - top) / height) * maxScroll(), { immediate });
+
+            return Math.max(0, Math.min(1, (clientY - top) / height));
         };
+
+        rail.addEventListener('pointerenter', () => rail.toggleAttribute('data-open', true));
+        rail.addEventListener(
+            'pointerleave',
+            () => pressedAt === undefined && rail.toggleAttribute('data-open', false),
+        );
 
         rail.addEventListener('pointerdown', (e) => {
-            if (e.target instanceof Element && e.target.closest('a')) return;
+            if (e.button) return;
 
-            e.preventDefault();
-            rail.setPointerCapture(e.pointerId);
-            dragging = true;
-            follow(e, false);
+            pressedAt = e.clientY;
+            dragging = false;
         });
-        rail.addEventListener('pointermove', (e) => dragging && follow(e, true));
-        rail.addEventListener('lostpointercapture', () => (dragging = false));
+
+        rail.addEventListener('pointermove', (e) => {
+            if (pressedAt === undefined) return;
+
+            if (!dragging && Math.abs(e.clientY - pressedAt) > DRAG_FROM) {
+                dragging = true;
+                rail.setPointerCapture(e.pointerId);
+            }
+
+            if (dragging) scrollToTarget(shareAt(e.clientY) * maxScroll(), { immediate: true });
+        });
+
+        const release = () => {
+            pressedAt = undefined;
+
+            if (!rail.matches(':hover')) rail.toggleAttribute('data-open', false);
+        };
+
+        window.addEventListener('pointerup', release);
+        window.addEventListener('pointercancel', release);
+
+        rail.addEventListener('dragstart', (e) => e.preventDefault());
+
+        rail.addEventListener('click', (e) => {
+            const onLabel = e.target instanceof Element && e.target.closest('a');
+
+            // The labels are links that lenis.ts follows, unless the press turned into a drag that ended on one.
+            if (dragging) e.preventDefault();
+            else if (!onLabel) scrollToTarget(shareAt(e.clientY) * maxScroll());
+
+            dragging = false;
+        });
 
         // Sky.astro measures the flight in its own observer of the same element, which was registered first.
         new ResizeObserver(measure).observe(document.body);
+        window.addEventListener('resize', measure);
         gsap.ticker.add(sync);
     }
 </script>
