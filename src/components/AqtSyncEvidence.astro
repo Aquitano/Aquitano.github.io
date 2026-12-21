@@ -1,7 +1,6 @@
 ---
+import EvidenceSection from './EvidenceSection.astro';
 import RestoreRecord from './RestoreRecord.astro';
-import SectionHeading from './SectionHeading.astro';
-import { evidenceLeadClass, evidenceLinkClass } from '../lib/evidenceClasses';
 
 const restoreSteps = [
     'Back up a test server.',
@@ -13,90 +12,115 @@ const restoreSteps = [
 const deviceSteps = [
     { label: 'Passphrase', detail: 'Argon2id derives the unlock key' },
     { label: 'Random root key', detail: 'Wraps per-resource content keys' },
-    { label: 'Files & filenames', detail: 'XChaCha20-Poly1305 encryption' },
+    { label: 'Files and filenames', detail: 'XChaCha20-Poly1305 encryption' },
 ];
 
-const serverSees = ['Ciphertext', 'Wrapped keys & public keys', 'Sizes, timing & operational metadata'];
+const serverSees = ['Ciphertext', 'Wrapped keys and public keys', 'Sizes, timing and operational metadata'];
 ---
 
-<section class="section-x border-t border-line py-16 md:py-24">
-    <SectionHeading index="01" title="Recovery, verified" ruled={false} />
-    <p data-detail-reveal class={evidenceLeadClass}>
+<EvidenceSection title="Recovery, verified">
+    <Fragment slot="lead">
         A backup is only useful if it restores. The repository’s restore drill runs real binaries and checks a
         clean-machine recovery, not just whether a backup command exits successfully.
-    </p>
-    <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)] lg:gap-14">
-        <div data-detail-reveal>
-            <ol>
-                {restoreSteps.map((step, i) => (
-                    <li class="flex gap-5 border-t border-line py-4 text-sm leading-relaxed text-fg/85 md:text-base">
-                        <span class="meta pt-1 tabular-nums">0{i + 1}</span>
-                        {step}
-                    </li>
+    </Fragment>
+    <div class="grid gap-x-14 gap-y-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]">
+        <div>
+            <ol class="list-outside list-decimal space-y-4 pl-6 text-lg leading-snug marker:text-muted">
+                {restoreSteps.map((step) => (
+                    <li class="pl-2">{step}</li>
                 ))}
             </ol>
             <a
-                class:list={[evidenceLinkClass, 'mt-4 inline-block']}
+                class="link touch-target mt-8 inline-block"
                 href="https://github.com/Aquitano/aqt-sync/blob/31e965a9d28250ff5f29f7cb768ed5867e048dd9/scripts/restore-drill.sh"
                 target="_blank"
                 rel="noopener noreferrer"
             >
-                Drill source <span aria-hidden="true">↗</span>
+                Drill source
                 <span class="sr-only">(opens in new tab)</span>
             </a>
         </div>
         <RestoreRecord />
     </div>
-</section>
-<section class="section-x border-t border-line py-16 md:py-24">
-    <SectionHeading index="02" title="What the server sees" ruled={false} />
-    <p data-detail-reveal class={evidenceLeadClass}>
+</EvidenceSection>
+<EvidenceSection title="What the server sees">
+    <Fragment slot="lead">
         The server stores bytes it cannot read. This is the client-to-server boundary, including the operational
         metadata that remains visible.
-    </p>
-    <figure data-detail-reveal class="overflow-hidden rounded-2xl border border-line">
-        <div class="grid gap-px bg-line lg:grid-cols-[1fr_minmax(9rem,0.45fr)_1fr]">
-            <div class="bg-bg-raise p-6 md:p-10">
-                <p class="meta mb-6 text-(--project)">On the device</p>
-                <ul>
+    </Fragment>
+    <figure>
+        <div class="boundary">
+            <div class="py-2">
+                <h3 class="text-muted">On the device</h3>
+                <ul class="mt-5 space-y-5">
                     {deviceSteps.map((step) => (
-                        <li class="border-t border-line py-4">
-                            <span class="block text-base md:text-lg">{step.label}</span>
-                            <span class="mt-1 block font-mono text-xs text-muted">{step.detail}</span>
+                        <li>
+                            <span class="block text-xl leading-snug font-bold">{step.label}</span>
+                            <span class="mt-1 block text-muted">{step.detail}</span>
                         </li>
                     ))}
                 </ul>
             </div>
-            <div class="flex items-center gap-4 bg-bg-raise p-6 lg:flex-col lg:justify-center lg:text-center">
-                <span class="text-3xl text-(--project) max-lg:rotate-90" aria-hidden="true">
-                    →
-                </span>
-                <p class="meta">Contents and filenames are sealed before upload</p>
+            <div class="wall">
+                <p>Contents and filenames are sealed before upload</p>
             </div>
-            <div class="flex flex-col bg-bg-raise p-6 md:p-10">
-                <p class="meta mb-6">On the server</p>
-                <ul>
+            <div class="py-2">
+                <h3 class="text-muted">On the server</h3>
+                <ul class="mt-5 space-y-3 text-xl leading-snug">
                     {serverSees.map((item) => (
-                        <li class="border-t border-line py-4 text-base md:text-lg">{item}</li>
+                        <li>{item}</li>
                     ))}
                 </ul>
-                <p class="display mt-auto border-t border-line pt-6 text-[clamp(1.1rem,1.9vw,1.6rem)] leading-[1.1]">
-                    No passphrase. No plaintext decryption keys.
-                </p>
+                <p class="mt-8 text-xl leading-snug font-bold">No passphrase. No plaintext decryption keys.</p>
             </div>
         </div>
-        <figcaption class="border-t border-line bg-bg-raise px-6 py-4 font-mono text-xs text-muted md:px-10 pointer-coarse:py-6">
-            Architecture diagram, based on the project’s{' '}
+        <figcaption class="meta mt-10">
+            Drawn from the project’s{' '}
             <a
-                class="link-line touch-target text-fg"
+                class="link touch-target"
                 href="https://github.com/Aquitano/aqt-sync/blob/31e965a9d28250ff5f29f7cb768ed5867e048dd9/docs/threat-model.md"
                 target="_blank"
                 rel="noopener noreferrer"
             >
-                threat model <span aria-hidden="true">↗</span>
-                <span class="sr-only">(opens in new tab)</span>
+                threat model<span class="sr-only"> (opens in new tab)</span>
             </a>
             .
         </figcaption>
     </figure>
-</section>
+</EvidenceSection>
+
+<style>
+    .boundary {
+        display: grid;
+        gap: 2.5rem 4rem;
+    }
+
+    /* Whole cells on the device's side, half of them gone on the server's */
+    .wall {
+        --tile: calc(4 * var(--cell));
+        position: relative;
+        display: grid;
+        align-items: center;
+        min-height: calc(12 * var(--cell));
+        padding-block-start: calc(12 * var(--cell) + 1rem);
+        background:
+            repeating-conic-gradient(var(--project) 0 25%, transparent 0 50%) 0 calc(4 * var(--cell)) / var(--tile)
+                calc(8 * var(--cell)) repeat-x,
+            linear-gradient(var(--project) 0 0) 0 0 / 100% calc(4 * var(--cell)) no-repeat;
+    }
+
+    @media (min-width: 1024px) {
+        .boundary {
+            grid-template-columns: minmax(0, 1fr) 15rem minmax(0, 1fr);
+        }
+
+        .wall {
+            padding-block-start: 0;
+            padding-inline-start: calc(12 * var(--cell) + 1.25rem);
+            background:
+                repeating-conic-gradient(var(--project) 0 25%, transparent 0 50%) calc(4 * var(--cell)) 0 /
+                    calc(8 * var(--cell)) var(--tile) repeat-y,
+                linear-gradient(var(--project) 0 0) 0 0 / calc(4 * var(--cell)) 100% no-repeat;
+        }
+    }
+</style>

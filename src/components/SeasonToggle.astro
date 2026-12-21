@@ -2,13 +2,10 @@
     data-season-toggle
     type="button"
     aria-pressed="false"
-    class="season-toggle corner-pill group fixed right-4 bottom-4 z-40 flex cursor-pointer items-center gap-2 rounded-full border border-line bg-bg-raise/80 p-3 text-muted backdrop-blur-sm hover:border-fg/25 hover:text-fg pointer-coarse:top-20 pointer-coarse:bottom-auto pointer-fine:px-3 pointer-fine:py-2 short:top-20 short:bottom-auto"
+    class="season-toggle corner-pill fixed right-3 bottom-3 z-40 flex cursor-pointer items-center gap-2 bg-deep p-3 text-sm pointer-coarse:right-auto pointer-coarse:left-3 pointer-fine:px-3 pointer-fine:py-1.5"
 >
     <span data-season-icon aria-hidden="true" class="season-icon relative grid size-4.5 place-items-center"></span>
-    <span
-        data-season-label
-        class="meta sr-only transition-colors duration-200 group-hover:text-fg pointer-fine:not-sr-only"
-    ></span>
+    <span data-season-label class="sr-only pointer-fine:not-sr-only"></span>
 </button>
 
 <style>
@@ -29,9 +26,8 @@
         margin: auto;
         width: 1.125rem;
         height: 1.5px;
-        border-radius: 9999px;
         background: currentColor;
-        box-shadow: 0 0 0 1.5px var(--bg-raise);
+        box-shadow: 0 0 0 1.5px var(--deep);
         rotate: -45deg;
         scale: 0 1;
         transition: scale 150ms var(--ease-out-strong);
@@ -89,18 +85,7 @@
 
         if (icon) icon.innerHTML = effect.icon;
 
-        // The pill's labels are set in capitals, but hex like 0x100 reads wrong as 0X100.
-        name?.replaceChildren(
-            ...label.split(/(0x\w+)/).map((part) => {
-                if (!part.startsWith('0x')) return part;
-
-                const hex = document.createElement('span');
-                hex.className = 'normal-case';
-                hex.textContent = part;
-
-                return hex;
-            }),
-        );
+        name?.replaceChildren(label);
 
         toggle.setAttribute('aria-label', `Seasonal effect: ${label}`);
 
@@ -119,13 +104,9 @@
         const hero = document.querySelector('[data-hero]');
 
         if (hero) {
-            new IntersectionObserver(([entry]) => toggle.classList.toggle('is-away', !entry.isIntersecting)).observe(
-                hero,
-            );
-        } else {
-            const stepAside = () => toggle.classList.toggle('is-away', window.scrollY > window.innerHeight);
-            window.addEventListener('scroll', stepAside, { passive: true });
-            stepAside();
+            new IntersectionObserver(([entry]) => toggle.classList.toggle('is-away', !entry.isIntersecting), {
+                rootMargin: '-90% 0px 0px 0px',
+            }).observe(hero);
         }
 
         // Waits out the hero intro so the pill arrives after the page has settled. A surprise waits for its reveal,

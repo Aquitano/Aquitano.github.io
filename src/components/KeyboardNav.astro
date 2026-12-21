@@ -12,24 +12,24 @@ const SHORTCUTS = [
 <dialog
     data-kbd-dialog
     aria-label="Keyboard shortcuts"
-    class="kbd-dialog m-auto w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-line bg-bg-raise/95 p-0 text-fg backdrop-blur-md"
+    class="kbd-dialog m-auto w-[min(23rem,calc(100vw-2rem))] bg-deep p-0 text-fg"
 >
     <div class="p-6 md:p-7">
-        <div class="mb-5 flex items-center justify-between border-b border-line pb-4">
-            <p class="meta text-accent">Keyboard</p>
+        <div class="mb-5 flex items-center justify-between">
+            <p class="text-xl font-bold">Keyboard</p>
             <button
                 data-kbd-close
                 type="button"
                 aria-label="Close (Esc)"
-                class="meta -mr-2 grid min-h-11 min-w-11 place-items-center rounded-full px-2 text-muted transition-colors duration-200 hover:text-fg"
+                class="link -mr-2 grid min-h-11 min-w-11 cursor-pointer place-items-center px-2"
             >
-                esc
+                Close
             </button>
         </div>
         <ul class="flex flex-col gap-3.5">
             {SHORTCUTS.map((s) => (
                 <li class="flex items-center justify-between gap-6">
-                    <span class="text-sm text-fg/85">{s.label}</span>
+                    <span>{s.label}</span>
                     <span class="flex items-center gap-1">
                         {s.keys.map((k) => (
                             <kbd class="kbd-cap">{k}</kbd>
@@ -38,10 +38,8 @@ const SHORTCUTS = [
                 </li>
             ))}
         </ul>
-        <div class="mt-5 flex items-center justify-between gap-6 border-t border-line pt-4">
-            <span id="kbd-toggle-label" class="text-sm text-fg/85">
-                Single-key shortcuts
-            </span>
+        <div class="mt-5 flex items-center justify-between gap-6 border-t border-line pt-5">
+            <span id="kbd-toggle-label">Single-key shortcuts</span>
             <button
                 data-kbd-toggle
                 type="button"
@@ -62,75 +60,40 @@ const SHORTCUTS = [
     data-kbd-hint
     type="button"
     aria-label="Show keyboard shortcuts"
-    class="kbd-hint corner-pill group fixed bottom-4 left-4 z-40 hidden items-center gap-2 rounded-full border border-line bg-bg-raise/80 px-3 py-1.5 text-muted backdrop-blur-sm hover:border-fg/25 hover:text-fg data-off:flex pointer-fine:md:flex"
+    class="kbd-hint corner-pill fixed bottom-3 left-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 text-sm data-off:flex pointer-fine:md:flex"
 >
     <kbd class="kbd-cap">?</kbd>
-    <span class="meta transition-colors duration-200 group-hover:text-fg">Shortcuts</span>
+    <span class="sr-only">Shortcuts</span>
 </button>
 
 <style>
     .kbd-cap {
         display: inline-block;
         min-width: 1.6rem;
-        border: 1px solid var(--line);
-        border-radius: 9999px;
-        background: var(--bg);
-        padding: 3px 9px;
-        color: var(--fg);
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
+        background: var(--fg);
+        padding: 0.2rem 0.5rem 0.25rem;
+        color: var(--deep);
+        font-weight: 700;
+        font-size: 0.8125rem;
         line-height: 1.4;
-        letter-spacing: 0.06em;
         text-align: center;
+        /* A key, lit from above in whole pixels */
+        box-shadow: inset 0 -3px #93bdfb;
     }
 
     .kbd-switch {
-        transition:
-            color 200ms,
-            border-color 200ms;
+        min-width: 3rem;
+        cursor: pointer;
     }
 
-    .kbd-switch[aria-checked='true'] {
-        border-color: color-mix(in oklch, var(--accent) 60%, transparent);
-        color: var(--accent);
+    .kbd-switch[aria-checked='false'] {
+        background: #93bdfb;
     }
 
     @media (max-width: 767px) {
         .kbd-hint[data-off] {
             bottom: auto;
             top: 4.5rem;
-        }
-    }
-
-    .kbd-hint::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        border-radius: 9999px;
-        border: 1px solid var(--accent);
-        opacity: 0;
-        pointer-events: none;
-    }
-
-    .kbd-hint.is-pulse::after {
-        animation: kbd-ping 2.6s var(--ease-out-strong) 1;
-    }
-
-    @keyframes kbd-ping {
-        0% {
-            opacity: 0.7;
-            transform: scale(1);
-        }
-        70%,
-        100% {
-            opacity: 0;
-            transform: scale(1.7);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .kbd-hint.is-pulse::after {
-            animation: none;
         }
     }
 
@@ -151,8 +114,7 @@ const SHORTCUTS = [
 
     .kbd-dialog::backdrop {
         opacity: 0;
-        background: color-mix(in oklch, #0a0a0b 68%, transparent);
-        backdrop-filter: blur(2px);
+        background: rgb(3 4 15 / 0.6);
     }
 
     .kbd-dialog[open],
@@ -190,10 +152,10 @@ const SHORTCUTS = [
 
     const stops: HTMLElement[] = [];
 
-    for (const section of document.querySelectorAll<HTMLElement>('[data-minimap]')) {
+    for (const section of document.querySelectorAll<HTMLElement>('[data-section]')) {
         stops.push(section);
 
-        for (const card of section.querySelectorAll<HTMLElement>('[data-card-wrapper]')) stops.push(card);
+        for (const card of section.querySelectorAll<HTMLElement>('[data-project]')) stops.push(card);
     }
 
     const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -201,25 +163,13 @@ const SHORTCUTS = [
     const isTyping = (el: Element | null) =>
         el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
-    if (dialog && stops.length) {
-        const HEADER_OFFSET = 88;
+    /** Lands a stop where an anchor jump would. */
+    const offsetOf = (el: HTMLElement) => parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
 
-        const wrappers = stops.filter((s) => s.hasAttribute('data-card-wrapper'));
+    if (dialog && stops.length) {
         let targets: number[] = [];
 
-        // Land each stop where an anchor jump would: cards at their sticky offset, sections by their scroll margin.
-        const offsetOf = (el: HTMLElement) => {
-            const offset = parseFloat(
-                el.hasAttribute('data-card-wrapper') ? el.style.top : getComputedStyle(el).scrollMarginTop,
-            );
-
-            return Number.isNaN(offset) ? HEADER_OFFSET : offset;
-        };
-
         const measure = () => {
-            const saved = wrappers.map((w) => w.style.position);
-
-            for (const w of wrappers) w.style.position = 'static';
             const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
 
             targets = stops.map((el) =>
@@ -228,7 +178,6 @@ const SHORTCUTS = [
                     Math.min(maxScroll, Math.round(el.getBoundingClientRect().top + window.scrollY - offsetOf(el))),
                 ),
             );
-            wrappers.forEach((w, i) => (w.style.position = saved[i]));
         };
 
         const currentIndex = () => {
@@ -374,10 +323,7 @@ const SHORTCUTS = [
         }
 
         if (hint) {
-            hint.addEventListener('click', () => {
-                open();
-                hint.classList.remove('is-pulse');
-            });
+            hint.addEventListener('click', open);
 
             // Once anything below the hero reaches the bottom strip, the pill would sit over body text.
             const hero = document.querySelector('[data-hero]');
@@ -388,29 +334,7 @@ const SHORTCUTS = [
                 }).observe(hero);
             }
 
-            // Ping once per session.
-            const PULSE_KEY = 'kbd-hint-pulsed';
-            let pulsed = false;
-
-            try {
-                pulsed = sessionStorage.getItem(PULSE_KEY) === '1';
-            } catch {
-                /* storage blocked */
-            }
-
-            setTimeout(() => {
-                hint.classList.add('is-shown');
-
-                if (pulsed) return;
-
-                try {
-                    sessionStorage.setItem(PULSE_KEY, '1');
-                } catch {
-                    /* storage blocked */
-                }
-
-                setTimeout(() => hint.classList.add('is-pulse'), reduce() ? 0 : 520);
-            }, 5000);
+            setTimeout(() => hint.classList.add('is-shown'), 5000);
         }
     }
 </script>

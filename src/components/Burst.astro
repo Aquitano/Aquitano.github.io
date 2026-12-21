@@ -1,0 +1,62 @@
+---
+import { clockOf, flight } from '../lib/flight';
+---
+
+<section id="burst" data-section="Burst" data-apex class="burst">
+    <div data-apex-stage class="burst-stage section-x">
+        <div class="relative z-10 max-w-lg">
+            <h2 class="display text-[clamp(3.75rem,11vw,10rem)] whitespace-nowrap">
+                {(flight.ceiling / 1000).toFixed(2)} km
+            </h2>
+            <div class="aftermath">
+                <p class="mt-6 max-w-sm text-lg leading-relaxed md:text-xl">
+                    The balloon burst here at {clockOf(flight.burst)} UTC. The rest of the page is the way down.
+                </p>
+                <a href="/work/frontiers-to-space" class="link touch-target mt-6 inline-block font-bold">
+                    See the flight
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+    .burst {
+        height: 260svh;
+        scroll-margin-top: 0;
+    }
+
+    .burst-stage {
+        position: sticky;
+        top: 0;
+        display: flex;
+        align-items: center;
+        height: 100svh;
+        padding-bottom: 12svh;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .aftermath {
+            opacity: 0;
+            transition: opacity 500ms;
+        }
+
+        .burst[data-burst] .aftermath,
+        .aftermath:focus-within {
+            opacity: 1;
+        }
+    }
+
+    @media (max-width: 1023px) {
+        .burst-stage {
+            align-items: start;
+            padding-top: calc(var(--header) + 6svh);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce), (scripting: none) {
+        .burst {
+            height: 100svh;
+        }
+    }
+</style>

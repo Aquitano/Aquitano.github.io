@@ -1,0 +1,190 @@
+<canvas data-sky aria-hidden="true"></canvas>
+
+<style>
+    canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        width: 100%;
+        height: 100lvh;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+</style>
+
+<script>
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { currentReading, forgetReading, measureFlight } from '../lib/flight';
+    import { createSky, skyColor } from '../lib/sky';
+    import { WORDS_EDGE, drawWords } from '../lib/skyWords';
+
+    const FRAMES_PER_SECOND = 12;
+
+    const GUST_CELLS = 16;
+
+    const root = document.documentElement;
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-sky]');
+
+    const sky = canvas && createSky(canvas);
+
+    const measure = () => {
+        measureFlight();
+        forgetReading();
+    };
+
+    const tint = (km: number, night: number) => root.style.setProperty('--sky', skyColor(km, night));
+
+    measure();
+
+    window.addEventListener('resize', measure);
+
+    new ResizeObserver(measure).observe(document.body);
+
+    if (!canvas || !sky) {
+        root.dataset.sky = 'off';
+        gsap.ticker.add(() => tint(currentReading().altitude / 1000, 0));
+    } else {
+        const heading = document.querySelector<HTMLElement>('[data-sky-words]');
+        const hero = document.querySelector<HTMLElement>('[data-hero]');
+        const texts = document.querySelectorAll<HTMLElement>('[data-quiet-sky]');
+        const apex = document.querySelector<HTMLElement>('[data-apex]');
+        const still = prefersReducedMotion();
+        const grainFor = gsap.utils.pipe(gsap.utils.mapRange(0, 90, 0, 1), gsap.utils.clamp(0.4, 1.2));
+        const clampGust = gsap.utils.clamp(-GUST_CELLS, GUST_CELLS);
+        const clamp01 = gsap.utils.clamp(0, 1);
+        const intro = { scatter: still || !heading || window.scrollY > window.innerHeight ? 0 : 0.9 };
+        const dusk = { night: 0 };
+        const pointer = { x: -1000, y: -1000 };
+        const gust = { x: 0, y: 0 };
+        let cell = 3;
+        let rows = 1;
+        let grain = 1;
+        let shown = '';
+
+        const resize = () => {
+            cell = parseFloat(getComputedStyle(root).getPropertyValue('--cell'));
+            rows = Math.ceil(canvas.clientHeight / cell);
+            sky.resize(Math.ceil(canvas.clientWidth / cell), rows);
+            shown = '';
+        };
+
+        const write = () => {
+            if (heading) {
+                sky.write(drawWords(heading, cell));
+                grain = grainFor(parseFloat(getComputedStyle(heading).fontSize) / cell);
+            }
+
+            shown = '';
+        };
+
+        /** How far the page has scrolled through an element taller than the screen, from 0 to 1. */
+        const through = (el: HTMLElement) => {
+            const { top, height } = el.getBoundingClientRect();
+
+            return clamp01(-top / Math.max(1, height - window.innerHeight));
+        };
+
+        /** The text the clouds should not drift behind right now, in cells. */
+        const quietBox = () => {
+            for (const text of texts) {
+                const { left, top, bottom, width, height } = text.getBoundingClientRect();
+
+                if (bottom > 0 && top < window.innerHeight) {
+                    return { x: left / cell, y: top / cell, width: width / cell, height: height / cell };
+                }
+            }
+
+            return { x: -1000, y: -1000, width: 0, height: 0 };
+        };
+
+        const paint = (seconds: number) => {
+            const { altitude } = currentReading();
+            const km = altitude / 1000;
+            const lift = hero ? through(hero) : 0;
+            const wordsBox = heading?.getBoundingClientRect();
+            const wordsGone = !wordsBox || lift >= 1;
+            let horizon = 0;
+
+            if (apex) {
+                const box = apex.getBoundingClientRect();
+                const middle = (box.top + box.height / 2) / window.innerHeight - 0.5;
+                horizon = rows * 0.3 * clamp01(1.25 - Math.abs(middle) * 1.1);
+            }
+
+            const state = {
+                seconds: still ? 20 : 20 + Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
+                km,
+                rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 12,
+                horizon,
+                scatter: wordsGone ? 1 : Math.max(intro.scatter, still ? 0 : clamp01((lift - 0.04) / 0.5)),
+                words: {
+                    x: (wordsBox?.left ?? 0) / cell - WORDS_EDGE,
+                    y: (wordsBox?.top ?? 0) / cell - WORDS_EDGE + (still ? 0 : lift * rows * 0.55),
+                },
+                grain,
+                pointer,
+                gust,
+                quiet: quietBox(),
+                night: dusk.night,
+            };
+
+            const key = JSON.stringify(state);
+
+            if (key === shown) return;
+
+            shown = key;
+            sky.render(state);
+            tint(km, dusk.night);
+        };
+
+        resize();
+        write();
+        paint(0);
+        root.dataset.sky = 'on';
+
+        window.addEventListener('resize', () => {
+            resize();
+            write();
+        });
+
+        document.fonts.ready.then(write, () => {});
+
+        if (heading) {
+            new MutationObserver(write).observe(heading, { childList: true, characterData: true, subtree: true });
+
+            if (intro.scatter) gsap.to(intro, { scatter: 0, duration: 2.6, ease: 'power2.out', delay: 0.15 });
+        }
+
+        new MutationObserver(() => {
+            gsap.to(dusk, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 1.2 });
+        }).observe(root, { attributeFilter: ['data-night'] });
+
+        if (!still) {
+            window.addEventListener(
+                'pointermove',
+                ({ clientX, clientY }) => {
+                    const x = clientX / cell;
+                    const y = clientY / cell;
+
+                    if (pointer.x > -1000) {
+                        gust.x = clampGust(gust.x + (x - pointer.x) * 0.7);
+                        gust.y = clampGust(gust.y + (y - pointer.y) * 0.7);
+                    }
+
+                    pointer.x = x;
+                    pointer.y = y;
+                },
+                { passive: true },
+            );
+        }
+
+        gsap.ticker.add((time, delta) => {
+            const calm = Math.exp(-delta / 420);
+            gust.x = Math.abs(gust.x) < 0.05 ? 0 : gust.x * calm;
+            gust.y = Math.abs(gust.y) < 0.05 ? 0 : gust.y * calm;
+            paint(time);
+        });
+    }
+</script>

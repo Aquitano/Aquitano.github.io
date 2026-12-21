@@ -13,19 +13,16 @@ export async function getStaticPaths() {
         props: {
             entry,
             index,
-            total: work.length,
             next: work[(index + 1) % work.length],
         },
     }));
 }
 
-const { entry, index, total, next } = Astro.props;
+const { entry, index, next } = Astro.props;
 
 const { Content } = await render(entry);
 
 const project = entry.data;
-
-const nextData = { title: next.data.title, wrap: next.data.wrap, slug: next.id, accent: next.data.accent };
 
 const ogWidth = Math.min(1200, project.image?.width ?? 1200);
 
@@ -43,10 +40,10 @@ const ogImage =
 <Layout
     title={`${project.title} | ${site.name}`}
     description={project.description}
-    image={ogImage && { src: ogImage.src, alt: `${project.title} — ${project.subtitle}` }}
+    image={ogImage && { src: ogImage.src, alt: `${project.title}, ${project.subtitle}` }}
 >
     <main id="main-content" tabindex="-1">
-        <ProjectDetail project={project} index={index} total={total} next={nextData}>
+        <ProjectDetail entry={entry} index={index} next={next}>
             <Content />
         </ProjectDetail>
     </main>

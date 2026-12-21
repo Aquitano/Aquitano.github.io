@@ -1,0 +1,15 @@
+---
+interface Props {
+    title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<section class="section-x section-y relative z-10">
+    <h2 class="display text-[clamp(2.25rem,5vw,4.5rem)]">{title}</h2>
+    <p class="mt-6 mb-12 max-w-2xl text-lg leading-relaxed md:mb-16">
+        <slot name="lead" />
+    </p>
+    <slot />
+</section>

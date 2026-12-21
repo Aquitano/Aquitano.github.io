@@ -1,27 +1,29 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import Hero from '../components/Hero.astro';
-import FocusAreas from '../components/FocusAreas.astro';
-import Manifesto from '../components/Manifesto.astro';
+import About from '../components/About.astro';
+import Balloon from '../components/Balloon.astro';
+import Burst from '../components/Burst.astro';
 import Experience from '../components/Experience.astro';
+import FlightRail from '../components/FlightRail.astro';
+import Hero from '../components/Hero.astro';
+import KeyboardNav from '../components/KeyboardNav.astro';
 import Projects from '../components/Projects.astro';
 import Stack from '../components/Stack.astro';
-import Minimap from '../components/Minimap.astro';
-import KeyboardNav from '../components/KeyboardNav.astro';
 
 const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.data.order);
 ---
 
 <Layout>
+    <Balloon />
     <main id="main-content" tabindex="-1">
         <Hero />
-        <FocusAreas />
-        <Manifesto />
+        <About />
         <Experience />
         <Projects work={work} />
+        <Burst />
         <Stack />
     </main>
-    <Minimap />
+    <FlightRail />
     <KeyboardNav />
 </Layout>

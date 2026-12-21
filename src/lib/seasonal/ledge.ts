@@ -1,4 +1,4 @@
-import { EASE_OUT_STRONG, fadeOutOnAbort, styleUntil } from './stage';
+import { EASE_OUT_STRONG, fadeOutOnAbort } from './stage';
 
 type LedgeToy = {
     label: string;
@@ -9,9 +9,7 @@ type LedgeToy = {
     onPress: () => void;
 };
 
-const TOY_PX = 44;
-
-/** Stands a toy on the hero's divider line that can be pressed once. Returns false when the page has no ledge. */
+/** Stands a toy on the meadow in the hero that can be pressed once. Returns false when the page has no ledge. */
 export function placeOnLedge(signal: AbortSignal, { label, toy, note, still, onLoad, onPress }: LedgeToy) {
     const ledge = document.querySelector<HTMLElement>('[data-hero-ledge]');
 
@@ -23,29 +21,22 @@ export function placeOnLedge(signal: AbortSignal, { label, toy, note, still, onL
     button.setAttribute('aria-label', label);
     Object.assign(button.style, {
         position: 'absolute',
-        bottom: 'calc(100% + 1px)',
-        right: '0',
-        display: 'flex',
-        alignItems: 'end',
-        justifyContent: 'center',
-        width: `${TOY_PX}px`,
-        height: `${TOY_PX}px`,
+        bottom: '0',
+        left: '0',
         cursor: 'pointer',
     });
     button.append(toy);
 
     const status = document.createElement('span');
     status.setAttribute('role', 'status');
-    status.className = 'meta text-accent';
-    // Beside the toy rather than above it, where a phone's surname leaves no room.
+    status.className = 'bg-deep text-sm font-bold';
     Object.assign(status.style, {
         position: 'absolute',
         whiteSpace: 'nowrap',
-        bottom: 'calc(100% + 8px)',
-        right: `${TOY_PX + 4}px`,
+        bottom: 'calc(26 * var(--cell))',
+        left: '0',
     });
 
-    styleUntil(signal, ledge, { position: 'relative' });
     ledge.append(button, status);
     fadeOutOnAbort(signal, button, status);
 
@@ -77,7 +68,7 @@ export function placeOnLedge(signal: AbortSignal, { label, toy, note, still, onL
         button.addEventListener('pointerleave', hover(-1), { signal });
     }
 
-    const noteIn = still ? { opacity: 0 } : { opacity: 0, transform: 'translateX(8px)' };
+    const noteIn = still ? { opacity: 0 } : { opacity: 0, transform: 'translateY(8px)' };
 
     button.addEventListener(
         'click',
@@ -87,6 +78,7 @@ export function placeOnLedge(signal: AbortSignal, { label, toy, note, still, onL
             button.style.cursor = 'default';
             onPress();
             status.textContent = note;
+            status.style.padding = '0.35rem 0.6rem';
             status.animate([noteIn, { opacity: 1, transform: 'none' }], {
                 duration: still ? 200 : 600,
                 delay: 150,

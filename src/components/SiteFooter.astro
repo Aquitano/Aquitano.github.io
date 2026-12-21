@@ -1,211 +1,114 @@
 ---
+import far from '../assets/land/land-far.png';
+import field from '../assets/land/land-field.png';
 import { site, socials } from '../lib/data';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
-import { opticalIndent } from '../lib/displayTitle';
-
-const isHome = Astro.url.pathname === '/';
 ---
 
-<footer
-    id="contact"
-    data-footer
-    data-minimap="Contact"
-    class:list={[
-        'section-x relative overflow-hidden pb-8',
-        isHome ? 'section-y--major pointer-fine:pb-20' : 'section-y--lead border-t border-line',
-    ]}
->
-    <div class="mb-16 md:mb-24">
-        <p data-footer-reveal class="meta mb-6">
-            {isHome && <span class="text-accent">/05 </span>}Got an interesting problem?
-        </p>
-        <a href={`mailto:${site.email}`} class="group block w-fit">
-            <span class="block overflow-y-clip pb-[0.06em]">
-                <span
-                    data-footer-headline
-                    class="display block text-[clamp(2.8rem,11.5vw,11rem)] transition-colors duration-300 group-hover:text-accent group-focus-visible:text-accent"
-                >
-                    <span style={opticalIndent('Let’s')}>Let’s</span>{' '}
-                    <span class="whitespace-nowrap">
-                        Talk
-                        <span
-                            aria-hidden="true"
-                            class="ml-[0.1em] inline-block align-baseline text-[0.55em] transition-transform duration-300 ease-out-strong group-hover:translate-x-[0.1em] group-hover:-translate-y-[0.1em]"
-                        >
-                            ↗
-                        </span>
-                    </span>
+<footer id="contact" data-section="Contact" data-utc="12:55" class="relative overflow-clip">
+    <div data-quiet-sky class="section-x relative z-10 pt-(--section-gap)">
+        <h2 class="text-xl md:text-2xl">Got an interesting problem?</h2>
+        <a
+            href={`mailto:${site.email}`}
+            data-email-text
+            class="big-link display mt-4 block w-fit text-[clamp(1.45rem,6.6vw,6.5rem)] whitespace-nowrap"
+        >
+            {site.email}
+        </a>
+        <button
+            data-copy-email
+            data-email={site.email}
+            type="button"
+            aria-label={`Copy email address: ${site.email}`}
+            class="pressable link mt-5 min-h-11 cursor-pointer py-2 noscript:hidden"
+        >
+            <span data-copy-default aria-hidden="true">
+                Copy address
+            </span>
+            <span role="status" aria-live="polite">
+                <span data-copy-done class="hidden">
+                    Copied
+                </span>
+                <span data-copy-fail class="hidden">
+                    Select the address and copy it
                 </span>
             </span>
-        </a>
-        <div data-footer-reveal>
-            <button
-                data-copy-email
-                data-email={site.email}
-                type="button"
-                aria-label={`Copy email address: ${site.email}`}
-                class="pressable group/copy mt-3 flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 py-3 font-mono text-xs text-muted transition-[color,transform] duration-200 hover:text-fg noscript:hidden"
-            >
-                <span data-copy-text>{site.email}</span>
-                <span data-copy-status role="status" aria-live="polite" class="inline-flex items-center">
-                    <span
-                        data-copy-default
-                        aria-hidden="true"
-                        class="rounded-full border border-line px-2.5 py-0.5 text-[0.625rem] tracking-[0.14em] uppercase transition-colors duration-200 group-hover/copy:border-accent/60 group-hover/copy:text-accent"
-                    >
-                        Copy
-                    </span>
-                    <span
-                        data-copy-done
-                        class="pop-in hidden rounded-full border border-transparent bg-accent px-2.5 py-0.5 text-[0.625rem] font-medium tracking-[0.14em] text-black uppercase"
-                    >
-                        Copied <span aria-hidden="true">✓</span>
-                    </span>
-                    <span
-                        data-copy-fail
-                        class="hidden rounded-full border border-line px-2.5 py-0.5 text-[0.625rem] tracking-[0.14em] text-muted uppercase"
-                    >
-                        Select and copy
-                    </span>
-                </span>
-            </button>
-        </div>
+        </button>
     </div>
-
-    <div
-        data-footer-reveal
-        class="grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-y-0 sm:border-x"
-    >
-        {socials.map((social) => (
-            <a
-                href={social.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group flex items-center justify-between border-line py-5 transition-colors duration-300 hover:bg-bg-raise active:bg-bg-raise sm:border-r sm:px-5 sm:last:border-r-0"
-            >
-                <div>
-                    <p class="text-sm font-medium">{social.label}</p>
-                    <p class="font-mono text-[0.6875rem] text-muted">{social.handle}</p>
-                </div>
-                <span class="sr-only">(opens in new tab)</span>
-                <span
-                    aria-hidden="true"
-                    class="text-muted transition-[color,transform] duration-300 ease-out-strong group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5 group-focus-visible:text-accent"
-                >
-                    ↗
-                </span>
-            </a>
-        ))}
+    <div class="landscape">
+        <img
+            src={far.src}
+            width={far.width}
+            height={far.height}
+            alt=""
+            class="pixels land"
+            style={`--w: ${far.width}; --h: ${far.height}; top: calc(-6 * var(--cell))`}
+        />
+        <img
+            data-field
+            src={field.src}
+            width={field.width}
+            height={field.height}
+            alt=""
+            class="pixels land"
+            style={`--w: ${field.width}; --h: ${field.height}; bottom: 0`}
+        />
     </div>
-
-    <div class="mt-8 flex flex-col gap-3 sm:border-x sm:border-transparent sm:px-5 md:flex-row md:items-center md:justify-between lg:grid lg:grid-cols-3 lg:gap-0 lg:px-0 *:lg:px-5">
-        {/* Each dot is bound to the item after it, so a wrapped line never ends on a separator. */}
-        <p class="meta">
-            ©2026 {site.name}{' '}
-            <span class="whitespace-nowrap max-[359px]:hidden md:max-xl:hidden">· {site.location}</span>{' '}
-            <span aria-hidden="true">·</span>&nbsp;
-            <a href="/privacy" class="link-line touch-target text-fg transition-colors duration-200 hover:text-accent">
-                Privacy
-            </a>
-        </p>
-        {buildSha && (
-            <p class="meta flex items-center gap-1.5">
-                <span>Build</span>
-                {commitUrl ? (
-                    <a
-                        href={commitUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="link-line touch-target text-fg transition-colors duration-200 hover:text-accent"
-                    >
-                        {buildSha}
-                        <span class="sr-only">(opens in new tab)</span>
-                    </a>
-                ) : (
-                    <span class="text-fg">{buildSha}</span>
+    <div class="ground relative z-10">
+        <div class="section-x flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6 pt-4 pb-10 text-[0.9375rem]">
+            <ul class="flex flex-wrap gap-x-8 gap-y-5 text-lg">
+                {socials.map((social) => (
+                    <li>
+                        <a href={social.href} target="_blank" rel="me noopener noreferrer" class="link touch-target">
+                            {social.label}
+                            <span class="sr-only">(opens in new tab)</span>
+                        </a>
+                    </li>
+                ))}
+            </ul>
+            <p class="flex flex-wrap gap-x-8 gap-y-5 text-muted">
+                <span>
+                    ©{new Date().getFullYear()} {site.name}
+                </span>
+                <a href="/privacy" class="link touch-target">
+                    Privacy
+                </a>
+                {buildSha && (
+                    <span>
+                        Build{' '}
+                        {commitUrl ? (
+                            <a href={commitUrl} target="_blank" rel="noopener noreferrer" class="link touch-target">
+                                {buildSha}
+                                <span class="sr-only">(opens in new tab)</span>
+                            </a>
+                        ) : (
+                            buildSha
+                        )}
+                        {buildDate && `, ${buildDate}`}
+                    </span>
                 )}
-                {buildDate && (
-                    <>
-                        <span aria-hidden="true">·</span>
-                        <span>{buildDate}</span>
-                    </>
-                )}
+                <a href="#main-content" class="link touch-target">
+                    Back to top
+                </a>
             </p>
-        )}
-        <div class="flex items-center lg:col-start-3 lg:justify-end">
-            <a href="#main-content" class="link-line touch-target meta inline-block text-fg">
-                Back to top <span aria-hidden="true">↑</span>
-            </a>
         </div>
     </div>
 </footer>
 
 <style>
-    /* Pop for state-change feedback (the "Copied" pill) */
-    .pop-in {
-        animation: pop-in 320ms var(--ease-out-strong) both;
+    .landscape {
+        position: relative;
+        height: max(calc(126 * var(--cell)), 50svh);
     }
 
-    @keyframes pop-in {
-        0% {
-            transform: scale(0.5);
-            opacity: 0;
-        }
-        70% {
-            transform: scale(1.12);
-        }
-        100% {
-            transform: scale(1);
-            opacity: 1;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .pop-in {
-            animation: none;
-        }
+    /* The last colour of the field, so the picture runs on under the links. */
+    .ground {
+        background: linear-gradient(#0f3140, #0a2434);
     }
 </style>
 
 <script>
     import { track } from '../lib/analytics';
-    import { gsap, offscreen, prefersReducedMotion } from '../lib/gsap';
-
-    const root = document.querySelector<HTMLElement>('[data-footer]');
-
-    if (root && !prefersReducedMotion()) {
-        const tweens: ReturnType<typeof gsap.to>[] = [];
-        const [headline] = offscreen(gsap.utils.toArray<HTMLElement>('[data-footer-headline]'));
-
-        if (headline) {
-            gsap.set(headline, { y: 0, yPercent: 110 });
-            tweens.push(
-                gsap.to(headline, {
-                    yPercent: 0,
-                    duration: 1.1,
-                    ease: 'power4.out',
-                    scrollTrigger: { trigger: root, start: 'clamp(top 75%)', once: true },
-                }),
-            );
-        }
-
-        const reveals = offscreen(gsap.utils.toArray<HTMLElement>('[data-footer-reveal]'));
-
-        if (reveals.length) {
-            tweens.push(
-                gsap.from(reveals, {
-                    opacity: 0,
-                    y: 48,
-                    duration: 1,
-                    stagger: 0.08,
-                    scrollTrigger: { trigger: root, start: 'clamp(top 75%)', once: true },
-                }),
-            );
-        }
-
-        // Tabbing into the footer does not always scroll far enough to fire the reveal, which would leave a focused link invisible.
-        root.addEventListener('focusin', () => tweens.forEach((tween) => tween.progress(1)), { once: true });
-    }
 
     const copy = async (text: string) => {
         if (!navigator.clipboard?.writeText) return false;
@@ -222,7 +125,7 @@ const isHome = Astro.url.pathname === '/';
 
     const fail = btn?.querySelector<HTMLElement>('[data-copy-fail]');
 
-    const emailText = btn?.querySelector<HTMLElement>('[data-copy-text]');
+    const emailText = document.querySelector<HTMLElement>('[data-email-text]');
 
     if (btn && def && done && fail) {
         let timer: ReturnType<typeof setTimeout>;

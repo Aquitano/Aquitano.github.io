@@ -1,0 +1,191 @@
+<div data-rail class="rail group" aria-hidden="true">
+    <svg viewBox="0 0 40 400" preserveAspectRatio="none">
+        <path data-rail-ahead fill="none" stroke="rgb(255 255 255 / 0.38)"></path>
+        <path data-rail-flown fill="none" stroke="#fff"></path>
+    </svg>
+    <div data-rail-labels></div>
+    <div data-rail-marker class="marker"></div>
+</div>
+
+<style>
+    .rail {
+        position: fixed;
+        top: 50%;
+        right: 1.25rem;
+        z-index: 40;
+        display: none;
+        width: 2.5rem;
+        height: min(56vh, 32rem);
+        cursor: pointer;
+        touch-action: none;
+        translate: 0 -50%;
+        transition: opacity 300ms;
+    }
+
+    @media (min-width: 1280px) and (pointer: fine) and (scripting: enabled) {
+        .rail {
+            display: block;
+        }
+    }
+
+    svg {
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+    path {
+        stroke-width: 1.5;
+        vector-effect: non-scaling-stroke;
+    }
+
+    /* The balloon again, drawn with shadows on one 2px cell. */
+    .marker {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 2px;
+        height: 2px;
+        pointer-events: none;
+        --o: var(--accent);
+        --l: #ffc79c;
+        --d: #d9481f;
+        box-shadow:
+            -2px -8px var(--o),
+            0 -8px var(--o),
+            2px -8px var(--l),
+            -4px -6px var(--o),
+            -2px -6px var(--o),
+            0 -6px var(--l),
+            2px -6px var(--l),
+            4px -6px var(--o),
+            -4px -4px var(--d),
+            -2px -4px var(--o),
+            0 -4px var(--o),
+            2px -4px var(--o),
+            4px -4px var(--o),
+            -4px -2px var(--d),
+            -2px -2px var(--d),
+            0 -2px var(--o),
+            2px -2px var(--o),
+            4px -2px var(--o),
+            -2px 0 var(--d),
+            0 0 var(--d),
+            2px 0 var(--o),
+            0 2px #fff,
+            0 4px #fff,
+            0 6px #fff;
+    }
+
+    .rail :global(a) {
+        position: absolute;
+        right: calc(100% + 0.75rem);
+        font-size: 0.875rem;
+        white-space: nowrap;
+        opacity: 0;
+        translate: 6px -50%;
+        pointer-events: none;
+        transition:
+            opacity 200ms,
+            translate 300ms var(--ease-out-strong);
+    }
+
+    .rail:hover :global(a) {
+        opacity: 1;
+        translate: 0 -50%;
+        pointer-events: auto;
+    }
+</style>
+
+<script>
+    import { gsap } from '../lib/gsap';
+    import { flight, profile } from '../lib/flight';
+    import { scrollToTarget } from '../lib/lenis';
+
+    const STEPS = 160;
+
+    const WIDTH = 40;
+
+    const HEIGHT = 400;
+
+    const rail = document.querySelector<HTMLElement>('[data-rail]');
+
+    const ahead = rail?.querySelector('[data-rail-ahead]');
+
+    const flown = rail?.querySelector('[data-rail-flown]');
+
+    const marker = rail?.querySelector<HTMLElement>('[data-rail-marker]');
+
+    const labels = rail?.querySelector<HTMLElement>('[data-rail-labels]');
+
+    const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+
+    if (rail && ahead && flown && marker && labels) {
+        let altitudes: number[] = [];
+        let shown = -1;
+
+        const across = (altitude: number) => (altitude / flight.ceiling) * WIDTH;
+
+        const pathOf = (points: number[]) =>
+            points
+                .map(
+                    (altitude, i) =>
+                        `${i ? 'L' : 'M'}${across(altitude).toFixed(1)} ${((i / STEPS) * HEIGHT).toFixed(1)}`,
+                )
+                .join('');
+
+        const measure = () => {
+            altitudes = profile(STEPS);
+            ahead.setAttribute('d', pathOf(altitudes));
+            shown = -1;
+            labels.replaceChildren(
+                ...[...document.querySelectorAll<HTMLElement>('[data-section]')].map((section) => {
+                    const label = document.createElement('a');
+                    label.href = `#${section.id}`;
+                    label.tabIndex = -1;
+                    label.textContent = section.dataset.section ?? '';
+                    const top = section.getBoundingClientRect().top + window.scrollY;
+                    label.style.top = `${Math.min(1, top / maxScroll()) * 100}%`;
+
+                    return label;
+                }),
+            );
+        };
+
+        const sync = () => {
+            const share = Math.min(1, window.scrollY / maxScroll());
+
+            if (share === shown || !altitudes.length) return;
+
+            shown = share;
+            const step = share * STEPS;
+            const from = altitudes[Math.floor(step)];
+            const to = altitudes[Math.ceil(step)];
+            const here = from + (to - from) * (step % 1);
+            flown.setAttribute('d', pathOf(altitudes.slice(0, Math.floor(step) + 1)));
+            marker.style.transform = `translate(${across(here)}px, ${share * rail.clientHeight}px)`;
+        };
+
+        let dragging = false;
+
+        const follow = ({ clientY }: PointerEvent, immediate: boolean) => {
+            const { top, height } = rail.getBoundingClientRect();
+            scrollToTarget(((clientY - top) / height) * maxScroll(), { immediate });
+        };
+
+        rail.addEventListener('pointerdown', (e) => {
+            if (e.target instanceof Element && e.target.closest('a')) return;
+
+            e.preventDefault();
+            rail.setPointerCapture(e.pointerId);
+            dragging = true;
+            follow(e, false);
+        });
+        rail.addEventListener('pointermove', (e) => dragging && follow(e, true));
+        rail.addEventListener('lostpointercapture', () => (dragging = false));
+
+        // Sky.astro measures the flight in its own observer of the same element, which was registered first.
+        new ResizeObserver(measure).observe(document.body);
+        gsap.ticker.add(sync);
+    }
+</script>

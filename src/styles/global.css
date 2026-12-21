@@ -1,66 +1,86 @@
 @import 'tailwindcss';
 
-/* SiteHeader toggles these scroll-state classes imperatively, so they aren't
-   discoverable in markup — safelist them explicitly. */
-@source inline('border-line/70 bg-bg py-3 md:py-3.5');
-
 @custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
 
 :root {
-    --bg: #0a0a0b;
-    --bg-raise: #111113;
-    --fg: #e9e9e4;
-    --muted: #88888f;
-    --line: #232328;
-    --accent: oklch(0.7165 0.1409 50.91);
+    /* The sky's ramp, darkest to lightest, is in src/lib/sky.ts. These are the stops the page itself needs. */
+    --bg: #03040f;
+    --day: #1d54d2;
+    --fg: #ffffff;
+    --muted: #dbe5fd;
+    --line: rgb(255 255 255 / 0.24);
+    --panel: rgb(255 255 255 / 0.07);
+    /* Behind the few things that float over the scenery */
+    --deep: #0f2466;
+    --accent: #ff8a4c;
 
-    --display-leading: 0.92;
+    /* The top of the sky right now, kept in step by Sky.astro. */
+    --sky: var(--day);
+
+    /* One pixel of the page's pixel art. */
+    --cell: 3px;
 
     --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
+@media (max-height: 34rem) and (max-width: 1900px) {
+    :root {
+        --cell: 2px;
+    }
+}
+
+@media (min-width: 1800px) and (min-height: 1000px) {
+    :root {
+        --cell: 4px;
+    }
+}
+
+@media (min-width: 2800px) and (min-height: 1400px) {
+    :root {
+        --cell: 6px;
+    }
+}
+
 @theme inline {
     --color-bg: var(--bg);
-    --color-bg-raise: var(--bg-raise);
     --color-fg: var(--fg);
     --color-muted: var(--muted);
     --color-line: var(--line);
+    --color-panel: var(--panel);
+    --color-deep: var(--deep);
     --color-accent: var(--accent);
 
-    --font-sans: 'Archivo Variable', system-ui, sans-serif;
-    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-
-    --leading-display: var(--display-leading);
+    --font-sans: 'B612', system-ui, sans-serif;
+    --font-mono: 'B612 Mono', ui-monospace, monospace;
 
     --ease-out-strong: var(--ease-out-strong);
     --ease-in-out-strong: var(--ease-in-out-strong);
 }
 
-/* Fontsource's latin files trimmed to the axis ranges the site uses (90 + 23KB down to 59 + 17KB) with
-   `fonttools varLib.instancer`: Archivo to wght=400:800 wdth=100:125, Geist Mono to wght=400:700.
-   Only the latin subset ships: Archivo's other subsets cover no character the site uses. */
+/* B612 was drawn for aircraft cockpit screens. These are Fontsource's latin files, unchanged. */
 @font-face {
-    font-family: 'Archivo Variable';
+    font-family: 'B612';
     font-style: normal;
     font-display: swap;
-    font-weight: 100 900;
-    font-stretch: 62% 125%;
-    src: url('../assets/fonts/archivo-latin.woff2') format('woff2-variations');
-    unicode-range:
-        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
-        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    font-weight: 400;
+    src: url('../assets/fonts/b612-latin-400-normal.woff2') format('woff2');
 }
 
 @font-face {
-    font-family: 'Geist Mono Variable';
+    font-family: 'B612';
     font-style: normal;
     font-display: swap;
-    font-weight: 100 900;
-    src: url('../assets/fonts/geist-mono-latin.woff2') format('woff2-variations');
-    unicode-range:
-        U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F,
-        U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    font-weight: 700;
+    src: url('../assets/fonts/b612-latin-700-normal.woff2') format('woff2');
+}
+
+@font-face {
+    font-family: 'B612 Mono';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    src: url('../assets/fonts/b612-mono-latin-400-normal.woff2') format('woff2');
 }
 
 /* No-JS only. ScrollTrigger copies a computed smooth value inline onto <html> after every refresh,
@@ -82,12 +102,26 @@ html.lenis.lenis-stopped:not(.lenis-autoToggle) {
 }
 
 body {
-    background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
+    letter-spacing: -0.005em;
     overflow-x: clip;
-    /* Lets the snow canvas sit at z-index -1, behind the text but above the page background. */
+    /* Lets the sky and the snow sit at z-index -1, behind the text but above the page background. */
     isolation: isolate;
+}
+
+/* Without WebGL the sky is one flat colour that still follows the altitude. */
+html[data-sky='off'] body {
+    background: var(--sky);
+}
+
+/* Without a script the whole flight is one long gradient. */
+html:not([data-sky]) body {
+    background: linear-gradient(#1d54d2, #1d54d2 12%, #15399f 26%, #0a1234 44%, #03040f 60%, #03040f 82%, #1d54d2 94%);
+}
+
+html:not([data-sky]) body:not(:has([data-hero])) {
+    background: linear-gradient(#0a1234, #0f2466 70%, #1d54d2);
 }
 
 @layer base {
@@ -95,25 +129,24 @@ body {
     li {
         text-wrap: pretty;
     }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap: balance;
+    }
 }
 
 ::selection {
     background: var(--accent);
-    color: #0a0a0b;
+    color: var(--bg);
 }
 
 @layer base {
     /* Sections that only receive focus from jump shortcuts (tabindex="-1") don't get a ring. */
     :where(a, button, [tabindex]:not([tabindex='-1'])):focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 3px;
-    }
-
-    @supports not selector(:focus-visible) {
-        :where(a, button, [tabindex]:not([tabindex='-1'])):focus {
-            outline: 2px solid var(--accent);
-            outline-offset: 3px;
-        }
+        outline: 2px solid var(--fg);
+        outline-offset: 4px;
     }
 
     :where([tabindex='-1']):focus-visible {
@@ -122,132 +155,154 @@ body {
 }
 
 :root {
-    --section-top: clamp(4.5rem, 8vw, 8rem);
-    --section-top-major: clamp(6rem, 12vw, 11rem);
-    --section-bottom: clamp(3rem, 6vw, 5.5rem);
-    --section-lead: clamp(2.75rem, 5vw, 4.5rem);
+    --header: 4rem;
+    --section-gap: clamp(7rem, 16vw, 13rem);
 }
 
 @layer components {
     #main-content {
-        scroll-margin-top: 5.5rem;
+        scroll-margin-top: var(--header);
     }
 
     .section-x {
         --gutter: 1.25rem;
-        --rail: 0rem;
-        padding-left: max(var(--gutter), env(safe-area-inset-left), calc((100% - 96rem) / 2));
-        padding-right: max(calc(var(--gutter) + var(--rail)), env(safe-area-inset-right), calc((100% - 96rem) / 2));
+        padding-left: max(var(--gutter), env(safe-area-inset-left), calc((100% - 92rem) / 2));
+        padding-right: max(var(--gutter), env(safe-area-inset-right), calc((100% - 92rem) / 2));
     }
 
     @media (min-width: 768px) {
         .section-x {
-            --gutter: 2.5rem;
+            --gutter: 3rem;
         }
     }
 
-    @media (min-width: 1280px) {
-        body:has([data-minimap-root]) .section-x {
-            --rail: 4rem;
+    /* Room for the flight rail. */
+    @media (min-width: 1280px) and (pointer: fine) {
+        body:has([data-rail]) .section-x {
+            padding-right: max(6.5rem, calc((100% - 92rem) / 2));
         }
     }
 
     /* Anchor and shortcut jumps land the section's heading, not its top padding, under the header. */
-    :where([data-minimap], section[id]) {
-        scroll-margin-top: 5.5rem;
+    :where([data-section], section[id]) {
+        scroll-margin-top: calc(var(--header) + 1rem);
     }
 
     .section-y {
-        padding-top: var(--section-top);
-        padding-bottom: var(--section-bottom);
-        scroll-margin-top: calc(5.5rem - var(--section-top));
+        padding-block: calc(var(--section-gap) / 2);
+        scroll-margin-top: calc(var(--header) + 1.5rem - var(--section-gap) / 2);
     }
 
-    .section-y--lead {
-        padding-top: var(--section-lead);
-        scroll-margin-top: calc(5.5rem - var(--section-lead));
-    }
-
-    .section-y--major {
-        padding-top: var(--section-top-major);
-        scroll-margin-top: calc(5.5rem - var(--section-top-major));
-    }
-
+    /* Display type: B612 Bold set tight, since the cockpit spacing falls apart at headline size. */
     .display {
-        font-stretch: 125%;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        line-height: var(--display-leading);
-        text-transform: uppercase;
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1;
     }
 
-    /* Clearing the fill rather than the color lets the stroke follow the text color, such as a hovered link's accent. */
-    .display-outline {
-        -webkit-text-fill-color: transparent;
-        -webkit-text-stroke: 1.5px currentColor;
-    }
-
-    @media (min-width: 768px) {
-        .display-outline {
-            -webkit-text-stroke-width: 2px;
-        }
-    }
-
-    /* Without text-stroke support the transparent fill would erase the title
-       entirely; fall back to solid ink so the content never disappears. */
-    @supports not ((-webkit-text-stroke: 1px currentColor)) {
-        .display-outline {
-            -webkit-text-fill-color: currentColor;
-        }
-    }
-
-    /* Mono metadata labels */
+    /* Secondary facts beside a heading */
     .meta {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
+        font-size: 0.9375rem;
+        line-height: 1.5;
         color: var(--muted);
     }
 
-    .link-line {
-        position: relative;
+    /* Pixel art is always shown at whole cells, whatever its size in the file. */
+    .pixels {
+        image-rendering: pixelated;
     }
 
-    .link-line::after {
-        content: '';
+    /* A strip of landscape, centred and drawn at one image pixel per cell */
+    .land {
         position: absolute;
-        left: 0;
-        bottom: -2px;
-        width: 100%;
-        height: 1px;
-        background: currentColor;
-        transform: scaleX(0);
-        transform-origin: right;
-        transition: transform 280ms var(--ease-out-strong);
+        left: 50%;
+        width: calc(var(--w) * var(--cell));
+        max-width: none;
+        height: calc(var(--h) * var(--cell));
+        margin-left: calc(var(--w) * var(--cell) / -2);
+        transition: filter 1.2s;
+    }
+
+    /* Set by the seasons that need a dark sky */
+    html[data-night] .land {
+        filter: grayscale(0.7) brightness(0.45) sepia(1) hue-rotate(190deg) saturate(2.2);
+    }
+
+    .link {
+        text-decoration: underline;
+        text-decoration-color: rgb(255 255 255 / 0.45);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.3em;
+        transition: text-decoration-color 200ms;
+    }
+
+    .link:focus-visible,
+    .link[aria-current] {
+        text-decoration-color: currentColor;
     }
 
     @media (hover: hover) and (pointer: fine) {
-        .link-line:hover::after {
-            transform: scaleX(1);
-            transform-origin: left;
+        .link:hover {
+            text-decoration-color: currentColor;
         }
     }
 
-    .link-line:focus-visible::after {
-        transform: scaleX(1);
-        transform-origin: left;
+    /* Headline-sized links, underlined only when pointed at */
+    .big-link {
+        text-decoration: underline;
+        text-decoration-color: transparent;
+        text-decoration-thickness: 0.05em;
+        text-underline-offset: 0.15em;
+        transition: text-decoration-color 200ms;
+    }
+
+    .big-link:focus-visible {
+        text-decoration-color: currentColor;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .big-link:hover {
+            text-decoration-color: currentColor;
+        }
+    }
+
+    /* A project's pixel art. A script marks the host as staged once src/lib/swarm.ts can draw it on the canvas; until
+       then the image itself shows. */
+    .swarm {
+        display: none;
+        width: 100%;
+        height: 100svh;
+        pointer-events: none;
+    }
+
+    .swarm-art {
+        width: auto;
+        max-width: 80%;
+        height: min(16rem, 34svh);
+        margin-bottom: 2.5rem;
+        object-fit: contain;
+        object-position: left;
+    }
+
+    .swarm-host[data-staged] .swarm {
+        display: block;
+    }
+
+    .swarm-host[data-staged] .swarm-art {
+        visibility: hidden;
+    }
+
+    @media (min-width: 1024px) {
+        .swarm-host[data-staged] .swarm-art {
+            position: absolute;
+        }
     }
 
     @media (pointer: coarse) {
         .touch-target {
-            --touch-pad: 0.875rem;
+            --touch-pad: 0.75rem;
             padding-block: var(--touch-pad);
             margin-block: calc(-1 * var(--touch-pad));
-        }
-
-        .touch-target.link-line::after {
-            bottom: calc(var(--touch-pad) - 2px);
         }
 
         /* The header's tap padding reaches past the top of the screen, which would clip an outside ring. */
@@ -257,25 +312,14 @@ body {
     }
 
     @media (prefers-reduced-motion: no-preference) {
-        .intro-rise {
-            animation: intro-rise 1.2s var(--ease-out-strong) var(--intro-delay, 0ms) both;
-        }
-
         .intro-fade {
             animation: intro-fade 0.9s var(--ease-out-strong) var(--intro-delay, 0ms) both;
-        }
-    }
-
-    @keyframes intro-rise {
-        from {
-            transform: translateY(110%);
         }
     }
 
     @keyframes intro-fade {
         from {
             opacity: 0;
-            transform: translateY(24px);
         }
     }
 
@@ -289,8 +333,7 @@ body {
             opacity 450ms var(--ease-out-strong),
             transform 450ms var(--ease-out-strong),
             visibility 450ms,
-            color 200ms,
-            border-color 200ms;
+            color 200ms;
     }
 
     .corner-pill.is-shown {
@@ -313,7 +356,6 @@ body {
         }
     }
 
-    /* Pressable feedback */
     .pressable {
         transition: transform 140ms var(--ease-out-strong);
     }
@@ -323,35 +365,15 @@ body {
     }
 }
 
-/* Toggled from script over the links' own text colour, so it stays outside the layer to win. */
-.nav-active {
-    color: var(--accent);
-}
-
-.nav-active.link-line::after {
-    transform: scaleX(1);
-    transform-origin: left;
-}
-
 @media (min-width: 768px) {
-    ::-webkit-scrollbar {
-        width: 10px;
-    }
-    ::-webkit-scrollbar-track {
-        background: var(--bg);
-    }
-    ::-webkit-scrollbar-thumb {
-        background: var(--line);
-        border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-        background: var(--muted);
+    html {
+        scrollbar-color: rgb(255 255 255 / 0.35) transparent;
     }
 }
 
 @layer base {
     :where(a, button) {
         touch-action: manipulation;
-        -webkit-tap-highlight-color: color-mix(in oklch, var(--accent) 20%, transparent);
+        -webkit-tap-highlight-color: rgb(255 255 255 / 0.2);
     }
 }

@@ -1,11 +1,19 @@
 import { prefersReducedMotion } from '../gsap';
 import type { EffectRun } from '../seasons';
 import { INTRO_MS, captionRoleLine } from './roleLine';
+import { pixelIcon } from './sprite';
 
-export const icon = `
-<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5 4.5 1.5 8 5 11.5M11 4.5 14.5 8 11 11.5M9.2 3 6.8 13" />
-</svg>`;
+export const icon = pixelIcon([
+    '...........',
+    '......#....',
+    '..#...#.#..',
+    '.#....#..#.',
+    '#....#....#',
+    '.#..#....#.',
+    '..#.#...#..',
+    '....#......',
+    '...........',
+]);
 
 const BITS = '01';
 
@@ -119,9 +127,9 @@ function decoder(surname: HTMLElement, signal: AbortSignal) {
 }
 
 export function start(signal: AbortSignal, { onLoad }: EffectRun) {
-    const surname = document.querySelector<HTMLElement>('[data-hero] h1 .display-outline');
+    const surname = document.querySelector<HTMLElement>('[data-hero-surname]');
 
-    if (!surname || !captionRoleLine(signal, 'Day <span class="normal-case">0x100</span>', onLoad)) return;
+    if (!surname || !captionRoleLine(signal, 'It is day 0x100 of the year', onLoad)) return;
 
     if (prefersReducedMotion()) return;
 

@@ -1,70 +1,121 @@
 ---
+import { site } from '../lib/data';
+
 const NAV = [
+    { label: 'Experience', href: '/#experience' },
     { label: 'Work', href: '/#work' },
-    { label: 'About', href: '/#about' },
-    { label: 'Stack', href: '/#stack' },
+    { label: 'Stack', href: '/#stack', wideOnly: true },
     { label: 'Contact', href: '/#contact' },
 ];
 ---
 
-<header
-    data-header
-    class="fixed inset-x-0 top-0 z-50 border-b border-transparent bg-transparent mix-blend-difference transition-[background-color,border-color] duration-300"
->
-    <div
-        data-header-inner
-        class="section-x flex items-center justify-between py-4 transition-[padding] duration-300 md:py-5"
-    >
-        <a
-            href="/#top"
-            class="touch-target min-w-11 font-mono text-xs font-medium tracking-[0.14em] text-white uppercase"
-        >
-            TB
-            <span aria-hidden="true" class="text-white/50 max-[359px]:hidden">
-                ©2026
+<header data-header class="fixed inset-x-0 top-0 z-50">
+    <div class="section-x flex h-(--header) items-center justify-between gap-6 text-[0.9375rem] lg:grid lg:grid-cols-[1fr_auto_1fr]">
+        <a href="/#top" class="touch-target w-fit font-bold whitespace-nowrap">
+            <span class="max-sm:hidden">{site.name}</span>
+            <span class="sm:hidden" aria-hidden="true">
+                TB
             </span>
-            <span class="sr-only">home</span>
+            <span class="sr-only sm:hidden">{site.name}, home</span>
         </a>
-        <div class="flex items-center gap-6 md:gap-10">
-            <nav aria-label="Main navigation" class="flex items-center gap-3 min-[360px]:gap-4 md:gap-6">
-                {NAV.map((item) => (
-                    <a
-                        href={item.href}
-                        data-nav-link
-                        class="link-line touch-target font-mono text-xs tracking-[0.14em] text-white uppercase"
-                    >
-                        {item.label}
-                    </a>
-                ))}
-            </nav>
-        </div>
+        <nav aria-label="Main navigation" class="flex items-center gap-4 md:gap-8">
+            {NAV.map(({ label, href, wideOnly }) => (
+                <a
+                    href={href}
+                    data-nav-link
+                    class:list={[
+                        'link touch-target decoration-transparent aria-[current]:decoration-white',
+                        wideOnly && 'max-sm:hidden',
+                    ]}
+                >
+                    {label}
+                </a>
+            ))}
+        </nav>
+        <a
+            href="/work/frontiers-to-space"
+            aria-label="Readings from the balloon flight this page follows. Open the project."
+            class="touch-target flex gap-5 text-right whitespace-nowrap lg:justify-end"
+        >
+            <span data-altitude class="font-bold">
+                0.40 km
+            </span>
+            <span data-temperature class="max-lg:hidden">
+                35 °C
+            </span>
+            <span data-pressure class="max-lg:hidden">
+                974 hPa
+            </span>
+        </a>
     </div>
 </header>
 
+<style>
+    /* Past the first screen the header wears the colour of the sky behind it, so the page disappears into the air
+       above instead of under a bar. Its lower edge is one dithered row of the sky's cells. */
+    [data-header]::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 calc(-2 * var(--cell));
+        z-index: -1;
+        background:
+            linear-gradient(var(--sky) 0 0) 0 0 / 100% calc(100% - 2 * var(--cell)) no-repeat,
+            repeating-conic-gradient(var(--sky) 0 25%, transparent 0 50%) 0 100% / calc(2 * var(--cell))
+                calc(2 * var(--cell)) repeat-x;
+        opacity: 0;
+        transition: opacity 300ms;
+    }
+
+    [data-header][data-covered]::before {
+        opacity: 1;
+    }
+
+    /* Nothing sets that colour without a script, so the header scrolls away instead. */
+    @media (scripting: none) {
+        [data-header] {
+            position: absolute;
+        }
+    }
+</style>
+
 <script>
+    import { gsap } from '../lib/gsap';
+    import { currentReading } from '../lib/flight';
+
     const header = document.querySelector<HTMLElement>('[data-header]');
 
-    const inner = document.querySelector<HTMLElement>('[data-header-inner]');
+    const hero = document.querySelector<HTMLElement>('[data-hero]');
 
-    if (header && inner) {
-        const apply = (scrolled: boolean) => {
-            header.classList.toggle('border-line/70', scrolled);
-            header.classList.toggle('bg-bg', scrolled);
-            header.classList.toggle('border-transparent', !scrolled);
-            header.classList.toggle('bg-transparent', !scrolled);
-            header.classList.toggle('mix-blend-difference', !scrolled);
-            inner.classList.toggle('py-3', scrolled);
-            inner.classList.toggle('md:py-3.5', scrolled);
-            inner.classList.toggle('py-4', !scrolled);
-            inner.classList.toggle('md:py-5', !scrolled);
+    if (header) {
+        const cover = () => {
+            const clear = hero ? hero.getBoundingClientRect().bottom > window.innerHeight * 0.75 : window.scrollY < 24;
+            header.toggleAttribute('data-covered', !clear);
         };
 
-        const sentinel = document.createElement('div');
-        sentinel.setAttribute('aria-hidden', 'true');
-        sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:32px;pointer-events:none;';
-        document.body.prepend(sentinel);
+        cover();
+        window.addEventListener('scroll', cover, { passive: true });
+    }
 
-        new IntersectionObserver(([entry]) => apply(!entry.isIntersecting)).observe(sentinel);
+    const altitude = document.querySelector('[data-altitude]');
+
+    const temperature = document.querySelector('[data-temperature]');
+
+    const pressure = document.querySelector('[data-pressure]');
+
+    if (altitude && temperature && pressure) {
+        let shown = NaN;
+
+        gsap.ticker.add(() => {
+            const reading = currentReading();
+
+            if (reading.time === shown) return;
+
+            shown = reading.time;
+            const degrees = Math.round(reading.temperature);
+            altitude.textContent = `${(reading.altitude / 1000).toFixed(2)} km`;
+            temperature.textContent = `${degrees < 0 ? '−' : ''}${Math.abs(degrees)} °C`;
+            pressure.textContent = `${Math.round(reading.pressure)} hPa`;
+        });
     }
 
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
@@ -74,62 +125,28 @@ const NAV = [
     // An unmatched id clears every link.
     const setActive = (id: string) => {
         for (const [linkId, link] of byId) {
-            const on = linkId === id;
-            link.classList.toggle('nav-active', on);
-
-            if (on) link.setAttribute('aria-current', 'true');
+            if (linkId === id) link.setAttribute('aria-current', 'true');
             else link.removeAttribute('aria-current');
         }
     };
 
-    // Jumps land a section's content, not its top padding, under the header, so measure from there.
-    const contentTop = (el: HTMLElement) =>
-        el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingTop);
-
     if (location.pathname === '/') {
-        const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-minimap]')).map((el) => ({
-            el,
-            navId: el.dataset.nav ?? el.id,
-        }));
-
+        const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-section]'));
         let current: string | undefined;
-        let queued = false;
 
         const update = () => {
-            queued = false;
-            // Section jumps land content at scroll-margin-top (5.5rem in global.css); 4px absorbs subpixel rounding.
-            const line = window.scrollY + parseFloat(getComputedStyle(document.documentElement).fontSize) * 5.5 + 4;
+            const line = window.innerHeight * 0.4;
             const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-            let id = '';
-
-            for (const { el, navId } of sections) {
-                if (contentTop(el) + window.scrollY <= line) id = navId;
-            }
-
-            // The last sections can't reach the reading line. At the end, honour a jump to one still on screen, else the last.
-            if (atEnd) {
-                const jumpedTo = sections.find(
-                    ({ el }) => el.id && `#${el.id}` === location.hash && contentTop(el) >= 0,
-                );
-
-                id = (jumpedTo ?? sections.at(-1))?.navId ?? id;
-            }
+            const reached = sections.findLast((el) => el.getBoundingClientRect().top <= line);
+            const id = (atEnd ? sections.at(-1) : reached)?.id ?? '';
 
             if (id === current) return;
+
             current = id;
             setActive(id);
         };
 
-        window.addEventListener(
-            'scroll',
-            () => {
-                if (queued) return;
-                queued = true;
-                requestAnimationFrame(update);
-            },
-            { passive: true },
-        );
-        window.addEventListener('hashchange', update);
+        window.addEventListener('scroll', update, { passive: true });
         window.addEventListener('resize', update);
         update();
     } else if (location.pathname.startsWith('/work')) {

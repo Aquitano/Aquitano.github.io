@@ -1,0 +1,207 @@
+<canvas data-balloon aria-hidden="true"></canvas>
+
+<style>
+    canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 5;
+        width: 100%;
+        height: 100lvh;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+</style>
+
+<script>
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { currentReading, readingAt } from '../lib/flight';
+    import {
+        SHARD_SECONDS,
+        drawCanopy,
+        drawCrew,
+        drawFallenCanopy,
+        drawLine,
+        drawProbe,
+        drawShards,
+        envelope,
+        envelopeDrop,
+        makeShards,
+    } from '../lib/balloon';
+
+    const ROPE = 24;
+
+    const GROUND_PRESSURE = readingAt(0).pressure;
+
+    /** Share of the pinned burst scene after which the balloon has burst. */
+    const BURST_AT = 0.4;
+
+    const FRAMES_PER_SECOND = 24;
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-balloon]');
+
+    const ctx = canvas?.getContext('2d');
+
+    const hero = document.querySelector<HTMLElement>('[data-hero]');
+
+    const heroStage = document.querySelector<HTMLElement>('[data-hero-stage]');
+
+    const meadow = document.querySelector<HTMLElement>('[data-meadow]');
+
+    const apex = document.querySelector<HTMLElement>('[data-apex]');
+
+    const apexStage = document.querySelector<HTMLElement>('[data-apex-stage]');
+
+    const field = document.querySelector<HTMLElement>('[data-field]');
+
+    if (canvas && ctx && hero && heroStage && meadow && apex && apexStage && field) {
+        const still = prefersReducedMotion();
+        const clamp01 = gsap.utils.clamp(0, 1);
+        const smooth = gsap.parseEase('sine.inOut');
+        const shards = makeShards(90);
+        let cell = 3;
+        let columns = 1;
+        let rows = 1;
+        let wide = true;
+        let burstAt: number | undefined;
+        let mendedAt = -Infinity;
+        let shown = '';
+
+        const resize = () => {
+            cell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
+            columns = canvas.width = Math.ceil(canvas.clientWidth / cell);
+            rows = canvas.height = Math.ceil(canvas.clientHeight / cell);
+            wide = canvas.clientWidth >= 1024;
+            shown = '';
+        };
+
+        const paint = (x: number, y: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+        };
+
+        /** The balloon grows as the air around it thins: its radius follows the cube root of the recorded pressure. */
+        const radiusNow = () =>
+            Math.round((wide ? 13 : 10) * Math.cbrt(GROUND_PRESSURE / currentReading().pressure) * (wide ? 1 : 0.86));
+
+        const drawBalloon = (x: number, centreY: number, radius: number, seconds: number, rope = ROPE) => {
+            const swing = still ? 0 : Math.sin(seconds * 0.9) * 2.4;
+            const neck = centreY + envelopeDrop(radius);
+            drawLine(paint, x, neck, x + swing * 0.5, neck + rope * 0.5, '#e8eeff');
+            drawLine(paint, x + swing * 0.5, neck + rope * 0.5, x + swing, neck + rope, '#e8eeff');
+            drawProbe(paint, x + swing, neck + rope + 5);
+            ctx.drawImage(envelope(radius), Math.round(x - radius), Math.round(centreY - radius));
+        };
+
+        const drawDescent = (x: number, probeY: number, seconds: number) => {
+            const swing = still ? 0 : Math.sin(seconds * 1.15) * 3;
+            const canopyY = probeY - 26;
+
+            for (const side of [-12, -5, 5, 12]) {
+                drawLine(paint, x + swing + side, canopyY, x, probeY - 6, 'rgb(232 238 255 / 0.75)');
+            }
+
+            drawCanopy(paint, Math.round(x + swing), canopyY);
+            drawProbe(paint, x, probeY);
+        };
+
+        const through = (el: HTMLElement) => {
+            const { top, height } = el.getBoundingClientRect();
+
+            return clamp01(-top / Math.max(1, height - window.innerHeight));
+        };
+
+        const launch = (seconds: number) => {
+            const lift = still ? 0 : through(hero);
+            const x = Math.round(columns * (wide ? 0.83 : 0.8));
+            const ground = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
+            const radius = radiusNow();
+            const above = envelopeDrop(radius) + ROPE + 5;
+            const start = rows - 7;
+            const probe = start + (rows * 0.66 - start) * smooth(clamp01(lift / 0.6));
+            const away = heroStage.getBoundingClientRect().top / cell;
+
+            if (ground < rows + 12 && lift < 1) drawCrew(paint, x, ground);
+
+            drawBalloon(x, probe + away * 1.2 - above, radius, lift > 0 ? seconds : seconds * 0.6);
+        };
+
+        const burst = (seconds: number) => {
+            const progress = through(apex);
+            const away = apexStage.getBoundingClientRect().top / cell;
+            const radius = radiusNow();
+            const x = columns * (wide ? 0.74 : 0.5);
+            const centreY = rows * (wide ? 0.4 : 0.5) + away * 0.8;
+            const whole = progress < BURST_AT;
+
+            if (whole && burstAt !== undefined) {
+                burstAt = undefined;
+                mendedAt = seconds;
+            }
+
+            if (!whole && burstAt === undefined) burstAt = seconds;
+
+            apex.toggleAttribute('data-burst', !whole);
+
+            if (whole) {
+                const regrown = still ? 1 : 1 - (1 - clamp01((seconds - mendedAt) / 0.5)) ** 3;
+                drawBalloon(x, centreY, Math.max(4, Math.round(radius * regrown)), seconds, 16);
+
+                return;
+            }
+
+            const age = seconds - (burstAt ?? seconds);
+
+            if (!still && age < SHARD_SECONDS) drawShards(ctx, shards, { x, y: centreY, radius }, age);
+
+            const fall = clamp01((progress - BURST_AT) / (1 - BURST_AT));
+            const from = { x, y: rows * (wide ? 0.4 : 0.5) + envelopeDrop(radius) + 21 };
+            const share = smooth(fall);
+            const y = from.y + (rows * 0.5 - from.y) * share;
+            const leaving = wide ? 0 : away;
+            drawDescent(from.x + (columns * (wide ? 0.8 : 0.5) - from.x) * share, y + leaving, seconds);
+        };
+
+        const land = (seconds: number) => {
+            const box = field.getBoundingClientRect();
+            const ground = box.bottom / cell - 36;
+            const left = document.documentElement.scrollHeight - window.innerHeight - window.scrollY;
+            const share = clamp01(1 - left / (window.innerHeight * (wide ? 0.9 : 0.7)));
+            const x = columns * (wide ? 0.8 - 0.1 * share : 0.7);
+
+            if (share > 0.985) {
+                drawFallenCanopy(paint, Math.round(x), Math.round(ground));
+                drawProbe(paint, x, ground);
+
+                return;
+            }
+
+            const from = wide ? rows * 0.5 : -8;
+            drawDescent(x, from + (ground - from) * share, seconds);
+        };
+
+        const draw = (seconds: number) => {
+            const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
+            const { innerHeight, scrollY } = window;
+            const inHero = hero.getBoundingClientRect().bottom > 0;
+            const apexBox = apex.getBoundingClientRect();
+            const inBurst = apexBox.top < innerHeight && apexBox.bottom > innerHeight * (wide ? 1 : 0) - 1;
+            const falling = !inBurst && apexBox.bottom <= innerHeight;
+            const nearField = field.getBoundingClientRect().top < innerHeight * 1.6;
+            const key = `${scrollY} ${inHero || inBurst || falling ? time : 0}`;
+
+            if (key === shown) return;
+
+            shown = key;
+            ctx.clearRect(0, 0, columns, rows);
+
+            if (inHero) launch(time);
+            else if (inBurst) burst(time);
+            else if (falling && (wide || nearField)) land(time);
+        };
+
+        resize();
+        window.addEventListener('resize', resize);
+        gsap.ticker.add(draw);
+    }
+</script>

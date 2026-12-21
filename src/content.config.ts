@@ -7,7 +7,6 @@ const work = defineCollection({
     schema: ({ image }) =>
         z.object({
             title: z.string(),
-            wrap: z.array(z.string()).optional(),
             subtitle: z.string(),
             year: z.string(),
             description: z.string(),

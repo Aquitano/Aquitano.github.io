@@ -1,52 +1,45 @@
 ---
 import { experience } from '../lib/data';
-import ExperienceRow from './ExperienceRow.astro';
-import SectionHeading from './SectionHeading.astro';
+import PixelChart from './PixelChart.astro';
+
+const FIGURE = /(P\d+|[~>]?\d[\d.,]*\s?(?:K|M|B|%|ms|s)(?![A-Za-z]))/g;
+
+const splitFigures = (text: string) => text.split(FIGURE);
 ---
 
-<section data-experience data-minimap="Experience" data-nav="about" class="section-x section-y">
-    <SectionHeading index="02" title="Experience" />
-    <div>
-        {experience.map((job, i) => (
-            <div data-row class="invert-row relative border-b border-line first:border-t">
-                <ExperienceRow job={job} index={i} />
-                <div
-                    class="invert-layer absolute -inset-x-4 -inset-y-px overflow-hidden bg-accent px-4 py-px text-black"
-                    aria-hidden="true"
-                >
-                    <ExperienceRow job={job} index={i} inverted />
-                </div>
-            </div>
+<section id="experience" data-section="Experience" data-utc="09:24" class="section-x section-y relative z-10">
+    <h2 class="display text-[clamp(3rem,8vw,7rem)]">Experience</h2>
+    <div class="mt-16 space-y-20 md:mt-24 md:space-y-32">
+        {experience.map((job) => (
+            <article
+                data-job
+                class="grid gap-x-8 gap-y-8 md:grid-cols-2 lg:grid-cols-[minmax(0,4fr)_minmax(0,5fr)_19rem]"
+            >
+                <header>
+                    <h3 class="display text-[clamp(2rem,3.4vw,3rem)]">{job.company}</h3>
+                    <p class="mt-4 leading-snug">
+                        <span class="block">{job.role}</span>
+                        <span class="block text-muted">{job.type}</span>
+                    </p>
+                    <p class="mt-2 leading-snug text-muted">
+                        {job.period.map((range) => (
+                            <span class="block">{range}</span>
+                        ))}
+                    </p>
+                </header>
+                <figure class="md:max-lg:row-span-2 lg:order-last">
+                    <PixelChart {...job.chart} />
+                    <figcaption class="mt-5 max-w-[19rem] text-[0.9375rem] leading-snug">
+                        <span class="display mb-1.5 block text-[2.5rem]">{job.chart.value}</span>
+                        {job.chart.caption}
+                    </figcaption>
+                </figure>
+                <ul class="max-w-xl space-y-4 leading-relaxed">
+                    {job.highlights.map((highlight) => (
+                        <li>{splitFigures(highlight).map((part, i) => (i % 2 ? <strong>{part}</strong> : part))}</li>
+                    ))}
+                </ul>
+            </article>
         ))}
     </div>
 </section>
-
-<script>
-    import { gsap, offscreen, prefersReducedMotion } from '../lib/gsap';
-
-    const root = document.querySelector<HTMLElement>('[data-experience]');
-
-    if (root && !prefersReducedMotion()) {
-        for (const row of offscreen(gsap.utils.toArray<HTMLElement>('[data-row]'))) {
-            gsap.from(row, {
-                opacity: 0,
-                y: 32,
-                duration: 0.9,
-                scrollTrigger: { trigger: row, start: 'top 88%', once: true },
-            });
-        }
-    }
-</script>
-
-<style>
-    .invert-row .invert-layer {
-        clip-path: inset(100% 0 0 0);
-        transition: clip-path 420ms var(--ease-out-strong);
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        .invert-row:hover .invert-layer {
-            clip-path: inset(0 0 0 0);
-        }
-    }
-</style>
