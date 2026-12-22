@@ -21,7 +21,7 @@
     import { courseAt, coursePlaces, measureCourse, riseAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
-    import { forgetBoxes, textBoxes, type Box } from '../lib/quiet';
+    import { carried, forgetBoxes, textBoxes, type Box } from '../lib/quiet';
     import { createSky, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
@@ -34,13 +34,17 @@
     const GROWS = { from: 0.04, to: 0.94 };
 
     /**
-     * The words of the tagline that each word of the name turns into. Both melt to one bank of cloud, which moves to its
-     * place in the large sentence, and the new words come out of it.
+     * The words of the tagline that each word of the name turns into. The name melts to a bank of cloud on the way to
+     * their place in the large sentence, and they come out of it.
      */
     const BECOMES = [[0, 1], [2]];
 
-    /** Shares of that way: when all of it has melted, when the name is gone and when the new words are clear. */
-    const TURNS = { melted: 0.42, gone: 0.74, clear: 0.9, torn: 0.3 };
+    /**
+     * Shares of that way, so that only one of the three can be read at a time: when those words of the small line have
+     * sunk into the name, when the name has melted, when the new words fill its cloud, when the rest of the name is gone
+     * and when the new words are clear.
+     */
+    const TURNS = { sunk: 0.18, melted: 0.42, filled: 0.52, gone: 0.66, clear: 0.8 };
 
     /** How far the wind takes the other words apart on a phone, where they have to get past each other. */
     const PASSES_BY = 0.56;
@@ -68,8 +72,16 @@
     /** How many screens of scrolling a cloud takes to cross the screen. */
     const PASSES = 0.62;
 
-    /** Seconds in which a cloud dissolves where there is something to read. */
+    /**
+     * Seconds in which a cloud dissolves where there is something to read, and the room it needs before it comes back, as a
+     * share of the screen's height.
+     */
     const DISSOLVES = 0.3;
+
+    const COMES_BACK = 0.12;
+
+    /** Pixels of scrolling after which the air below the header takes headings apart. */
+    const STAYS_WHOLE = 80;
 
     const root = document.documentElement;
 
@@ -133,16 +145,20 @@
 
                 const x = columns * at - (picture.width * scale) / 2;
 
-                const isNear = [...textBoxes(), ...words].some(
+                const keeps = cloud.gone > 0 ? window.innerHeight * COMES_BACK : 0;
+
+                const isNear = [...textBoxes(), ...carried.boxes, ...words].some(
                     (box) =>
-                        box.x + box.width > x * cell &&
-                        box.y + box.height > y * cell &&
-                        box.y < (y + picture.height * scale) * cell,
+                        box.x + box.width > x * cell - keeps &&
+                        box.y + box.height > y * cell - keeps &&
+                        box.y < (y + picture.height * scale) * cell + keeps,
                 );
 
                 cloud.gone = clamp01(cloud.gone + (delta / DISSOLVES) * (isNear ? 1 : -1));
 
-                return [{ word: picture, x, y, scale, scatter: interpolate(0.1, 1, cloud.gone), drifts: true }];
+                return [
+                    { word: picture, x, y, scale, scatter: interpolate(0.1, 1, cloud.gone), drifts: true, thins: 1 },
+                ];
             });
         };
 
@@ -169,7 +185,7 @@
             shown = '';
         };
 
-        const spell = ({ el, words }: Heading, scatter: number): Spelling[] => {
+        const spell = ({ el, words }: Heading, scatter: number, thins = 0): Spelling[] => {
             const { left, top } = el.getBoundingClientRect();
 
             return words.map((word) => ({
@@ -178,14 +194,9 @@
                 y: top / cell + word.y,
                 scale: 1,
                 scatter,
+                thins,
             }));
         };
-
-        /** How far a word has run into the cloud between the name and the tagline, `grown` of the way from one to the other. */
-        const meltedAt = (grown: number) =>
-            grown < TURNS.melted
-                ? smooth(grown / TURNS.melted)
-                : 1 - smooth(clamp01((grown - TURNS.melted) / (TURNS.clear - TURNS.melted)));
 
         /**
          * Each word of the small tagline `grown` of the way to its place in the large one. The lines move apart first, and
@@ -200,12 +211,35 @@
             const hump = Math.sin(grown * Math.PI);
             const sunk = sinks(shareOf(LEAVES, course)) * rows * 0.9;
             const later = (LEAVES.to - LEAVES.from - LEAVES.takes) / canvas.width;
+            const torn = isWide() ? 0 : hump * PASSES_BY;
 
             return large.words.map((word, i) => {
                 const start = small.words[i] ?? word;
-                const isNew = BECOMES.flat().includes(i);
-                const torn = hump * (isNew ? TURNS.torn : isWide() ? 0 : PASSES_BY);
                 const left = clamp01((course - LEAVES.from - later * word.x) / LEAVES.takes) ** 1.4;
+
+                if (BECOMES.flat().includes(i)) {
+                    const isSmall = grown < TURNS.melted;
+                    const sinking = clamp01(grown / TURNS.sunk);
+                    const place = isSmall ? from : to;
+                    const { x, y } = isSmall ? start : word;
+
+                    return {
+                        word,
+                        x: place.left / cell + x,
+                        y: place.top / cell + y + (isSmall ? -smooth(sinking) * start.size : sunk),
+                        scale: isSmall ? start.size / word.size : 1,
+                        scatter: Math.max(
+                            intro.scatter,
+                            left,
+                            isSmall
+                                ? clamp01(sinking * 2 - 1)
+                                : 1 - shareOf({ from: TURNS.melted, to: TURNS.filled }, grown),
+                        ),
+                        melts: isSmall
+                            ? clamp01(sinking * 2)
+                            : 1 - smooth(shareOf({ from: TURNS.filled, to: TURNS.clear }, grown)),
+                    };
+                }
 
                 return {
                     word,
@@ -213,7 +247,6 @@
                     y: interpolate(from.top / cell + start.y, to.top / cell + word.y, parted) + sunk,
                     scale: interpolate(start.size / word.size, 1, slid),
                     scatter: Math.max(intro.scatter, torn, left),
-                    melts: isNew ? meltedAt(grown) : 0,
                 };
             });
         };
@@ -221,10 +254,9 @@
         /** Each word of the name `grown` of the way to the words of the large tagline that its cloud turns into. */
         const spellName = (small: Heading, large: Heading, grown: number): Spelling[] => {
             const to = large.el.getBoundingClientRect();
-            const moved = smooth(clamp01(grown / TURNS.gone));
-            const melts = grown < TURNS.melted ? meltedAt(grown) : 1;
-            const spent = clamp01((grown - TURNS.melted) / (TURNS.gone - TURNS.melted));
-            const scatter = Math.max(intro.scatter, interpolate(melts * TURNS.torn, 1, spent));
+            const moved = smooth(clamp01(grown / TURNS.melted));
+            const melts = smooth(shareOf({ from: TURNS.sunk / 2, to: TURNS.melted }, grown));
+            const scatter = Math.max(intro.scatter, shareOf({ from: TURNS.filled, to: TURNS.gone }, grown));
 
             return spell(small, scatter).map((spelling, i) => {
                 const { word, x, y } = spelling;
@@ -267,7 +299,10 @@
                 // Further down the page the words blow together as they come up and apart again before the header.
                 const blown = apex ? 0.95 * Math.max(clamp01((middle - 0.62) / 0.4), clamp01((0.2 - middle) / 0.3)) : 0;
 
-                return [spell(heading, still ? 0 : Math.max(intro.scatter, blown))];
+                // At the top of a page a heading can stand right below the header, and there it stays whole.
+                return [
+                    spell(heading, still ? 0 : Math.max(intro.scatter, blown), clamp01(window.scrollY / STAYS_WHOLE)),
+                ];
             });
         };
 

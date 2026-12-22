@@ -120,6 +120,13 @@ body {
     isolation: isolate;
 }
 
+/* The part of a text that has scrolled up behind the header, set by src/lib/fading.ts. */
+[data-fades] {
+    mask:
+        var(--fades) 0 var(--under) / calc(4 * var(--cell)) calc(8 * var(--cell)) repeat-x,
+        linear-gradient(#000 0 0) 0 calc(var(--under) + 8 * var(--cell)) / 100% 100% no-repeat;
+}
+
 /* Without WebGL the sky is one flat colour that still follows the altitude. */
 html[data-sky='off'] body {
     background: var(--sky);

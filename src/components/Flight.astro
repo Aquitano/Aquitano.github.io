@@ -96,7 +96,7 @@
     import { isWide } from '../lib/layout';
     import { letTextsPass } from '../lib/passing';
     import { createPendulum } from '../lib/pendulum';
-    import { isInside, textBoxes, type Box } from '../lib/quiet';
+    import { carried, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
     import { lightFrom, sunlight } from '../lib/sun';
@@ -126,10 +126,16 @@
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
 
-    /** When a stop's picture comes and goes, as shares of the way between two stops that it is away. */
-    const COMES = { from: 0.46, to: 0.86 };
+    /**
+     * When a stop's picture comes and goes, as shares of the way between two stops that it is away. The text beside it
+     * goes first, and hardly any of the next picture is there before this one has fallen apart.
+     */
+    const COMES = { from: 0.4, to: 0.72 };
 
-    const GOES = { from: 0.2, to: 0.58 };
+    const GOES = { from: 0.32, to: 0.66 };
+
+    /** A picture this far from its place is still too loose to be hidden by a cloud. */
+    const HALF_THERE = 0.7;
 
     const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
 
@@ -148,6 +154,9 @@
     const RUN = 42;
 
     const BESIDE = [-25, -13, 14];
+
+    /** The rope, and the shade beside it that shows it in front of a white cloud. */
+    const ROPE = { lit: '#e8eeff', shade: 'rgb(52 68 140 / 0.7)' };
 
     /** The cell where the rope of a balloon at rest meets the probe. */
     const knotOf = ({ x, y, radius, rope }: Rig): Point => ({ x, y: y + envelopeDrop(Math.round(radius)) + rope });
@@ -263,9 +272,15 @@
 
         const paintBehind = (x: number, y: number, color: string) => fillBehind(x, y, 1, 1, color);
 
+        /** All of its shade comes first, so that it never lies on the rope where that leans. */
+        const drawTwine = (paintCell: typeof paint, from: Point, to: Point) => {
+            drawLine(paintCell, from.x + 1, from.y, to.x + 1, to.y, ROPE.shade);
+            drawLine(paintCell, from.x, from.y, to.x, to.y, ROPE.lit);
+        };
+
         const drawBalloon = ({ x, y, radius }: Omit<Rig, 'rope'>, knot: Point) => {
             const lit = envelope(radius, lightFrom({ x: x * cell, y: y * cell }));
-            drawLine(paint, x, y + envelopeDrop(radius), knot.x, knot.y, '#e8eeff');
+            drawTwine(paint, { x, y: y + envelopeDrop(radius) }, knot);
             ctx.drawImage(lit, Math.round(x - radius), Math.round(y - radius));
         };
 
@@ -412,7 +427,7 @@
                 const x = rope.x / cell - 0.5;
                 const y = Math.floor(rope.top / cell);
                 const to = { x: interpolate(from.x, x, share), y: interpolate(from.y, y, share) };
-                drawLine(paintRope, from.x, from.y, to.x, to.y, '#e8eeff');
+                drawTwine(paintRope, from, to);
                 from = { x, y: Math.floor(rope.bottom / cell) - 1 };
             }
         };
@@ -442,9 +457,12 @@
                 if (share > nearest.share) nearest = { share, hung };
             }
 
+            carried.boxes = all.flatMap(({ away, box }) => (Math.abs(away) < HALF_THERE ? [box] : []));
             drawRope(cargo, probe, smooth(nearest.share), nearest.hung);
 
-            for (const { index, away, frame } of all) cargo.draw(index, away, frame, covers);
+            const links = { x: 0, y: 0, width: columns * cell, height: header * cell };
+
+            for (const { index, away, frame } of all) cargo.draw(index, away, frame, [...covers, links]);
 
             const settled = nearest.share === 1 ? nearest.hung : [];
             const pointed = settled.find(({ box }) => isInside(box, pointer.x, pointer.y));
@@ -498,7 +516,9 @@
             const lines = [...claimText.getClientRects()];
 
             const paintAround = (x: number, y: number, color: string) =>
-                lines.some((line) => isInside(line, x * cell, y * cell)) || paint(x, y, color);
+                lines.some((line) => isInside(line, x * cell, y * cell)) ||
+                (y - header) / 8 < bayer(Math.round(x), Math.round(y)) ||
+                paint(x, y, color);
 
             drawScraps(paintAround, scraps, burst.blown, burst.written, (top - scraps.top) / cell);
         };
@@ -682,12 +702,12 @@
                     continue;
                 }
 
-                const carried = loads.find(({ stop }) => stop === el);
+                const load = loads.find(({ stop }) => stop === el);
 
-                if (cargo && carried) {
+                if (cargo && load) {
                     // The size comes from where the stop rests, not from where the page has scrolled it.
                     const end = ropeEnd({ x: knot.x, y: knot.y - away });
-                    const hung = hungBelow(cargo, end, carried, 0, { x: 0, y: away });
+                    const hung = hungBelow(cargo, end, load, 0, { x: 0, y: away });
                     drawRope(cargo, knot, 1, hung);
 
                     for (const { index, frame } of hung) cargo.draw(index, 0, frame);
@@ -742,6 +762,7 @@
             // A phone's letters are few pixels tall, so the finished sentence turns into type there.
             proof.toggleAttribute('data-set', !isWide() && burst.written === 1);
             cargo?.clear();
+            carried.boxes = [];
             apex.toggleAttribute('data-burst', broken);
 
             if (still) {

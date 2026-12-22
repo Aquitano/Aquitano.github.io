@@ -223,6 +223,8 @@ uniform float uScatter;
 uniform float uMelt;
 // 1 for a cloud that spells nothing
 uniform float uDrifts;
+// 1 for whatever scrolls up to the header, which takes it apart from the top
+uniform float uThins;
 
 // Round heads of cloud with creases between them.
 float heads(vec2 p) {
@@ -244,31 +246,40 @@ void main() {
     float size = uPlace.w;
     float grain = clamp(size * uPlace.z / 90.0, 0.3, 1.2);
     vec2 em = local / uPlace.z / size;
+    float below = cell.y + (noise(vec2(cell.x * 0.07, uTime * 0.1)) - 0.5) * uHeader * 0.7;
+    float scatter = max(uScatter, uThins * (1.0 - smoothstep(uHeader, uHeader * 1.8, below)));
     vec2 wind = vec2(fbm(vec2(em.x * 3.1 - uTime * 0.06, em.y * 4.5)) - 0.47, noise(em * 5.4 + uTime * 0.05) - 0.5);
-    vec2 at = local + wind * (vec2(3.0, 1.6) * grain + uScatter * vec2(30.0, 12.0));
+    vec2 at = local + wind * (vec2(3.0, 1.6) * grain + scatter * vec2(30.0, 12.0));
     vec2 uv = (at / uPlace.z + ${WORDS_EDGE}.0) / uSize;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
 
-    vec2 ink = texture(uWord, uv).rg;
+    vec3 ink = texture(uWord, uv).rgb;
     vec2 bump = at / uPlace.z / size * 4.6;
     float puff = heads(bump) * 0.66 + heads(bump * 2.3 + 9.0) * 0.34 - 0.74;
     puff *= 1.0 - uDrifts * 0.7;
     float torn = fbm(bump * 1.7 - vec2(uTime * 0.09, 0.0)) - 0.47;
+    // Its letters swell and run into each other until the word is one bank of cloud that nobody can read, with heads as
+    // large as the letters were.
+    float swells = mix(0.62, 0.1, uMelt);
+    float bank = clamp(ink.b * 1.7, 0.0, 1.0);
+    float billow = uMelt * (heads(bump * 0.42 + 3.0) - 0.8 + (fbm(em * 1.6 + 5.0) - 0.47) * 1.3);
+    float mass = mix(max(ink.r, smoothstep(swells, swells + 0.16, mix(ink.g, ink.b, uMelt))), bank, uMelt * uMelt);
+    mass += (billow * 1.3 + uMelt * puff * 0.4) * smoothstep(0.1, 0.45, bank);
+    mass -= uMelt * smoothstep(0.85, 1.25, em.y) * 0.6;
     // The noise eats less into small letters, which have less to give.
-    // Its letters swell and run into each other until the word is one bank of cloud.
-    float mass = mix(ink.r, smoothstep(0.02, 0.34, ink.g), uMelt);
-    float body = mass + puff * 0.5 * min(1.0, grain + 0.3) + torn * uScatter * 1.9 - uScatter * 1.1;
+    float body = mass + puff * 0.5 * min(1.0, grain + 0.3) + torn * scatter * 1.9 - scatter * 1.1;
     float cover = clamp((body - 0.3) / mix(0.1, 0.4, uDrifts), 0.0, 1.0);
     // Whatever drifts thins out before it gets behind a text, along an edge as ragged as its own.
     float beside = fromText(cell);
     float thins = smoothstep(1.0, 14.0, beside + torn * 26.0) * smoothstep(1.0, 5.0, beside);
-    float open = mix(1.0, min(belowHeader(cell), thins), smoothstep(0.0, 0.05, uScatter));
+    float open = mix(1.0, thins, smoothstep(0.0, 0.05, uScatter));
+    open = min(open, mix(1.0, belowHeader(cell), smoothstep(0.0, 0.05, scatter)));
     if (cover == 0.0 || bayer(cell) > open) discard;
 
     // A letter's stroke is as thick as it is wide, so the slope of its flanks is the same at every size.
     float thick = min(1.0, size * uPlace.z / 90.0);
-    float height = (ink.g * 0.85 + puff * 0.55) * thick;
-    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(local) + 800.0), 1.0 - uDrifts * 0.5);
+    float height = (mix(ink.g, bank * 0.7, uMelt) * 0.85 + puff * (0.55 - uMelt * 0.25) + billow) * thick;
+    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(local) + 800.0), 1.0 - max(uDrifts, uMelt) * 0.5);
 }`;
 
 const fragment = /* glsl */ `${common}
@@ -291,6 +302,12 @@ uniform float uHolds[BLOCKS];
 
 vec4 words(vec2 cell) {
     return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
+}
+
+// How much cloud there is at least a few cells to every side.
+float depth(vec2 cell, float reach) {
+    float across = min(words(cell + vec2(reach, 0.0)).r, words(cell - vec2(reach, 0.0)).r);
+    return min(across, min(words(cell + vec2(0.0, reach)).r, words(cell - vec2(0.0, reach)).r));
 }
 
 // White clouds make way for the words, so that they always stand against blue.
@@ -349,13 +366,19 @@ void main() {
         // Bands of high cloud, which sink past while the balloon climbs through them.
         vec2 p = vec2(cell.x * 0.0052 - uTime * 0.004, (cell.y - uRise * 0.8) * 0.034 + cell.x * 0.003);
         float wisp = fbm(p + fbm(p * 2.0) * 0.6);
+        // Towards a text less and less of each one is left, so that they end in their own shape.
+        wisp -= 0.3 * (1.0 - smoothstep(0.0, 74.0, clear));
         float band = smoothstep(0.5, 0.74, wisp) * 1.7 + smoothstep(0.62, 0.8, wisp) * 2.6;
-        shade += band * uWisps * smoothstep(2.0, 40.0, clear) * smoothstep(20.0, 40.0, cell.y);
+        shade += band * uWisps * smoothstep(20.0, 40.0, cell.y);
     }
 
     if (uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, down) * step(uCover, 0.5);
-        edge += 0.5 * (1.0 - smoothstep(4.0, 34.0, clear));
+        // They keep off the texts along an edge of their own, not along the box around a text. The noise is turned, or its
+        // own squares would show there.
+        float ragged = clear;
+        if (clear < 90.0) ragged += (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.04) - 0.47) * 80.0 * smoothstep(2.0, 20.0, clear);
+        edge += 0.5 * (1.0 - smoothstep(4.0, 38.0, ragged));
         edge += 0.5 * besideWords(cell);
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
@@ -402,9 +425,9 @@ void main() {
 
     vec4 letter = words(cell);
     // Letters in front of the sun or the moon are dark, or they would be as bright as what is behind them.
-    float reads = step(0.75, letter.a) * letter.r;
-    float beforeSun = reads * uSun.z * uDisk.y * (1.0 - smoothstep(0.9, 1.3, away / uDisk.x));
-    float beforeMoon = reads * uMoon.z * (1.0 - smoothstep(0.95, 1.4, toMoon / moonDisk));
+    float reads = clamp(letter.a * 3.0 - 2.0, 0.0, 1.0);
+    float beforeSun = step(0.02, reads) * letter.r * uSun.z * uDisk.y * (1.0 - smoothstep(0.92, 1.16, away / uDisk.x));
+    float beforeMoon = reads * letter.r * uMoon.z * (1.0 - smoothstep(0.95, 1.4, toMoon / moonDisk));
 
     if (letter.r > 0.0) {
         vec2 rise = vec2(
@@ -463,8 +486,23 @@ void main() {
         float step4 = floor(smoothstep(11.0, 15.0, level) * 4.0 + grid) / 4.0;
         vec3 lit = mix(vec3(0.74, 0.69, 0.96), vec3(1.0, 0.95, 0.84), min(1.0, step4));
         lit = mix(lit, mix(vec3(1.0, 0.72, 0.52), vec3(1.0, 0.94, 0.70), min(1.0, step4)), min(1.0, glow * 2.8));
-        vec3 dark = mix(vec3(0.42, 0.10, 0.30), vec3(0.74, 0.22, 0.20), min(1.0, step4));
-        lit = mix(mix(rgb, lit, light), dark, floor(beforeSun * 4.0 + grid) / 4.0);
+        lit = mix(rgb, lit, light);
+
+        if (beforeSun > grid) {
+            // The sun shines through a letter's edge, and its middle is as dark as the evening.
+            float slope = words(cell + vec2(-2.0, 2.0)).g - words(cell + vec2(2.0, -2.0)).g;
+            float relief = floor(clamp(0.4 + slope * 2.6, 0.0, 1.0) * 3.0 + bayer(cell)) / 3.0;
+            vec3 dark = mix(vec3(0.15, 0.09, 0.36), vec3(0.46, 0.28, 0.66), min(1.0, relief));
+            dark = mix(vec3(0.62, 0.32, 0.62), dark, step(0.5, depth(cell, 2.0)));
+            dark = mix(vec3(1.0, 0.68, 0.50), dark, step(0.5, depth(cell, 1.0)));
+            // A word that melts turns bright again, by way of the pink of the evening.
+            float melted = 1.0 - min(1.0, floor(reads * 8.0 + bayer(cell)) / 8.0);
+            lit = mix(mix(dark, vec3(0.94, 0.57, 0.50), min(1.0, melted * 2.0)), lit, max(0.0, melted * 2.0 - 1.0));
+        }
+
+        // In front of the disk a cloud is made of whole pixels too, and the sun outshines the thin ones.
+        if (off < 1.0) cloud = mix(cloud, step(0.5 + bayer(cell) * 0.5, cloud), uDisk.y);
+
         rgb = mix(rgb, mix(air, lit, cloud), uSun.z);
     }
     color = vec4(rgb, 1.0);
@@ -486,10 +524,17 @@ export type Spelling = {
     melts?: number;
     /** It is only a cloud, with softer edges than a word that has to be read. */
     drifts?: boolean;
+    /** How far the air below the header takes it apart when it gets there. */
+    thins?: number;
 };
 
-/** The box around all words of a heading. */
-const blockAround = (words: Spelling[]): Box => {
+/** How much of a word the wind has left standing. */
+const standing = ({ scatter }: Spelling) => 1 - scatter;
+
+/** The box around all words of a heading that can be seen. */
+const blockAround = (heading: Spelling[]): Box => {
+    const words = heading.filter((word) => standing(word) > 0);
+
     if (!words.length) return NOWHERE;
 
     const left = Math.min(...words.map(({ x }) => x));
@@ -550,8 +595,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             image: word.texels,
             width: word.columns,
             height: word.rows,
-            format: context.RG,
-            internalFormat: context.RG8,
+            format: context.RGB,
+            internalFormat: context.RGB8,
             unpackAlignment: 1,
             generateMipmaps: false,
             minFilter: gl.LINEAR,
@@ -578,6 +623,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uScatter: { value: 0 },
         uMelt: { value: 0 },
         uDrifts: { value: 0 },
+        uThins: { value: 0 },
     };
 
     const uniforms = {
@@ -648,13 +694,14 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         for (const spelling of words) {
             if (!isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, melts = 0, drifts = false } = spelling;
+            const { word, x, y, scale, scatter, melts = 0, drifts = false, thins = 0 } = spelling;
             wordUniforms.uWord.value = textureOf(word);
             wordUniforms.uPlace.value = [x, y, scale, word.size];
             wordUniforms.uSize.value = [word.columns, word.rows];
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uMelt.value = melts;
             wordUniforms.uDrifts.value = drifts ? 1 : 0;
+            wordUniforms.uThins.value = thins;
             renderer.render({ scene: quad, target: letters, sort: false, frustumCull: false });
         }
     };
@@ -690,7 +737,9 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uDisk.value = [sun.radius, sun.shown];
             uniforms.uMoon.value = [moon.x, moon.y, moon.strength];
             uniforms.uBlocks.value = Array.from({ length: BLOCKS }, (_, i) => centred(blockAround(headings[i] ?? [])));
-            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) => 1 - (headings[i]?.[0]?.scatter ?? 1));
+            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) =>
+                Math.max(0, ...(headings[i] ?? []).map(standing)),
+            );
             renderer.render({ scene: mesh });
         },
     };

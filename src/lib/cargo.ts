@@ -146,7 +146,9 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
             const share = played ? Math.min(1, actedFor(index)) : 0;
             const passed = away < 0 ? 1 + away : away;
             const travel = canvas.clientHeight * 0.62;
-            const left = Math.round(frame.x * scale) / scale;
+            // An odd number of pixels has half of one on each side of its middle.
+            const half = ((pixels[0]?.x ?? 0) % 1) * size;
+            const left = Math.round((frame.x + half) * scale) / scale - half;
             const top = Math.round(frame.top * scale) / scale;
             const gap = size >= 5 ? 1 : 0;
             let color = '';
