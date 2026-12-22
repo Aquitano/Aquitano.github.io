@@ -22,7 +22,7 @@
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import { carried, forgetBoxes, textBoxes, type Box } from '../lib/quiet';
-    import { createSky, skyColor, type Spelling } from '../lib/sky';
+    import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
     import { growTo } from '../lib/tagline';
@@ -293,17 +293,23 @@
             const delta = Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
 
-            const words = spellings.flat().map(({ word, x: left, y: top, scale, scatter }) => ({
-                x: left * cell,
-                y: top * cell,
-                width: word.width * scale * cell,
-                height: word.height * scale * cell,
-                holds: 1 - scatter,
-            }));
+            const words = spellings.flat().map((spelling) => {
+                const { word, x: left, y: top, scale, scatter } = spelling;
+                const ink = inkOf(spelling);
+
+                return {
+                    x: left * cell,
+                    y: top * cell,
+                    width: word.width * scale * cell,
+                    height: word.height * scale * cell,
+                    ink: { y: ink.y * cell, height: ink.height * cell },
+                    holds: 1 - scatter,
+                };
+            });
 
             hangBefore(words, delta);
 
-            const { x, y, radius, shown: seen, strength, behind, dusk, night, moon } = sunlight();
+            const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
             const state = {
                 seconds: still ? 20 : 20 + Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
@@ -323,6 +329,7 @@
                     shown: Math.round(seen * 64) / 64,
                     strength,
                     behind,
+                    reddened,
                 },
                 moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell), strength: moon.strength },
                 dusk,

@@ -136,6 +136,9 @@ const BLOCKS = 3;
 /** How many words a cloud can keep off while it comes apart. */
 const KEPT = 10;
 
+/** How many words the sun can be behind at once. */
+const VEILS = 6;
+
 const common = /* glsl */ `#version 300 es
 precision highp float;
 
@@ -304,11 +307,13 @@ uniform sampler2D uWords;
 uniform float uNight;
 uniform float uDusk;
 uniform vec4 uSun;
-// The radius of its disk, and how much of that shows
-uniform vec2 uDisk;
+// The radius of its disk, how much of that shows, and how far it has turned red behind the words
+uniform vec3 uDisk;
 uniform vec3 uMoon;
 uniform vec4 uBlocks[BLOCKS];
 uniform float uHolds[BLOCKS];
+// The words closest to the sun
+uniform vec4 uVeils[${VEILS}];
 
 vec4 words(vec2 cell) {
     return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
@@ -334,6 +339,15 @@ float besideWords(vec2 cell) {
         beside = max(beside, uHolds[i] * (1.0 - smoothstep(0.0, 60.0, frayed(cell, off))));
     }
     return beside;
+}
+
+// How red a sun that reaches behind the words is here: all of it between them, and less and less further away.
+float redness(vec2 cell) {
+    float off = 1000.0;
+    for (int i = 0; i < ${VEILS}; i++) {
+        off = min(off, length(max(abs(cell - uVeils[i].xy) - uVeils[i].zw, 0.0)));
+    }
+    return uDisk.z * (1.0 - smoothstep(0.2, 1.3, off / uDisk.x));
 }
 
 // How much of the last stretch towards the sun is behind letters. Every cell looks at another part of the disk, which
@@ -438,9 +452,13 @@ void main() {
 
     vec4 letter = words(cell);
     float marked = step(0.625, letter.a);
-    // Letters in front of the sun or the moon are dark, or they would be as bright as what is behind them.
+    // Letters in front of the moon or a yellow sun are dark, or they would be as bright as what is behind them. A sun
+    // that the visitor holds behind them is dark and red instead, and they stay as light as the rest of their word.
     float reads = step(0.65 + bayer(cell) * 0.2, letter.a * 2.0 - marked);
     float beforeSun = reads * letter.r * uSun.z * uDisk.y * (1.0 - smoothstep(0.92, 1.16, away / uDisk.x));
+    float red = redness(cell);
+    float backlit = beforeSun * red;
+    beforeSun *= 1.0 - red;
     float beforeMoon = reads * letter.r * uMoon.z * (1.0 - smoothstep(0.95, 1.4, toMoon / moonDisk));
 
     if (letter.r > 0.0) {
@@ -458,6 +476,7 @@ void main() {
         float lit = 13.9 + uDusk * 0.8 + facing * (2.0 + near) - under - near * 0.4;
         lit = clamp(lit, 11.2 - near * 1.4, 15.0) - uNight * 2.4;
         lit = mix(lit, 5.0 + facing, beforeMoon);
+        lit = min(15.0, lit + backlit * 1.3);
         shade = mix(shade, lit, letter.r);
         cloud = max(cloud, letter.r);
         grid = letter.b;
@@ -479,12 +498,19 @@ void main() {
         vec3 evening = mix(vec3(0.06, 0.10, 0.36), vec3(0.48, 0.34, 0.78), smoothstep(5.5, 10.0, level));
         evening = mix(evening, pink, smoothstep(0.24, 0.77, down));
         evening = mix(evening, gold, smoothstep(10.0, 14.0, level));
-        vec3 air = mix(rgb, evening, light * (1.0 - uDusk)) + vec3(0.46, 0.24, 0.02) * glow;
+        vec3 air = mix(rgb, evening, light * (1.0 - uDusk)) + mix(vec3(0.46, 0.24, 0.02), vec3(0.56, 0.10, 0.06), red) * glow;
 
         if (off < 1.0) {
             float height = (cell.y - uSun.y) / disk;
             vec3 face = mix(vec3(1.0, 1.0, 0.91), gold, step(bayer(cell), height + 0.5 + uDusk * 0.6));
             face = mix(face, amber, step(bayer(cell), height - 0.35 + uDusk * 0.9));
+            vec3 ember = mix(vec3(0.80, 0.20, 0.27), vec3(0.67, 0.13, 0.29), step(bayer(cell), height + 0.5));
+            ember = mix(ember, vec3(0.53, 0.09, 0.31), step(bayer(cell), height - 0.35));
+            // It goes through the colours of a sunset on the way.
+            float sets = floor(red * 3.0 + bayer(cell));
+            if (sets > 0.0) face = min(face, gold);
+            if (sets > 1.0) face = min(face, amber);
+            if (sets > 2.0) face = ember;
             // All of it dissolves at once near a text or the header, so that neither of them seems to cut it.
             air = mix(air, face, step(bayer(cell), uDisk.y));
         }
@@ -494,7 +520,8 @@ void main() {
         vec2 place = abs(mod(cell, 15.0) - 7.5);
         float star = max(0.0, sin(uTime * 4.0 + hash(tile) * 31.0)) * 3.8;
         if (min(place.x, place.y) < 0.5 && max(place.x, place.y) < star && hash(tile) < 0.26) {
-            air = mix(air, gold, light * (1.0 - smoothstep(1.2, 4.2, off)));
+            // Between letters they would look like one of them.
+            air = mix(air, gold, light * (1.0 - red) * (1.0 - smoothstep(1.2, 4.2, off)));
         }
 
         // Four steps from the shaded side to the lit one, dithered like the rest.
@@ -549,14 +576,19 @@ export type Spelling = {
 /** How much of a word the wind has left standing. */
 const standing = ({ scatter }: Spelling) => 1 - scatter;
 
-/** The box around the letters of a word, from the top of a "b" to the foot of a "p". */
-const inkOf = (spelling: Spelling | undefined): Box => {
-    if (!spelling) return NOWHERE;
+/** The box around the letters of a word. */
+export const inkOf = ({ word, x, y, scale }: Spelling): Box => ({
+    x,
+    y: y + word.ink.top * scale,
+    width: word.width * scale,
+    height: (word.ink.bottom - word.ink.top) * scale,
+});
 
-    const { word, x, y, scale } = spelling;
-    const size = word.size * scale;
+const closestTo = (sun: { x: number; y: number }, boxes: Box[]) => {
+    const away = ({ x, y, width, height }: Box) =>
+        Math.hypot(Math.max(x - sun.x, 0, sun.x - x - width), Math.max(y - sun.y, 0, sun.y - y - height));
 
-    return { x, y: y + size * 0.15, width: word.width * scale, height: size * 1.08 };
+    return boxes.toSorted((a, b) => away(a) - away(b));
 };
 
 /** The box around all words of a heading that can be seen. */
@@ -590,10 +622,18 @@ type SkyState = Light & {
     /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
     quiet: Box[];
     /**
-     * The sun's place and radius in cells. How much of its disk shows, how strong its light is and how far it is behind a
-     * heading go from 0 to 1.
+     * The sun's place and radius in cells. How much of its disk shows, how strong its light is, how far the evening has
+     * come because it is behind a heading, and how red it is there go from 0 to 1.
      */
-    sun: { x: number; y: number; radius: number; shown: number; strength: number; behind: number };
+    sun: {
+        x: number;
+        y: number;
+        radius: number;
+        shown: number;
+        strength: number;
+        behind: number;
+        reddened: number;
+    };
     moon: { x: number; y: number; strength: number };
 };
 
@@ -667,10 +707,11 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uNight: { value: 0 },
         uDusk: { value: 0 },
         uSun: { value: [0, 0, 0, 0] },
-        uDisk: { value: [1, 0] },
+        uDisk: { value: [1, 0, 0] },
         uMoon: { value: [0, 0, 0] },
         uBlocks: { value: [[0, 0, 0, 0]] },
         uHolds: { value: [0] },
+        uVeils: { value: [[0, 0, 0, 0]] },
     };
 
     const flat = { depthTest: false, depthWrite: false };
@@ -729,7 +770,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uDrifts.value = drifts ? 1 : 0;
             wordUniforms.uMarked.value = word.marked ? 1 : 0;
-            wordUniforms.uKept.value = Array.from({ length: KEPT }, (_, i) => centred(inkOf(keepsOff[i])));
+            const kept = keepsOff.map(inkOf);
+            wordUniforms.uKept.value = Array.from({ length: KEPT }, (_, i) => centred(kept[i] ?? NOWHERE));
             renderer.render({ scene: quad, target: letters, sort: false, frustumCull: false });
         }
     };
@@ -762,12 +804,14 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uNight.value = night;
             uniforms.uDusk.value = dusk;
             uniforms.uSun.value = [sun.x, sun.y, sun.strength, sun.behind];
-            uniforms.uDisk.value = [sun.radius, sun.shown];
+            uniforms.uDisk.value = [sun.radius, sun.shown, sun.reddened];
             uniforms.uMoon.value = [moon.x, moon.y, moon.strength];
             uniforms.uBlocks.value = Array.from({ length: BLOCKS }, (_, i) => centred(blockAround(headings[i] ?? [])));
             uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) =>
                 Math.max(0, ...(headings[i] ?? []).map(standing)),
             );
+            const veils = closestTo(sun, headings.flat().map(inkOf));
+            uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
             renderer.render({ scene: mesh });
         },
     };

@@ -60,19 +60,24 @@ const MOON = { rises: 0.72, stands: 0.545 };
 /** Share of the screen's width within which a word beside the sun already takes some of its light. */
 const TOUCHES = 0.07;
 
-/** A word of cloud in CSS pixels, and how much of it the wind has left standing. */
-type Veil = Box & { holds: number };
+/** How far the letters are from the middle of the sun when it begins to turn red and when it is all red, in its radius. */
+const REDDENS = { from: 1.35, to: 1.1 };
+
+/** A word of cloud in CSS pixels, the rows of it that its letters take up, and how much of it the wind has left standing. */
+type Veil = Box & { ink: Pick<Box, 'y' | 'height'>; holds: number };
 
 /** Seconds the sky takes to follow when the sun goes behind a word or comes out again. */
 const WARMS_IN = 0.7;
 
 let behind = 0;
 
+let reddened = 0;
+
 /** How far the sun was behind a word on the first screen, and how much of that is left on the way up. */
 const evening = { began: 0, ends: { from: 1.05, to: 1.45 } };
 
-/** How far the sun is behind one of the words, from 0 to 1. */
-const covered = (sun: Point, words: Veil[]) =>
+/** How far the sun is behind one of the words, from 0 to 1. It counts from where a word is `from` pixels away. */
+const covered = (sun: Point, words: Veil[], within: { from: number; to: number }) =>
     Math.max(
         0,
         ...words.map(({ x, y, width, height, holds }) => {
@@ -81,7 +86,7 @@ const covered = (sun: Point, words: Veil[]) =>
                 Math.max(y - sun.y, 0, sun.y - y - height),
             );
 
-            return eased(clamp01(1 - away / (window.innerWidth * TOUCHES))) * holds;
+            return eased(between(within, away)) * holds;
         }),
     );
 
@@ -203,10 +208,13 @@ const readLight = () => {
     const goal = { x: own.x, y: interpolate(own.y, window.innerHeight * OUT_OF_SIGHT, gone) };
     const sun = { x: goal.x + aside.x, y: goal.y + aside.y };
 
-    // The visitor's moon stands across from the sun. By itself it takes the place that the sun has left.
+    // The visitor's moon stands across from the sun, and never higher than where the sun rests, which is below the words.
+    // By itself it takes the place that the sun has left.
+    const moonrise = window.innerHeight * interpolate(MOON.rises, MOON.stands, night);
+
     const risen = {
         x: interpolate(rest.x, window.innerWidth - own.x, hold.share),
-        y: interpolate(rest.y, window.innerHeight * interpolate(MOON.rises, MOON.stands, night), hold.share),
+        y: interpolate(rest.y, Math.max(rest.y, moonrise), hold.share),
     };
 
     const seen = falls ? clamp01((1 - gone) * 4) : 1 - between(FADES, course);
@@ -221,6 +229,7 @@ const readLight = () => {
         shown: shownAt(sun),
         strength: hero ? seen * (1 - season.night) : 0,
         behind: behind * (1 - gone),
+        reddened,
         dusk: eased(between(SETS, low)) * (1 - Math.max(night, season.night) * 0.85) * held,
         night: Math.max(night, season.night),
         moon: {
@@ -268,7 +277,11 @@ export function hangBefore(words: Veil[], seconds: number) {
     const course = courseAt(window.scrollY);
     const falls = currentReading().time >= flight.burst;
     // The closing words rise past a sun that nobody holds, and one evening for that second would only flicker.
-    const near = covered(light, words) * (falls ? hold.share : 1);
+    const counts = falls ? hold.share : 1;
+    const near = covered(light, words, { from: window.innerWidth * TOUCHES, to: 0 }) * counts;
+    // A word can be read until the wind has taken about half of it.
+    const letters = words.map((word) => ({ ...word, ...word.ink, holds: clamp01(word.holds * 2) }));
+    reddened = covered(light, letters, { from: radius * REDDENS.from, to: radius * REDDENS.to }) * counts;
 
     if (course < 0.05) evening.began = near;
 

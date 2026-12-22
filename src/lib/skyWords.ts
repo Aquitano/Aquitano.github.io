@@ -146,6 +146,8 @@ export type Word = {
     y: number;
     width: number;
     height: number;
+    /** The first and last row that its letters take up, in cells from its corner. "things" reaches lower than "when". */
+    ink: { top: number; bottom: number };
     /** The font size in cells. */
     size: number;
     /** It catches the light of the sun more than the words around it. */
@@ -181,13 +183,29 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
         const near = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.03)));
         const wide = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.07)));
         const texels = new Uint8Array(columns * rows * 2);
+        const first = ink.findIndex((cover) => cover > 0.5);
+        const final = ink.findLastIndex((cover) => cover > 0.5);
 
         for (let i = 0; i < ink.length; i++) {
             texels[i * 2] = (ink[i] * 0.55 + soft[i] * 0.45) * 255;
             texels[i * 2 + 1] = (near[i] * 0.5 + wide[i] * 0.5) * 255;
         }
 
-        return { texels, columns, rows, x, y, width, height, size, marked };
+        return {
+            texels,
+            columns,
+            rows,
+            x,
+            y,
+            width,
+            height,
+            ink: {
+                top: Math.floor(first / columns) - WORDS_EDGE,
+                bottom: Math.floor(final / columns) + 1 - WORDS_EDGE,
+            },
+            size,
+            marked,
+        };
     });
 }
 
@@ -282,5 +300,16 @@ export function drawCloud(seed: number, width: number): Word {
         texels[i * 2 + 1] = clamp01(0.25 + dome * 0.5 + cloud * 1.3 - base * 0.4) * 255;
     }
 
-    return { texels, columns, rows, x: 0, y: 0, width, height, size: 80, marked: false };
+    return {
+        texels,
+        columns,
+        rows,
+        x: 0,
+        y: 0,
+        width,
+        height,
+        ink: { top: 0, bottom: height },
+        size: 80,
+        marked: false,
+    };
 }
