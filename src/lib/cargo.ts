@@ -1,4 +1,5 @@
 import type { Act } from './acts';
+import { bayer } from './balloon';
 import { gsap } from './gsap';
 import { isInside, type Box } from './quiet';
 
@@ -41,6 +42,20 @@ const ACT_SECONDS = 1.8;
 /** Loose pixels stay this far away from texts, in CSS pixels. */
 const CLEARANCE = 10;
 
+/** The pointer gives white this much of the colour of the sun, within so many CSS pixels. Darker colours take less. */
+const SUNSHINE = { color: [255, 206, 92], share: 0.7, reach: 130 };
+
+const inSunshine = (color: string) => {
+    const channels = (color.match(/\d+/g) ?? []).map(Number);
+    const brightness = channels.reduce((sum, own) => sum + own, 0) / 765;
+
+    const lit = channels.map((own, i) =>
+        Math.round(gsap.utils.interpolate(own, SUNSHINE.color[i], SUNSHINE.share * brightness ** 2)),
+    );
+
+    return `rgb(${lit.join(' ')})`;
+};
+
 const clamp01 = gsap.utils.clamp(0, 1);
 
 /**
@@ -80,6 +95,9 @@ export type Cast = {
 /** Where a picture hangs, in CSS pixels: the middle of its top edge and the room below it. */
 export type Frame = { x: number; top: number; width: number; height: number };
 
+/** What is around a picture: texts that loose pixels keep off, and the pointer, which shines on the picture. */
+export type Surroundings = { clearOf?: Box[]; pointer?: { x: number; y: number } };
+
 /** Draws the pictures the balloon carries. A picture comes together out of loose pixels and falls apart into them again. */
 export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
     const ctx = canvas.getContext('2d');
@@ -92,6 +110,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         fits,
         fromStars,
         rope: ropeColumn(art),
+        sunny: new Map(art.pixels.map(({ color }) => [color, inSunshine(color)])),
         first: Math.min(...art.pixels.map(({ y }) => y)),
         last: Math.max(...art.pixels.map(({ y }) => y)),
         loose: art.pixels.map(({ y }) => ({
@@ -140,8 +159,8 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         resize,
         clear: () => ctx.clearRect(0, 0, canvas.width, canvas.height),
         /** `away` is 0 where a picture hangs, down to -1 while it is still to come and up to 1 once it is gone. */
-        draw: (index: number, away: number, frame: Frame, clearOf: Box[] = []) => {
-            const { pixels, loose, act, fromStars, played } = pictures[index];
+        draw: (index: number, away: number, frame: Frame, { clearOf = [], pointer }: Surroundings = {}) => {
+            const { pixels, loose, act, fromStars, played, sunny } = pictures[index];
             const size = sizeIn(frame, index);
             const share = played ? Math.min(1, actedFor(index)) : 0;
             const passed = away < 0 ? 1 + away : away;
@@ -156,10 +175,6 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
             ctx.setTransform(scale, 0, 0, scale, 0, 0);
 
             for (const [i, pixel] of pixels.entries()) {
-                const seen = act(pixel, share);
-
-                if (!seen) continue;
-
                 const { lag, reach, drift, star } = loose[i];
                 const moved = away ? clamp01(passed * (1 + STRAGGLE) - lag * STRAGGLE) : 0;
                 const leaves = away < 0 ? 1 - moved : moved;
@@ -167,39 +182,45 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
 
                 if (off > 0.98) continue;
 
-                const home = { x: left + seen.x * size, y: top + seen.y * size };
-
-                const out = fromStars
-                    ? {
-                          x: (star.x * canvas.clientWidth - home.x) * off,
-                          y: (star.y * canvas.clientHeight - home.y) * off + Math.sin(off * Math.PI) * drift * 90,
-                      }
-                    : { x: drift * off * frame.width * 1.1, y: Math.sign(away) * off * reach * travel };
-
-                const x = home.x + out.x;
-                const y = home.y + out.y;
-
-                const isLoose = off > 0 || seen.y !== pixel.y;
-
-                if (isLoose && clearOf.some((box) => isInside(box, x, y, CLEARANCE))) continue;
-
                 const flying = Math.min(1, off * 5);
                 const side = size - gap + (2 - size + gap) * flying;
-                const next = off > 0.3 ? STAR : seen.color;
-
-                if (next !== color) ctx.fillStyle = color = next;
-
                 ctx.globalAlpha = 1 - off;
-                ctx.fillRect(x, y, side, side);
+
+                for (const seen of act(pixel, share)) {
+                    const home = { x: left + seen.x * size, y: top + seen.y * size };
+
+                    const out = fromStars
+                        ? {
+                              x: (star.x * canvas.clientWidth - home.x) * off,
+                              y: (star.y * canvas.clientHeight - home.y) * off + Math.sin(off * Math.PI) * drift * 90,
+                          }
+                        : { x: drift * off * frame.width * 1.1, y: Math.sign(away) * off * reach * travel };
+
+                    const x = home.x + out.x;
+                    const y = home.y + out.y;
+                    const isLoose = off > 0 || seen.y !== pixel.y;
+
+                    if (isLoose && clearOf.some((box) => isInside(box, x, y, CLEARANCE))) continue;
+
+                    const near = pointer ? 1 - Math.hypot(pointer.x - x, pointer.y - y) / SUNSHINE.reach : 0;
+                    const isSunny = near * 1.4 > bayer(Math.floor(pixel.x), pixel.y);
+                    const own = isSunny ? (sunny.get(seen.color) ?? seen.color) : seen.color;
+                    const next = off > 0.3 ? STAR : own;
+
+                    if (next !== color) ctx.fillStyle = color = next;
+
+                    ctx.fillRect(x, y, side, side);
+                }
             }
 
             ctx.globalAlpha = 1;
         },
+        /** Starts the act of a picture, unless it has had it: a picture that is back looks the way its act left it. */
         play: (index: number) => {
-            if (!isActing(index)) Object.assign(pictures[index], { played: true, began: performance.now() / 1000 });
+            if (!pictures[index].played)
+                Object.assign(pictures[index], { played: true, began: performance.now() / 1000 });
         },
         isActing: () => pictures.some((_, index) => isActing(index)),
-        hasPlayed: (index: number) => pictures[index].played,
         hang,
         /** The places for pictures that hang one below the other, as large as all of them fit into `room`, if they do. */
         stack: (indices: number[], room: Frame, gap: number): Frame[] => {
@@ -224,11 +245,9 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
             const share = played ? Math.min(1, actedFor(index)) : 0;
 
             // Pixels that are still on their way hold nothing.
-            const holds = rope.pixels.filter((pixel) => {
-                const seen = act(pixel, share);
-
-                return seen && Math.hypot(seen.x - pixel.x, seen.y - pixel.y) < 1;
-            });
+            const holds = rope.pixels.filter((pixel) =>
+                act(pixel, share).some((seen) => Math.hypot(seen.x - pixel.x, seen.y - pixel.y) < 1),
+            );
 
             const box: Box = {
                 x: frame.x - width / 2,

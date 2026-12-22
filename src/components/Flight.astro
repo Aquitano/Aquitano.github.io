@@ -134,6 +134,9 @@
 
     const GOES = { from: 0.32, to: 0.66 };
 
+    /** At this many CSS pixels per second a picture is gone before its act is over, so the act waits. */
+    const TOO_FAST = 500;
+
     /** A picture this far from its place is still too loose to be hidden by a cloud. */
     const HALF_THERE = 0.7;
 
@@ -194,7 +197,6 @@
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         /** The same for what hangs below it. */
         const towed = { x: 0, y: 0, vx: 0, vy: 0 };
-        const pointer = { x: -1, y: -1, moved: false };
         const crew = Array.from({ length: CREW_SIZE }, () => NaN);
         const claimText = document.createRange();
         claimText.selectNodeContents(claim);
@@ -212,6 +214,7 @@
         );
 
         let cargo: Cargo | undefined;
+        let pointer: Point | undefined;
         let rigAt: ((course: number) => Rig) | undefined;
         let held: { x: number; y: number; pointer: number } | undefined;
         let cell = 3;
@@ -432,8 +435,6 @@
             }
         };
 
-        let under = -1;
-
         /** The pictures that hang from the balloon, and those on their way there or just let go. */
         const drawCargo = (course: number, rig: Rig, probe: Point, pulled: Point) => {
             if (!cargo) return;
@@ -462,20 +463,14 @@
 
             const links = { x: 0, y: 0, width: columns * cell, height: header * cell };
 
-            for (const { index, away, frame } of all) cargo.draw(index, away, frame, [...covers, links]);
+            const surroundings = { clearOf: [...covers, links], pointer };
+
+            for (const { index, away, frame } of all) cargo.draw(index, away, frame, surroundings);
 
             const settled = nearest.share === 1 ? nearest.hung : [];
-            const pointed = settled.find(({ box }) => isInside(box, pointer.x, pointer.y));
+            const pointed = settled.find(({ box }) => pointer && isInside(box, pointer.x, pointer.y));
 
-            for (const { index } of settled) if (!cargo.hasPlayed(index)) cargo.play(index);
-
-            // Only the visitor's hand starts it again, not a picture that scrolls below a pointer at rest.
-            if (pointer.moved) {
-                if (pointed && pointed.index !== under) cargo.play(pointed.index);
-
-                under = pointed?.index ?? -1;
-                pointer.moved = false;
-            }
+            if (Math.abs(speed) < TOO_FAST) for (const { index } of settled) cargo.play(index);
 
             const linked = pointed ?? (settled.length === 1 ? settled[0] : undefined);
             spot.style.visibility = linked?.href ? 'visible' : 'hidden';
@@ -854,10 +849,12 @@
 
         window.addEventListener(
             'pointermove',
-            ({ clientX: x, clientY: y, pointerType }) =>
-                pointerType === 'mouse' && Object.assign(pointer, { x, y, moved: true }),
+            ({ clientX: x, clientY: y, pointerType }) => {
+                if (pointerType === 'mouse') pointer = { x, y };
+            },
             { passive: true },
         );
+        document.documentElement.addEventListener('pointerleave', () => (pointer = undefined));
 
         const bringCargo = async () => {
             const arts = await Promise.all(artImages.map(readArt));
