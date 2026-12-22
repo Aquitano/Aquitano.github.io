@@ -38,6 +38,9 @@ export const altitudes = records.map(({ altitude }) => altitude);
 
 export const packetAt = (index: number) => records[index];
 
+/** How many packets the probe had sent by a moment of the flight. */
+export const packetsBy = (time: number) => records.findLastIndex((record) => record.time <= time) + 1;
+
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
 /** Unix time of a UTC wall clock such as `12:18` or `12:18:14` on the day of the flight. */

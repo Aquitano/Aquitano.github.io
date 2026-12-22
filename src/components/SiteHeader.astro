@@ -11,7 +11,7 @@ const onFlight = Astro.url.pathname === '/';
 ---
 
 <header data-header class="fixed inset-x-0 top-0 z-50">
-    <div class="section-x flex h-(--header) items-center justify-between gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+    <div class="section-x flex h-(--header) items-center justify-between gap-2.5 sm:gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
         <a href="/#top" class="touch-target w-fit font-bold whitespace-nowrap">
             <span class="max-sm:hidden">{site.name}</span>
             <span class="sm:hidden" aria-hidden="true">
@@ -19,7 +19,7 @@ const onFlight = Astro.url.pathname === '/';
             </span>
             <span class="sr-only sm:hidden">{site.name}, home</span>
         </a>
-        <nav aria-label="Main navigation" class="flex items-center gap-4 md:gap-8">
+        <nav aria-label="Main navigation" class="flex items-center gap-2.5 sm:gap-4 md:gap-8">
             {NAV.map(({ label, href }) => (
                 <a
                     href={href}
@@ -37,14 +37,19 @@ const onFlight = Astro.url.pathname === '/';
                 class="readout touch-target cursor-pointer whitespace-nowrap lg:justify-self-end"
             >
                 <span class="sr-only">Flight plan. The balloon is at</span>
-                <span data-altitude class="font-bold">
-                    0.40 km
-                </span>
-                <span data-temperature class="max-lg:hidden">
-                    35 °C
-                </span>
-                <span data-pressure class="max-lg:hidden">
-                    974 hPa
+                <span class="readings">
+                    <span data-altitude class="font-bold">
+                        0.40 km
+                    </span>
+                    <span data-temperature class="max-lg:hidden">
+                        35 °C
+                    </span>
+                    <span data-pressure class="max-lg:hidden">
+                        974 hPa
+                    </span>
+                    <span data-packet-count class="packet-count">
+                        Packet 49
+                    </span>
                 </span>
                 <svg viewBox="0 0 9 6" aria-hidden="true">
                     <path d="M0 5h1v1H0zM1 4h1v2H1zM2 3h1v3H2zM3 2h1v4H3zM4 1h1v5H4zM5 0h1v6H5zM6 2h1v4H6zM7 4h1v2H7zM8 5h1v1H8z" />
@@ -63,6 +68,16 @@ const onFlight = Astro.url.pathname === '/';
         font-variant-numeric: tabular-nums;
     }
 
+    .readings {
+        display: flex;
+        gap: inherit;
+    }
+
+    /* The packets sent after the burst are orange everywhere on the page. This is a tint light enough to read. */
+    .packet-count[data-after-burst] {
+        color: #ffc79c;
+    }
+
     /* The altitude profile, which is what the button opens */
     .readout svg {
         width: 1.6875rem;
@@ -75,6 +90,19 @@ const onFlight = Astro.url.pathname === '/';
     @media (max-width: 1023px) {
         .readout {
             gap: 0.85rem;
+        }
+
+        .readings {
+            flex-direction: column;
+            gap: 0;
+            line-height: 1.2;
+            text-align: right;
+        }
+    }
+
+    @media (max-width: 349px) {
+        .readout svg {
+            display: none;
         }
     }
 
@@ -104,7 +132,7 @@ const onFlight = Astro.url.pathname === '/';
 
 <script>
     import { gsap } from '../lib/gsap';
-    import { currentReading, inKm } from '../lib/flight';
+    import { currentReading, flight, inKm, packetsBy } from '../lib/flight';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
@@ -126,7 +154,9 @@ const onFlight = Astro.url.pathname === '/';
 
     const pressure = document.querySelector('[data-pressure]');
 
-    if (altitude && temperature && pressure) {
+    const packets = document.querySelector('[data-packet-count]');
+
+    if (altitude && temperature && pressure && packets) {
         let shown = NaN;
 
         gsap.ticker.add(() => {
@@ -139,6 +169,8 @@ const onFlight = Astro.url.pathname === '/';
             altitude.textContent = inKm(reading.altitude);
             temperature.textContent = `${degrees < 0 ? '−' : ''}${Math.abs(degrees)} °C`;
             pressure.textContent = `${Math.round(reading.pressure)} hPa`;
+            packets.textContent = `Packet ${packetsBy(reading.time)}`;
+            packets.toggleAttribute('data-after-burst', reading.time > flight.burst);
         });
     }
 

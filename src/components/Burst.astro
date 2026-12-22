@@ -5,36 +5,44 @@ import Figure from './Figure.astro';
 ---
 
 <section id="burst" data-section="Burst" data-stop="Burst" data-apex class="burst">
-    {/* The balloon bursts when the page passes the first mark, and the altitude holds until the second. */}
-    <div data-utc={clockOf(flight.burst, 8)} class="mark" style="top: 90svh"></div>
-    <div data-utc="12:19" class="mark" style="top: 170svh"></div>
+    {/* The balloon bursts when the page passes the first mark. */}
+    <div data-utc={clockOf(flight.burst, 8)} class="mark" style="--at: 90svh; --still-at: 50svh"></div>
+    {/* Most of the packets came in between these two, so that stretch gets most of the scroll. */}
+    <div data-utc="12:22:53" class="mark" style="--at: 101svh; --still-at: 62svh"></div>
+    <div data-utc="12:34:36" class="mark" style="--at: 198svh; --still-at: 100svh"></div>
     <div data-pinned class="burst-stage section-x">
-        <div class="relative z-10 w-fit">
+        <div class="burst-body">
             <h2 class="sr-only">{(flight.ceiling / 1000).toFixed(2)} km</h2>
-            <div
-                data-packets
-                role="slider"
-                tabindex="0"
-                aria-label="Packets the probe sent"
-                aria-valuemin="1"
-                aria-valuemax={flight.packets}
-                aria-valuenow="1"
-                class="packets"
-            >
-                <Figure name="flight" />
+            <div class="reading">
+                <div
+                    data-packets
+                    role="slider"
+                    tabindex="0"
+                    aria-label="Packets the probe sent"
+                    aria-valuemin="1"
+                    aria-valuemax={flight.packets}
+                    aria-valuenow="1"
+                    class="packets"
+                >
+                    <Figure name="flight" />
+                </div>
+                {/* The reading takes the place of the legend, which keeps its height, so nothing below it moves. */}
+                <p data-quiet-sky data-packet-note class="note clear-of-lane">
+                    <span data-packet-legend>
+                        <i class="swatch"></i>
+                        One pixel is one of the {flight.packets} packets the probe sent.{' '}
+                        <span class="pointer-coarse:hidden noscript:hidden">Point at one to read it.</span>
+                        <span class="pointer-fine:hidden noscript:hidden">Tap one to read it.</span>
+                    </span>
+                    <span data-packet-reading class="font-bold text-fg"></span>
+                </p>
             </div>
-            {/* The reading takes the place of the legend, which keeps its height, so nothing below it moves. */}
-            <p data-quiet-sky data-packet-note class="note clear-of-lane">
-                <span data-packet-legend>
-                    <i class="swatch"></i>
-                    One pixel is one of the {flight.packets} packets the probe sent.{' '}
-                    <span class="pointer-coarse:hidden noscript:hidden">Point at one to read it.</span>
-                    <span class="pointer-fine:hidden noscript:hidden">Tap one to read it.</span>
-                </span>
-                <span data-packet-reading class="font-bold text-fg"></span>
+            {/* The second half of the first screen's sentence, word for word */}
+            <p data-quiet-sky data-aftermath class="proof display">
+                <span class="block">keep working</span> <span class="block">when things break.</span>
             </p>
             <div data-quiet-sky data-aftermath class="aftermath clear-of-lane">
-                <p class="mt-5 max-w-[25em] text-[clamp(1.25rem,2vw,1.75rem)] leading-snug font-bold tracking-[-0.015em]">
+                <p class="mt-6 max-w-[25em] text-[clamp(1.25rem,2vw,1.75rem)] leading-snug font-bold tracking-[-0.015em]">
                     The balloon broke here at {clockOf(flight.burst)} UTC. The probe kept working and sent{' '}
                     {flight.packetsAfterBurst} more packets<span class="noscript:hidden">, in orange</span>.
                 </p>
@@ -50,12 +58,13 @@ import Figure from './Figure.astro';
 <style>
     .burst {
         position: relative;
-        height: 230svh;
+        height: 240svh;
         scroll-margin-top: -28svh;
     }
 
     .mark {
         position: absolute;
+        top: var(--at);
     }
 
     .burst-stage {
@@ -65,6 +74,17 @@ import Figure from './Figure.astro';
         align-items: center;
         height: 100svh;
         padding-bottom: 12svh;
+    }
+
+    .burst-body {
+        position: relative;
+        z-index: 10;
+        width: fit-content;
+    }
+
+    .proof {
+        font-size: min(12.2vw, 17svh);
+        line-height: 0.94;
     }
 
     .packets {
@@ -118,17 +138,57 @@ import Figure from './Figure.astro';
         .note {
             max-width: 50vw;
         }
+
+        .proof {
+            font-size: min(7.8vw, 19svh);
+        }
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .burst-body {
+            display: grid;
+        }
+
+        .reading,
+        .proof {
+            grid-area: 1 / 1;
+        }
+
+        .proof {
+            align-self: center;
+            clip-path: inset(100% 0 -0.2em 0);
+        }
+
         .aftermath {
             opacity: 0;
-            transition: opacity 500ms 500ms;
+        }
+
+        /* The figure is gone at once, because the balloon's canvas draws its pieces. They take as long to come back. */
+        .reading {
+            transition: visibility 0s 500ms;
+        }
+
+        .burst[data-burst] .reading {
+            visibility: hidden;
+            transition: none;
+        }
+
+        /* Uncovered from the balloon's side at the speed at which the shock takes the figure apart */
+        .burst[data-burst] .proof {
+            clip-path: inset(0 0 -0.2em 0);
+            transition: clip-path 450ms linear 60ms;
         }
 
         .burst[data-burst] .aftermath,
         .aftermath:focus-within {
             opacity: 1;
+            transition: opacity 500ms 900ms;
+        }
+
+        @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+            .burst:not([data-burst]) .proof {
+                clip-path: inset(0 0 -0.2em 100%);
+            }
         }
     }
 
@@ -141,19 +201,31 @@ import Figure from './Figure.astro';
 
     @media (prefers-reduced-motion: reduce), (scripting: none) {
         .burst {
-            height: 100svh;
+            height: auto;
             scroll-margin-top: 0;
         }
 
+        .burst-stage {
+            position: relative;
+            height: auto;
+            min-height: 100svh;
+            padding-block: calc(var(--header) + 4svh) 36svh;
+        }
+
+        .proof {
+            margin-top: 2.5rem;
+        }
+
         .mark {
-            top: 50svh !important;
+            top: var(--still-at);
         }
     }
 
     /* The text about the burst stands above the balloon from the start. */
     @media (max-width: 1023px) and (orientation: portrait) and (prefers-reduced-motion: reduce) {
         .burst-stage > :global(.berth) {
-            top: 77svh;
+            top: auto;
+            bottom: 21svh;
             left: 48%;
             width: 42%;
         }
@@ -161,9 +233,9 @@ import Figure from './Figure.astro';
 </style>
 
 <script>
-    import { ScrollTrigger, gsap, prefersReducedMotion } from '../lib/gsap';
+    import { ScrollTrigger, prefersReducedMotion } from '../lib/gsap';
     import { createFigure } from '../lib/figure';
-    import { altitudes, clockOf, currentReading, flight, inKm, packetAt, pointAt } from '../lib/flight';
+    import { altitudes, clockOf, flight, inKm, packetAt, pointAt } from '../lib/flight';
     import { readArt } from '../lib/swarm';
 
     const HEIGHT = 30;
@@ -226,21 +298,12 @@ import Figure from './Figure.astro';
             figure.toggleAttribute('data-staged', true);
             pick = drawn.pick;
 
-            const still = prefersReducedMotion();
-
-            if (still) drawn.finish();
-            else ScrollTrigger.create({ trigger: figure, start: 'top 82%', once: true, onEnter: drawn.play });
-
-            let tinted = false;
-
-            gsap.ticker.add(() => {
-                const burstNow = still || currentReading().time >= flight.burst;
-
-                if (burstNow === tinted) return;
-
-                tinted = burstNow;
-                drawn.tint(burstNow ? flight.packetsAfterBurst : 0);
-            });
+            if (prefersReducedMotion()) {
+                drawn.finish();
+                drawn.tint(flight.packetsAfterBurst);
+            } else {
+                ScrollTrigger.create({ trigger: figure, start: 'top 82%', once: true, onEnter: drawn.play });
+            }
 
             slider.addEventListener('pointermove', ({ clientX, clientY }) => read(drawn.nearest(clientX, clientY)));
             slider.addEventListener('pointerdown', ({ clientX, clientY }) => read(drawn.nearest(clientX, clientY)));

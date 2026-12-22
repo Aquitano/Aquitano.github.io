@@ -147,7 +147,7 @@
 </style>
 
 <script>
-    import { gsap } from '../lib/gsap';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { flight, pointedTime, profile, scrollAt } from '../lib/flight';
     import { scrollToTarget } from '../lib/lenis';
     import { maxScroll, stopAt, stopsOnPage, type Stop } from '../lib/stops';
@@ -170,7 +170,10 @@
 
     const labels = rail?.querySelector<HTMLElement>('[data-rail-labels]');
 
-    if (rail && canvas && ctx && marker && labels) {
+    const apex = document.querySelector('[data-apex]');
+
+    if (rail && canvas && ctx && marker && labels && apex) {
+        const still = prefersReducedMotion();
         let stops: Stop[] = [];
         let widths: number[] = [];
         let cell = 3;
@@ -227,11 +230,14 @@
             shown = '';
         };
 
-        const draw = (flown: number) => {
+        /** The burst takes the way up with it, and what the probe still sends draws the way down in orange. */
+        const draw = (flown: number, broken: boolean) => {
+            const burstRow = Math.round((scrollAt(flight.burst) / maxScroll()) * canvas.height);
+            const from = broken && !still && !rail.hasAttribute('data-open') ? burstRow : 0;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#fff';
 
-            for (let row = 0; row < canvas.height; row++) {
+            for (let row = from; row < canvas.height; row++) {
+                ctx.fillStyle = broken && row >= burstRow && row <= flown ? '#ff8a4c' : '#fff';
                 const width = widths[row];
                 const passed = row <= flown;
                 const step = Math.max(1, Math.abs(width - (widths[row - 1] ?? width)));
@@ -248,13 +254,14 @@
         const sync = () => {
             const share = Math.min(1, window.scrollY / maxScroll());
             const pointed = pointedTime();
-            const key = `${share} ${pointed ?? ''}`;
+            const broken = apex.hasAttribute('data-burst');
+            const key = `${share} ${pointed ?? ''} ${broken} ${rail.hasAttribute('data-open')}`;
 
             if (key === shown || !widths.length) return;
 
             shown = key;
             rail.toggleAttribute('data-under-way', window.scrollY > window.innerHeight * 0.4);
-            draw(Math.min(canvas.height - 1, Math.round(share * canvas.height)));
+            draw(Math.min(canvas.height - 1, Math.round(share * canvas.height)), broken);
 
             // While a visitor reads a packet the marker shows where on the flight that packet was sent.
             const marked = pointed === undefined ? share : scrollAt(pointed) / maxScroll();

@@ -132,10 +132,11 @@
         const horizonAt = (km: number, time: number) => {
             const ceiling = flight.ceiling / 1000;
 
-            if (apex && time >= flight.burst) {
-                const passed = Math.max(0, window.innerHeight - apex.getBoundingClientRect().bottom);
+            if (apex && (still || time >= flight.burst)) {
+                const passed = window.innerHeight - apex.getBoundingClientRect().bottom;
 
-                return rows * 0.27 + passed / cell;
+                // Without motion the stop can be taller than the screen, and the Earth stays below its text.
+                return rows * 0.27 + (still ? passed : Math.max(0, passed)) / cell;
             }
 
             return rows * (0.27 - (1 - clamp01((km - 36.5) / (ceiling - 36.5))) * 0.75);

@@ -45,7 +45,8 @@
 <script>
     import { coursePlaces, courseAt, screenTop, sinkOf, type Place } from '../lib/course';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { currentReading, flight, readingAt, readingAtScroll, scrollAt } from '../lib/flight';
+    import { currentReading, flight, packetAt, packetsBy, readingAt, readingAtScroll, scrollAt } from '../lib/flight';
+    import { DEBRIS_SECONDS, crumble, drawDebris, type Piece } from '../lib/debris';
     import { isWide } from '../lib/layout';
     import {
         isCaught,
@@ -103,6 +104,9 @@
     /** Seconds after the burst at which the parachute starts to open, how long it takes, and how long the fall. */
     const CHUTE = { from: 0.4, opens: 0.35, falls: 1.1 };
 
+    /** Seconds after the burst at which it is shown without motion. */
+    const STILL_BURST = 0.4;
+
     const CARGO = { stop: 'itestra', crates: 10, dropped: 4, across: 2, dropsAfter: 0.9 };
 
     const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
@@ -110,12 +114,24 @@
     /** Share of the way to the next stop at which the scraps of the burst are left behind. */
     const LEAVES_SCRAPS = 0.55;
 
+    /** What the burst breaks apart, and the size of the pieces in cells. */
+    const BREAKS = [
+        { selector: '[data-apex] [data-figure] canvas', size: 2 },
+        { selector: '[data-rail-profile]', size: 1 },
+    ];
+
+    /** Seconds the pieces take to find back together when the page scrolls back up. */
+    const MENDS = 0.5;
+
     const FRAMES_PER_SECOND = 24;
 
     const GROUND_PRESSURE = readingAt(0).pressure;
 
     /** On a narrow screen the probe swings less, so that it stays out of the text. */
     const widestSwing = () => (isWide() ? 0.8 : 0.4);
+
+    /** The share of a narrow screen that the text leaves free. */
+    const lane = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lane')) / 100;
 
     const stopOf = (id: string) => coursePlaces().findIndex(({ el }) => el.id === id);
 
@@ -156,6 +172,9 @@
         let rows = 1;
         let burstAt: number | undefined;
         let mendedAt = -Infinity;
+        let pieces: Piece[] = [];
+        /** Where the parachute was at each packet after the burst, by the packet's number. */
+        const sent = new Map<number, { x: number; y: number }>();
         let flybyAt: number | undefined;
         let landing: Landing | undefined;
         let landedAt = 0;
@@ -170,6 +189,7 @@
             columns = canvas.width = Math.ceil(canvas.clientWidth / cell);
             rows = canvas.height = Math.ceil(canvas.clientHeight / cell);
             shown = '';
+            sent.clear();
 
             // A phone resizes the page whenever its address bar moves, which should not end a landing.
             if (columns !== before) landing = undefined;
@@ -229,7 +249,13 @@
             // The parachute opens where the probe hung below the balloon.
             const hung = y + envelopeDrop(radius) + SHORT_ROPE - CANOPY_LINES;
 
-            return { x, y: index === burstStop() ? Math.min(hung, rows * 0.62) : y, radius: CANOPY_RADIUS };
+            if (index !== burstStop()) return { x, y, radius: CANOPY_RADIUS };
+
+            return {
+                x: isWide() ? x : columns * (1 - lane() / 2),
+                y: Math.min(hung, rows * 0.62),
+                radius: CANOPY_RADIUS,
+            };
         };
 
         /** How much room a body takes up around its middle, together with what hangs below it. */
@@ -291,8 +317,7 @@
         /** On a narrow screen every text passes the balloon, which draws back into its lane until it has gone by. */
         const makeWay = (index: number, body: Body, falling: boolean): Body => {
             const { up, down } = roomFor(body.radius, falling);
-            const lane = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lane')) / 100;
-            const inLane = Math.min(body.radius, (columns * lane) / 2 - 2);
+            const inLane = Math.min(body.radius, (columns * lane()) / 2 - 2);
 
             const near = coursePlaces()
                 .slice(Math.max(1, index - 1), index + 2)
@@ -453,6 +478,8 @@
 
             if (course < 1 && ground < rows + 12) drawLaunchCrew(paint, Math.round(restingAt(0, false).x), ground);
 
+            if (seconds - mendedAt < MENDS) drawDebris(fill, pieces, MENDS - (seconds - mendedAt));
+
             drawFlyby(course, seconds);
             drawBalloon(body, probe);
             drawCargo(course, body, probe, seconds);
@@ -524,8 +551,42 @@
             showNote(true, false);
         };
 
+        /** Every packet the probe sends on its way down rises out of its parachute and stays where it is in the sky. */
+        const drawSent = ({ x, y }: Body) => {
+            const crown = { x, y: y - CANOPY_HEIGHT - 3 };
+            const count = packetsBy(currentReading().time);
+
+            for (let number = flight.packets; number > flight.packets - flight.packetsAfterBurst; number--) {
+                if (number > count) {
+                    sent.delete(number);
+
+                    continue;
+                }
+
+                const from = sent.get(number) ?? crown;
+                const top = from.y - (window.scrollY - scrollAt(packetAt(number - 1).time)) / cell;
+                sent.set(number, from);
+
+                if (top < -4) break;
+
+                const size = number === count ? 3 : 2;
+                fillBehind(from.x - 1, top, size, size, number === count ? '#ffe0bf' : '#ff8a4c');
+            }
+        };
+
         const fall = (course: number, seconds: number, delta: number) => {
-            burstAt ??= Math.abs(course - burstStop()) < 0.5 ? seconds : -Infinity;
+            if (burstAt === undefined) {
+                const seen = Math.abs(course - burstStop()) < 0.5;
+                const { x, y } = restingAt(burstStop(), false);
+                burstAt = seen ? seconds : -Infinity;
+                pieces = seen
+                    ? BREAKS.flatMap(({ selector, size }) => {
+                          const source = document.querySelector<HTMLCanvasElement>(selector);
+
+                          return source ? crumble(source, cell, size, { x, y }) : [];
+                      })
+                    : [];
+            }
 
             if (course - burstStop() > LEAVES_SCRAPS) burstAt = -Infinity;
 
@@ -537,6 +598,8 @@
             if (landing && ground > rows + 60) reset();
 
             if (!landing && atField) landing = startLanding(columns, pose.x, ground - pose.y - CANOPY_LINES);
+
+            drawSent(pose);
 
             if (landing?.steered) {
                 const inTheAir = landing.missed === undefined;
@@ -574,7 +637,7 @@
             }
 
             // It drops until the canopy fills, and then the scroll takes over.
-            const start = restingAt(burstStop(), true);
+            const start = { ...restingAt(burstStop(), true), x: restingAt(burstStop(), false).x };
             const dropped = smooth(clamp01(age / CHUTE.falls));
 
             const body = {
@@ -584,6 +647,8 @@
             };
 
             const probe = hang(body, CANOPY_LINES, delta, widestSwing());
+
+            if (age < DEBRIS_SECONDS) drawDebris(age < 0.6 ? fill : fillBehind, pieces, age);
 
             if (age < SHARD_SECONDS) {
                 const whole = restingAt(burstStop(), false);
@@ -597,7 +662,7 @@
             grabbed = body;
         };
 
-        /** Without motion the balloon stands beside every stop and scrolls along with it. */
+        /** Without motion the balloon stands beside every stop and scrolls along with it, and breaks beside its own. */
         const stand = () => {
             const ground = field.getBoundingClientRect().bottom / cell - 36;
             const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
@@ -613,6 +678,13 @@
                 const falling = i > burstStop();
                 const body = bodyAt(i, falling, readingAtScroll(place.top).pressure);
                 body.y += away;
+
+                if (i === burstStop()) {
+                    drawShards(fillBehind, shards, body, STILL_BURST);
+                    drawParachute(body.x, body.y, { x: body.x, y: body.y + CANOPY_LINES });
+
+                    continue;
+                }
 
                 if (falling) {
                     drawParachute(body.x, body.y, { x: body.x, y: body.y + CANOPY_LINES });
@@ -642,7 +714,8 @@
                 pull.vx ||
                 pull.vy ||
                 landing?.steered ||
-                (burstAt !== undefined && seconds - burstAt < SHARD_SECONDS);
+                seconds - mendedAt < MENDS ||
+                (burstAt !== undefined && seconds - burstAt < DEBRIS_SECONDS);
 
             const key = `${window.scrollY} ${lively ? seconds : time}`;
 
