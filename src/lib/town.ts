@@ -1,0 +1,139 @@
+import { DUSK, RAMP } from './sky';
+
+type Rgb = [number, number, number];
+
+const toRgb = (hex: string): Rgb => [
+    parseInt(hex.slice(1, 3), 16),
+    parseInt(hex.slice(3, 5), 16),
+    parseInt(hex.slice(5, 7), 16),
+];
+
+/** The colour of every window pane in src/assets/land/land-town.png. */
+const PANE = '51,70,124';
+
+const LIT = ['#fff0ae', '#ffd76a', '#ffb84d'].map(toRgb);
+
+/** Each step of the light pulls the drawing's own colours towards the sky's, by how bright they are. */
+const TINTS = {
+    dusk: { ramp: DUSK.map(toRgb), keeps: 0.5, dims: 0.86, brightest: 14 },
+    night: { ramp: RAMP.map(toRgb), keeps: 0.34, dims: 0.4, brightest: 6 },
+};
+
+type Tint = (typeof TINTS)[keyof typeof TINTS];
+
+const tinted = ([red, green, blue]: Rgb, { ramp, keeps, dims, brightest }: Tint): Rgb => {
+    const light = (red * 0.3 + green * 0.59 + blue * 0.11) / 255;
+    const sky = ramp[Math.round(light * brightest)];
+    const channel = (own: number, i: number) => own * dims * keeps + sky[i] * (1 - keeps);
+
+    return [channel(red, 0), channel(green, 1), channel(blue, 2)];
+};
+
+type Sheet = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
+
+/** A canvas that lies over a drawing, pixel for pixel. */
+const sheetOver = (image: HTMLImageElement): Sheet | undefined => {
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.className = 'land-sheet pixels';
+    canvas.setAttribute('aria-hidden', 'true');
+    const ctx = canvas.getContext('2d');
+
+    if (!ctx) return undefined;
+
+    image.parentElement?.append(canvas);
+
+    return { canvas, ctx };
+};
+
+/** Copies the drawing with every colour changed. */
+const repaint = ({ ctx }: Sheet, pixels: ImageData, tint: Tint) => {
+    const { width, height } = pixels;
+    const copy = ctx.createImageData(width, height);
+    const known = new Map<number, Rgb>();
+
+    for (let i = 0; i < pixels.data.length; i += 4) {
+        const [red, green, blue, alpha] = pixels.data.subarray(i, i + 4);
+        const key = (red << 16) | (green << 8) | blue;
+        const color = known.get(key) ?? tinted([red, green, blue], tint);
+        known.set(key, color);
+        copy.data.set([...color, alpha], i);
+    }
+
+    ctx.putImageData(copy, 0, 0);
+};
+
+type Pane = { cells: { x: number; y: number }[]; from: number };
+
+/** The windows of the town, each a patch of pane-coloured pixels that touch, and how dark it gets before its light goes on. */
+const findPanes = ({ data, width, height }: ImageData): Pane[] => {
+    const left = new Set<number>();
+
+    for (let i = 0; i < width * height; i++) {
+        if (data.subarray(i * 4, i * 4 + 3).join(',') === PANE) left.add(i);
+    }
+
+    const panes: Pane[] = [];
+
+    for (const start of left) {
+        const open = [start];
+        const cells: Pane['cells'] = [];
+        left.delete(start);
+
+        while (open.length) {
+            const i = open.pop() ?? 0;
+            cells.push({ x: i % width, y: Math.floor(i / width) });
+
+            for (const next of [i - 1, i + 1, i - width, i + width]) {
+                if (left.delete(next)) open.push(next);
+            }
+        }
+
+        // One in eight stays dark. Nobody is home.
+        panes.push({ cells, from: Math.random() < 0.13 ? Infinity : 0.3 + Math.random() * 0.62 });
+    }
+
+    return panes;
+};
+
+/** Paints a strip of landscape for the evening and the night. The returned function shows as much of both as it is told. */
+export async function createLand(image: HTMLImageElement) {
+    await image.decode();
+    const dusk = sheetOver(image);
+    const night = sheetOver(image);
+    const windows = sheetOver(image);
+
+    if (!dusk || !night || !windows) return undefined;
+
+    dusk.ctx.drawImage(image, 0, 0);
+    const pixels = dusk.ctx.getImageData(0, 0, image.naturalWidth, image.naturalHeight);
+    repaint(dusk, pixels, TINTS.dusk);
+    repaint(night, pixels, TINTS.night);
+    const panes = findPanes(pixels);
+    let lit = '';
+
+    return (light: { dusk: number; night: number }) => {
+        dusk.canvas.style.opacity = light.dusk.toFixed(3);
+        night.canvas.style.opacity = light.night.toFixed(3);
+
+        const evening = Math.max(light.dusk * 0.8, light.night * 1.1);
+        const on = panes.filter(({ from }) => evening > from);
+        const key = String(on.length);
+
+        if (key === lit) return;
+
+        lit = key;
+        windows.ctx.clearRect(0, 0, windows.canvas.width, windows.canvas.height);
+
+        for (const { cells } of on) {
+            const top = Math.min(...cells.map(({ y }) => y));
+
+            for (const { x, y } of cells) {
+                const [red, green, blue] = LIT[Math.min(LIT.length - 1, y - top)];
+                windows.ctx.fillStyle = `rgb(${red} ${green} ${blue})`;
+                windows.ctx.fillRect(x, y, 1, 1);
+            }
+        }
+    };
+}

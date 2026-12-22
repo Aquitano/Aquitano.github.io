@@ -1,18 +1,13 @@
----
-import Berth from './Berth.astro';
----
-
 <section id="stack" data-section="Stack" data-stop="My own cloud" data-utc="12:58" class="section-x home">
-    <div class="clear-of-lane relative z-10">
+    <div class="beside-descent relative z-10">
         <h2 data-sky-words class="cloud display">
             <span class="cloud-word">My</span> <span class="cloud-word">own</span> <span class="cloud-word">cloud</span>
         </h2>
-        <p data-quiet-sky class="mt-6 max-w-[33rem] text-lg leading-relaxed md:mt-8 md:text-xl md:leading-relaxed">
+        <p data-quiet-sky class="stop-body mt-6 md:mt-8">
             At home I run my own servers on NixOS and Proxmox, behind Traefik and WireGuard, and set them up with
             Ansible.
         </p>
     </div>
-    <Berth zoom={1} />
 </section>
 
 <style>

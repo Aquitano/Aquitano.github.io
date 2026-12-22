@@ -1,0 +1,768 @@
+<canvas data-cargo class="cargo" aria-hidden="true"></canvas>
+<canvas data-balloon class="balloon pixels" aria-hidden="true"></canvas>
+<span data-axis class="axis" aria-hidden="true"></span>
+{/* Lies over the picture that hangs from the balloon right now. The text beside it has the same link. */}
+<a data-cargo-spot class="spot" tabindex="-1" aria-hidden="true"></a>
+<button
+    data-grip
+    type="button"
+    class="grip"
+    aria-label="The balloon. Push it with the left and right arrow keys."
+></button>
+
+<style>
+    canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100lvh;
+        pointer-events: none;
+    }
+
+    .cargo {
+        z-index: 4;
+    }
+
+    .balloon {
+        z-index: 5;
+    }
+
+    /* Tells the script how tall the screen is with a phone's address bar on it, and which line the balloon keeps to. */
+    .axis {
+        position: fixed;
+        top: 0;
+        left: var(--axis);
+        height: 100svh;
+    }
+
+    .spot,
+    .grip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 8;
+        display: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .grip {
+        z-index: 9;
+        cursor: grab;
+        border-radius: 50%;
+        touch-action: pan-y;
+        user-select: none;
+    }
+
+    .grip:active {
+        cursor: grabbing;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .spot,
+        .grip {
+            display: block;
+        }
+    }
+</style>
+
+<script>
+    import { actFor, shaded } from '../lib/acts';
+    import {
+        CANOPY_RADIUS,
+        CREW_SIZE,
+        PLANE_LENGTH,
+        PROBE_CLOSE_SIZE,
+        SHARD_SECONDS,
+        bayer,
+        drawCanopy,
+        drawConfetti,
+        drawFallenCanopy,
+        drawLaunchCrew,
+        drawLine,
+        drawPerson,
+        drawPlane,
+        drawProbe,
+        drawProbeClose,
+        drawReceiver,
+        drawShards,
+        envelope,
+        envelopeDrop,
+        makeShards,
+    } from '../lib/balloon';
+    import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
+    import { createCargo, readArt, type Cargo, type Frame } from '../lib/cargo';
+    import { courseAt, coursePlaces } from '../lib/course';
+    import { currentReading, flight, scrollAt } from '../lib/flight';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { isWide } from '../lib/layout';
+    import { letTextsPass } from '../lib/passing';
+    import { createPendulum } from '../lib/pendulum';
+    import { isInside, textBoxes, type Box } from '../lib/quiet';
+    import { MOVES, PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
+    import { maxScroll } from '../lib/stops';
+
+    type Point = { x: number; y: number };
+
+    const FRAMES_PER_SECOND = 24;
+
+    const CANOPY_LINES = 26;
+
+    /** Cells from the bottom of the field's drawing up to where people stand in the wheat. */
+    const WHEAT = 36;
+
+    /** Seconds after the burst at which it is shown without motion. */
+    const STILL_BURST = 0.4;
+
+    const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
+
+    const PING_SECONDS = 2.4;
+
+    /** Cells per second that the crew runs, and where each of them stops beside the probe. */
+    const RUN = 42;
+
+    const BESIDE = [-25, -13, 14];
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-balloon]');
+
+    const hold = document.querySelector<HTMLCanvasElement>('[data-cargo]');
+
+    const axis = document.querySelector<HTMLElement>('[data-axis]');
+
+    const spot = document.querySelector<HTMLAnchorElement>('[data-cargo-spot]');
+
+    const grip = document.querySelector<HTMLButtonElement>('[data-grip]');
+
+    const ctx = canvas?.getContext('2d');
+
+    const meadow = document.querySelector<HTMLElement>('[data-meadow]');
+
+    const apex = document.querySelector<HTMLElement>('[data-apex]');
+
+    const proof = document.querySelector<HTMLElement>('[data-proof]');
+
+    const field = document.querySelector<HTMLElement>('[data-field]');
+
+    if (canvas && hold && axis && spot && grip && ctx && meadow && apex && proof && field) {
+        const still = prefersReducedMotion();
+        const { clamp, interpolate } = gsap.utils;
+        const clamp01 = clamp(0, 1);
+        const smooth = gsap.parseEase('sine.inOut');
+        const shards = makeShards(150);
+        const hang = createPendulum();
+        /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
+        const pull = { x: 0, y: 0, vx: 0, vy: 0 };
+        const pointer = { x: -1, y: -1 };
+        const crew = Array.from({ length: CREW_SIZE }, () => NaN);
+
+        const artImages = [...document.querySelectorAll<HTMLImageElement>('[data-cargo-art]')];
+        const carriers = artImages.map((image) => image.closest<HTMLElement>('[data-stop]'));
+
+        let cargo: Cargo | undefined;
+        let rigAt: ((course: number) => Rig) | undefined;
+        let held: { x: number; y: number; pointer: number } | undefined;
+        let cell = 3;
+        let columns = 1;
+        let rows = 1;
+        let axisAt = 0;
+        let header = 0;
+        let flybyAt: number | undefined;
+        let landedAt: number | undefined;
+        let partyAt = -Infinity;
+        let lead = 0;
+        let shown = '';
+        let covers: Box[] = [];
+        let grabbed = { x: 0, y: 0, radius: 0 };
+
+        const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
+
+        const resize = () => {
+            cell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
+            columns = canvas.width = Math.ceil(document.documentElement.clientWidth / cell);
+            canvas.style.width = `${columns * cell}px`;
+            canvas.height = Math.ceil(hold.clientHeight / cell);
+            canvas.style.height = `${canvas.height * cell}px`;
+            const line = axis.getBoundingClientRect();
+            rows = line.height / cell;
+            axisAt = line.left / cell;
+            header = (document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64) / cell;
+            rigAt = undefined;
+            scraps = undefined;
+            cargo?.resize();
+            shown = '';
+        };
+
+        const pathNow = () =>
+            (rigAt ??= flightPath({ axis: axisAt, columns, rows, header, wide: isWide() }, burstStop()));
+
+        const fill = (x: number, y: number, width: number, height: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), width, height);
+        };
+
+        const paint = (x: number, y: number, color: string) => fill(x, y, 1, 1, color);
+
+        const isCovered = (x: number, y: number) =>
+            covers.some((box) => isInside(box, (x + 0.5) * cell, (y + 0.5) * cell, cell * 3));
+
+        /** Draws scenery, which goes behind texts by leaving out whatever would touch them. */
+        const fillBehind = (x: number, y: number, width: number, height: number, color: string) =>
+            isCovered(x + width / 2, y + height / 2) || fill(x, y, width, height, color);
+
+        const paintBehind = (x: number, y: number, color: string) => fillBehind(x, y, 1, 1, color);
+
+        const closeUp = document.createElement('canvas');
+        closeUp.width = PROBE_CLOSE_SIZE.width;
+        closeUp.height = PROBE_CLOSE_SIZE.height;
+
+        const paintCloseUp = (sends: boolean) => {
+            const near = closeUp.getContext('2d');
+
+            if (!near) return;
+
+            const dot = (x: number, y: number, color: string) => {
+                near.fillStyle = color;
+                near.fillRect(x, y, 1, 1);
+            };
+
+            drawProbeClose(dot, PROBE_CLOSE_SIZE.width / 2, 0, sends);
+        };
+
+        paintCloseUp(false);
+
+        /** The probe on its rope, `near` of the way to the size it has from close up. Returns where its box ends. */
+        const drawPayload = ({ x, y }: Point, near: number) => {
+            if (near < 0.05) {
+                drawProbe(paint, x, y + PROBE_HEIGHT - 1);
+
+                return;
+            }
+
+            const size = interpolate(8 / PROBE_CLOSE_SIZE.width, 1, near);
+            const width = Math.round(PROBE_CLOSE_SIZE.width * size);
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(
+                closeUp,
+                Math.round(x - width / 2),
+                Math.round(y),
+                width,
+                Math.round(PROBE_CLOSE_SIZE.height * size),
+            );
+        };
+
+        /** A packet leaves the antenna every couple of seconds. */
+        const drawPing = ({ x, y }: Point, seconds: number) => {
+            const age = (seconds % PING_SECONDS) / PING_SECONDS;
+            const tip = { x: Math.round(x), y: Math.round(y) + PROBE_CLOSE_SIZE.height };
+
+            for (const lag of [0, 0.12, 0.24]) {
+                const share = clamp01((age - lag) / 0.62);
+
+                if (share === 0 || share === 1) continue;
+
+                const reach = 4 + share * 30;
+
+                for (let i = 0; i <= reach * 3; i++) {
+                    const turn = Math.PI * (0.16 + (0.68 * i) / (reach * 3));
+                    const at = { x: tip.x + Math.cos(turn) * reach, y: tip.y + Math.sin(turn) * reach };
+
+                    if (bayer(Math.round(at.x), Math.round(at.y)) > share) paint(at.x, at.y, '#ffd76a');
+                }
+            }
+        };
+
+        const drawBalloon = ({ x, y, radius }: Omit<Rig, 'rope'>, knot: Point) => {
+            drawLine(paint, x, y + envelopeDrop(radius), knot.x, knot.y, '#e8eeff');
+            ctx.drawImage(envelope(radius), Math.round(x - radius), Math.round(y - radius));
+        };
+
+        const drawParachute = ({ x, y }: Point, probe: Point, open: number) => {
+            for (const side of [-12, -5, 5, 12]) drawLine(paint, x + side * open, y, probe.x, probe.y, '#aebbe0');
+
+            drawCanopy(paint, Math.round(x), Math.round(y), open);
+            drawProbe(paint, probe.x, probe.y + PROBE_HEIGHT - 1);
+        };
+
+        /** Thin lines of air. They only show at speed, and rush the way the scenery does. */
+        const drawSpeed = (speed: number, falling: boolean) => {
+            const strength = clamp01((Math.abs(speed) - 1400) / 4200);
+
+            if (strength === 0) return;
+
+            for (let i = 0; i < 34; i++) {
+                const x = (i * 0.618034 * columns) % columns;
+                const length = 5 + strength * (16 + (i % 5) * 9);
+                const travel = (window.scrollY / cell) * (0.9 + (i % 4) * 0.3) * (falling ? -1 : 1);
+                const y = ((((i * 0.381966 * rows + travel) % rows) + rows) % rows) - length / 2;
+
+                if (bayer(i, i * 3) < strength) fillBehind(x, y, 1, Math.round(length), 'rgb(255 255 255 / 0.4)');
+            }
+        };
+
+        /** An airliner crosses at the height airliners fly at. */
+        const drawFlyby = (course: number, seconds: number) => {
+            const passed = course - coursePlaces().findIndex(({ el }) => el.id === FLYBY.stop);
+
+            if (Math.abs(passed) > 0.7) flybyAt = undefined;
+            else if (Math.abs(passed) < 0.3) flybyAt ??= seconds;
+
+            if (flybyAt === undefined) return;
+
+            const age = seconds - flybyAt;
+            const nose = (age / FLYBY.seconds) * (columns + PLANE_LENGTH);
+            const fade = 1 - clamp01((age - FLYBY.seconds) / FLYBY.fade);
+
+            if (fade > 0) drawPlane(paintBehind, nose, Math.round(rows * (0.86 + passed * 0.8)), columns, fade);
+        };
+
+        /** The balloon floats back to its place once nobody holds it. */
+        const settle = (seconds: number) => {
+            if (held) return;
+
+            const dt = Math.min(seconds, 0.04);
+            pull.vx += (-pull.x * 14 - pull.vx * 2.6) * dt;
+            pull.vy += (-pull.y * 14 - pull.vy * 2.6) * dt;
+            pull.x += pull.vx * dt;
+            pull.y += pull.vy * dt;
+
+            if (Math.hypot(pull.x, pull.y) < 0.05 && Math.hypot(pull.vx, pull.vy) < 0.2) {
+                Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
+            }
+        };
+
+        /** How far a stop's picture is from its place on the rope: -1 is still to come, 1 is gone. */
+        const awayAt = (index: number, course: number) => {
+            const passed = course - index;
+            const moved = clamp01((Math.abs(passed) - MOVES.from + 0.02) / (MOVES.to - MOVES.from));
+
+            return Math.sign(passed) * moved;
+        };
+
+        const frameBelow = ({ x, y }: Point): Frame => {
+            const top = (y + PROBE_HEIGHT + (isWide() ? 13 : 9)) * cell;
+
+            return {
+                x: x * cell,
+                top,
+                width: columns * cell * (isWide() ? 0.42 : 0.86),
+                height: rows * cell * (isWide() ? 0.95 : 0.525) - top,
+            };
+        };
+
+        /** Two lines and a bar, which is as wide as what hangs from it. */
+        const drawBar = ({ x, y }: Point, width: number) => {
+            const half = Math.round(width / cell / 2);
+            const knot = y + PROBE_HEIGHT;
+            const bar = knot + (isWide() ? 10 : 6);
+
+            if (half < 2) return;
+
+            drawLine(paint, x, knot, x - half, bar, '#aebbe0');
+            drawLine(paint, x, knot, x + half, bar, '#aebbe0');
+            fill(x - half, bar, half * 2 + 1, 1, '#ffffff');
+        };
+
+        let under = -1;
+
+        /** The picture that hangs from the balloon, and the one that is on its way there or has just been let go. */
+        const drawCargo = (course: number, probe: Point) => {
+            if (!cargo) return;
+
+            const frame = frameBelow(probe);
+            let load = { share: 0, width: 0, index: -1 };
+
+            for (const [index, stop] of carriers.entries()) {
+                const away = awayAt(
+                    coursePlaces().findIndex(({ el }) => el === stop),
+                    course,
+                );
+
+                if (Math.abs(away) === 1) continue;
+
+                cargo.draw(index, away, frame);
+                const share = clamp01(1 - Math.abs(away) * 2.2);
+
+                if (share > load.share) load = { share, index, width: cargo.sizeOf(index, frame).width };
+            }
+
+            drawBar(probe, load.width * smooth(load.share));
+
+            const settled = load.share === 1;
+            const { width, height } = settled ? cargo.sizeOf(load.index, frame) : { width: 0, height: 0 };
+            const box = { x: frame.x - width / 2, y: frame.top, width, height };
+            const pointed = settled && isInside(box, pointer.x, pointer.y) ? load.index : -1;
+
+            if (settled && (!cargo.hasPlayed(load.index) || (pointed >= 0 && pointed !== under)))
+                cargo.play(load.index);
+
+            under = pointed;
+            const href = carriers[load.index]?.querySelector('a')?.getAttribute('href');
+            spot.style.visibility = settled && href ? 'visible' : 'hidden';
+
+            if (!settled || !href) return;
+
+            if (spot.getAttribute('href') !== href) spot.setAttribute('href', href);
+
+            spot.style.width = `${width}px`;
+            spot.style.height = `${height}px`;
+            spot.style.transform = `translate(${box.x}px, ${box.y}px)`;
+        };
+
+        const burst = { blown: 0, written: 0, open: 0 };
+        let burstAt: number | undefined;
+        let scraps: Scraps | undefined;
+
+        const breaking = gsap
+            .timeline({ paused: true })
+            .to(burst, { blown: 1, duration: 1.3, ease: 'power3.out' }, 0)
+            .to(burst, { open: 1, duration: 0.6, ease: 'back.out(1.7)' }, 0.5)
+            .to(burst, { written: 1, duration: 1.9, ease: 'none' }, 0.4);
+
+        const wholeBalloon = () => {
+            const { x, y, radius } = pathNow()(burstStop());
+
+            return { x, y, radius: Math.round(radius * 1.1) };
+        };
+
+        const drawProof = () => {
+            const { top, bottom } = proof.getBoundingClientRect();
+
+            if (bottom < 0 || top > window.innerHeight * 1.5) return;
+
+            scraps ??= scrapsFor(proof, wholeBalloon(), cell);
+            drawScraps(fill, scraps, burst.blown, burst.written, (top - scraps.top) / cell);
+        };
+
+        const climb = (course: number, seconds: number, delta: number) => {
+            const rig = pathNow()(course);
+            const over = scrollAt(flight.burst) - coursePlaces()[burstStop()].top;
+            const strain = clamp01((window.scrollY - coursePlaces()[burstStop()].top) / Math.max(1, over));
+            const near = 1 - clamp01((Math.abs(course - 2) - MOVES.from) / 0.4);
+            burstAt = undefined;
+
+            // The last breath before it gives way: it swells beyond what the pressure alone would do.
+            const radius = Math.round(rig.radius * (1 + strain ** 2 * 0.1));
+            const shake = strain > 0.55 ? Math.round(Math.sin(seconds * 70) * strain * 1.4) : 0;
+            const sway = Math.sin(seconds * 0.7) * clamp01(course * 3);
+            const body = { x: rig.x + pull.x + sway + shake, y: rig.y + pull.y - lead, radius };
+            const knot = hang({ x: body.x, y: body.y + envelopeDrop(radius) }, rig.rope, delta, isWide() ? 0.8 : 0.5);
+            const ground = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
+
+            drawFlyby(course, seconds);
+
+            if (course < 1 && ground < rows + 12) drawLaunchCrew(paint, Math.round(rig.x), ground, !isWide());
+
+            if (breaking.progress() > 0) {
+                drawProof();
+                drawPayload(knot, 0);
+                grabbed.radius = 0;
+
+                if (burst.blown < 0.3) drawBalloon(body, knot);
+
+                return;
+            }
+
+            drawCargo(course, knot);
+            drawBalloon(body, knot);
+            drawPayload(knot, near);
+
+            if (near === 1) drawPing(knot, seconds);
+
+            grabbed = body;
+        };
+
+        /** The crew waits in the wheat, runs to wherever the probe comes down and throws confetti. */
+        const drawField = (probe: Point, ground: number, seconds: number, delta: number) => {
+            const landed = landedAt !== undefined;
+            const wait = probe.x - (isWide() ? 78 : 50);
+
+            if (landed) drawFallenCanopy(paint, Math.round(probe.x) + 3, Math.round(ground));
+
+            drawReceiver(paint, wait - 22, ground);
+            let arrived = 0;
+
+            for (const [member, beside] of BESIDE.entries()) {
+                const home = wait + member * 15;
+                const goal = landed ? probe.x + beside : home;
+                const at = Number.isNaN(crew[member]) || still ? goal : crew[member];
+                const step = clamp(-RUN * delta, RUN * delta, goal - at);
+                const running = Math.abs(goal - at) > 0.5;
+                crew[member] = at + step;
+
+                if (landed && !running) arrived++;
+
+                const glee = Math.max(0.25, 1 - (seconds - partyAt) / 6);
+
+                const hop = still
+                    ? 0
+                    : running
+                      ? Math.round(Math.abs(Math.sin(seconds * 14 + member * 2)) * 2)
+                      : landed
+                        ? Math.round(Math.abs(Math.sin(seconds * 6 + member * 1.1)) * 7 * glee)
+                        : 0;
+
+                const waves = !landed && member === 1 && Math.sin(seconds * 3) > 0.1;
+                drawPerson(paint, member, crew[member], ground, hop, (landed && !running) || waves);
+            }
+
+            if (landed) drawProbe(paint, probe.x, ground);
+
+            if (arrived === CREW_SIZE && partyAt < (landedAt ?? 0)) partyAt = seconds;
+
+            if (landed && !still) drawConfetti(paint, probe.x, ground, seconds - partyAt);
+        };
+
+        const fall = (course: number, seconds: number, delta: number) => {
+            const stops = coursePlaces();
+            const began = scrollAt(flight.burst);
+            const away = clamp01((window.scrollY - began) / Math.max(1, stops[burstStop() + 1].top - began));
+            const whole = wholeBalloon();
+
+            if (burstAt === undefined) {
+                const seen = window.scrollY - began < window.innerHeight * 0.8;
+                burstAt = seen ? seconds : -Infinity;
+
+                if (seen) breaking.timeScale(1).play();
+                else breaking.progress(1);
+            }
+
+            const hungAt = whole.y + envelopeDrop(whole.radius) + 14 - CANOPY_LINES;
+            const drift = smooth(clamp01((away - 0.45) / 0.55));
+            const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
+            const finalGround = ground + (window.scrollY - maxScroll()) / cell;
+            const last = smooth(clamp01(course - burstStop() - 1));
+
+            const pose = {
+                x: interpolate(whole.x, isWide() ? whole.x : columns * 0.8, drift),
+                y: interpolate(
+                    interpolate(hungAt, rows * 0.4, drift),
+                    finalGround - CANOPY_LINES - PROBE_HEIGHT + 6,
+                    last,
+                ),
+            };
+
+            const age = seconds - burstAt;
+            const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;
+            const landed = course > burstStop() + 1.2 && pose.y >= landsAt;
+
+            if (landed) landedAt ??= seconds;
+            else if (pose.y < landsAt - 6) landedAt = undefined;
+
+            drawProof();
+
+            if (age < SHARD_SECONDS) drawShards(fillBehind, shards, whole, age);
+
+            const body = {
+                x: pose.x + pull.x + Math.sin(seconds * 0.9) * 1.6 * burst.open,
+                y: Math.min(pose.y + pull.y + lead, landsAt),
+            };
+
+            const knot = hang(body, CANOPY_LINES, delta, isWide() ? 0.8 : 0.4);
+
+            if (ground < rows + 30) drawField({ x: pose.x, y: body.y }, ground, seconds, delta);
+
+            if (landedAt === undefined) drawParachute(body, knot, Math.max(0.08, burst.open));
+
+            grabbed =
+                landedAt === undefined ? { ...body, radius: CANOPY_RADIUS } : { x: pose.x, y: ground - 8, radius: 26 };
+        };
+
+        /** Without motion the balloon stands beside every stop with its picture and scrolls along with it. */
+        const stand = () => {
+            const last = coursePlaces().length - 1;
+            const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
+            const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
+
+            if (launch > -20) drawLaunchCrew(paint, Math.round(axisAt), launch, !isWide());
+
+            for (const [i, { el }] of coursePlaces().entries()) {
+                const away = el.getBoundingClientRect().top / cell;
+
+                if (i === last || i === 1 || Math.abs(away) > rows * 1.2) continue;
+
+                if (i > burstStop()) {
+                    const body = { x: isWide() ? axisAt : columns * 0.8, y: rows * 0.4 + away };
+                    drawParachute(body, { x: body.x, y: body.y + CANOPY_LINES }, 1);
+
+                    continue;
+                }
+
+                const rig = pathNow()(i);
+                const body = { x: rig.x, y: rig.y + away, radius: Math.round(rig.radius) };
+                const knot = { x: body.x, y: body.y + envelopeDrop(body.radius) + rig.rope };
+
+                if (i === burstStop()) {
+                    drawShards(fillBehind, shards, body, STILL_BURST);
+                    drawParachute({ x: knot.x, y: knot.y - CANOPY_LINES }, knot, 1);
+
+                    continue;
+                }
+
+                const index = carriers.indexOf(el);
+
+                if (cargo && index >= 0) {
+                    // The size comes from where the stop rests, not from where the page has scrolled it.
+                    const atRest = frameBelow({ x: knot.x, y: knot.y - away });
+                    const frame = { ...atRest, top: atRest.top + away * cell };
+                    cargo.draw(index, 0, frame);
+                    drawBar(knot, cargo.sizeOf(index, frame).width);
+                }
+
+                drawBalloon(body, knot);
+                drawPayload(knot, i === 2 ? 1 : 0);
+            }
+
+            Object.assign(burst, { blown: 1, written: 1 });
+            scraps = undefined;
+            drawProof();
+            landedAt = 0;
+            drawField({ x: isWide() ? axisAt : columns * 0.72, y: 0 }, ground, 0, 0);
+        };
+
+        let lastSeconds = 0;
+        let lastScroll = window.scrollY;
+        let speed = 0;
+        let gripSize = 0;
+
+        const draw = (seconds: number) => {
+            const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
+
+            const lively =
+                held ||
+                pull.x ||
+                pull.vx ||
+                pull.vy ||
+                Math.abs(lead) > 0.1 ||
+                Math.abs(speed) > 20 ||
+                cargo?.isActing() ||
+                breaking.isActive() ||
+                seconds - partyAt < 4;
+
+            const key = `${window.scrollY} ${lively ? seconds : time}`;
+
+            if (key === shown || coursePlaces().length < 3) return;
+
+            const delta = Math.min(0.1, seconds - lastSeconds);
+            const broken = currentReading().time >= flight.burst;
+            const now = (window.scrollY - lastScroll) / Math.max(0.008, seconds - lastSeconds);
+            speed += (now - speed) * Math.min(1, delta * 9);
+            // It runs ahead of the page a little when the visitor scrolls fast, and settles when they stop.
+            lead += (clamp(-9, 9, speed * 0.0026) - lead) * Math.min(1, delta * 7);
+            lastSeconds = seconds;
+            lastScroll = window.scrollY;
+            shown = key;
+            covers = textBoxes();
+            ctx.clearRect(0, 0, columns, rows);
+            cargo?.clear();
+            apex.toggleAttribute('data-burst', broken);
+
+            if (still) {
+                stand();
+
+                return;
+            }
+
+            const course = courseAt(window.scrollY);
+            settle(delta);
+            drawSpeed(speed, broken);
+
+            if (!broken && breaking.progress() > 0 && !breaking.reversed()) {
+                if (course < burstStop() - 0.6) breaking.pause().progress(0);
+                else breaking.timeScale(2.4).reverse();
+            }
+
+            if (broken) {
+                spot.style.visibility = 'hidden';
+                fall(course, seconds, delta);
+            } else {
+                climb(course, seconds, delta);
+            }
+
+            const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
+
+            if (size !== gripSize) grip.style.width = grip.style.height = `${(gripSize = size)}px`;
+
+            grip.style.transform = `translate(${grabbed.x * cell - size / 2}px, ${grabbed.y * cell - size / 2}px)`;
+            grip.style.visibility = grabbed.radius ? 'visible' : 'hidden';
+        };
+
+        let lastMove = 0;
+
+        grip.addEventListener('pointerdown', (e) => {
+            if (e.button) return;
+
+            if (landedAt !== undefined) {
+                partyAt = gsap.ticker.time;
+
+                return;
+            }
+
+            grip.setPointerCapture(e.pointerId);
+            held = { x: e.clientX / cell - pull.x, y: e.clientY / cell - pull.y, pointer: e.pointerId };
+        });
+
+        grip.addEventListener('pointermove', (e) => {
+            if (!held || held.pointer !== e.pointerId) return;
+
+            const x = e.clientX / cell - held.x;
+            const y = e.clientY / cell - held.y;
+            // The throw it is let go with, averaged so that one late event does not fling it.
+            const moved = Math.max(8, e.timeStamp - lastMove) / 1000;
+            pull.vx = pull.vx * 0.6 + ((x - pull.x) / moved) * 0.4;
+            pull.vy = pull.vy * 0.6 + ((y - pull.y) / moved) * 0.4;
+            pull.x = x;
+            pull.y = y;
+            lastMove = e.timeStamp;
+        });
+
+        grip.addEventListener('lostpointercapture', (e) => {
+            held = undefined;
+
+            // Held still before letting go is not a throw.
+            if (e.timeStamp - lastMove > 90) Object.assign(pull, { vx: 0, vy: 0 });
+
+            const thrown = Math.hypot(pull.vx, pull.vy);
+
+            if (thrown > 260) Object.assign(pull, { vx: (pull.vx / thrown) * 260, vy: (pull.vy / thrown) * 260 });
+        });
+
+        grip.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+
+            e.preventDefault();
+            pull.vx += e.key === 'ArrowLeft' ? -70 : 70;
+            pull.vy -= 12;
+        });
+
+        window.addEventListener(
+            'pointermove',
+            ({ clientX: x, clientY: y, pointerType }) => pointerType === 'mouse' && Object.assign(pointer, { x, y }),
+            { passive: true },
+        );
+
+        const bringCargo = async () => {
+            const cast = await Promise.all(
+                artImages.map(async (image) => {
+                    const id = image.dataset.cargoArt ?? '';
+                    const drawing = await readArt(image);
+                    const art = image.hasAttribute('data-shaded') ? shaded(drawing) : drawing;
+
+                    return { art, act: actFor(id, art), played: still };
+                }),
+            );
+
+            cargo = createCargo(hold, cast);
+            document.documentElement.toggleAttribute('data-carried', cargo !== undefined);
+            shown = '';
+        };
+
+        resize();
+        window.addEventListener('resize', resize);
+        document.fonts.ready.then(resize, () => {});
+        bringCargo().catch(() => {});
+
+        if (!still) letTextsPass();
+
+        gsap.ticker.add(draw);
+    }
+</script>

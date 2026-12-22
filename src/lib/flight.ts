@@ -33,14 +33,6 @@ export const flight = {
     packetsAfterBurst: records.length - 1 - records.indexOf(burst),
 };
 
-/** Altitudes in the order the packets came in. */
-export const altitudes = records.map(({ altitude }) => altitude);
-
-export const packetAt = (index: number) => records[index];
-
-/** How many packets the probe had sent by a moment of the flight. */
-export const packetsBy = (time: number) => records.findLastIndex((record) => record.time <= time) + 1;
-
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
 
 /** Unix time of a UTC wall clock such as `12:18` or `12:18:14` on the day of the flight. */
@@ -56,7 +48,7 @@ export const clockOf = (time: number, characters = 5) => new Date(time * 1000).t
 export const inKm = (altitude: number) => `${(altitude / 1000).toFixed(2)} km`;
 
 /** The recorded values at a moment of the flight, interpolated between the two packets around it. */
-export function readingAt(time: number): Reading {
+function readingAt(time: number): Reading {
     let low = 0;
     let high = records.length - 1;
 
@@ -106,7 +98,7 @@ export function measureFlight() {
 }
 
 /** When the balloon was where the page is at this scroll position. */
-export function timeAt(scrollY: number) {
+function timeAt(scrollY: number) {
     const next = waypoints.findIndex(({ y }) => y > scrollY);
 
     if (next <= 0) return (next === 0 ? waypoints[0] : waypoints.at(-1))?.time ?? flight.burst;
@@ -147,10 +139,3 @@ export function currentReading() {
 }
 
 export const forgetReading = () => (cached = undefined);
-
-let pointed: number | undefined;
-
-/** Notes the packet a visitor is reading, by its time, so that the profile can show where on the flight it was sent. */
-export const pointAt = (time: number | undefined) => (pointed = time);
-
-export const pointedTime = () => pointed;

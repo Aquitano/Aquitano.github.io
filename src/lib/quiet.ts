@@ -1,3 +1,5 @@
+import { prefersReducedMotion } from './gsap';
+
 export type Box = { x: number; y: number; width: number; height: number };
 
 type Reading = { boxes?: Box[] };
@@ -5,6 +7,8 @@ type Reading = { boxes?: Box[] };
 const readings: Reading[] = [];
 
 let readAt = '';
+
+const hangs = !prefersReducedMotion();
 
 /** A reader for the boxes that some elements take up on the screen right now, in CSS pixels. */
 const onScreen = (selector: string) => {
@@ -22,6 +26,9 @@ const onScreen = (selector: string) => {
         elements ??= [...document.querySelectorAll(selector)];
 
         reading.boxes ??= elements.flatMap((element) => {
+            // Texts that hang in the sky keep their place there after they have faded.
+            if (hangs && element.closest('[data-passes]:not([data-near])')) return [];
+
             const { left, top, bottom, width, height } = element.getBoundingClientRect();
 
             return bottom > 0 && top < innerHeight ? [{ x: left, y: top, width, height }] : [];
@@ -38,9 +45,6 @@ export const forgetBoxes = () => {
 
 /** The texts on screen. Clouds, stars and everything that flies past keep clear of them. */
 export const textBoxes = onScreen('[data-quiet-sky]');
-
-/** What else flies behind: the figures, and the words the sky draws as clouds. */
-export const figureBoxes = onScreen('[data-figure], [data-sky-words]');
 
 export const isInside = ({ x, y, width, height }: Box, pointX: number, pointY: number, margin = 0) =>
     pointX > x - margin && pointX < x + width + margin && pointY > y - margin && pointY < y + height + margin;

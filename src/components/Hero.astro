@@ -2,72 +2,79 @@
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
-import { site, tagline } from '../lib/data';
-import Berth from './Berth.astro';
+import { tagline } from '../lib/data';
 
 const LAYERS = [
-    { image: far, bottom: 40, drop: 0.55 },
-    { image: town, bottom: 30, drop: 0.85 },
-    { image: near, bottom: -8, drop: 1.25 },
+    { image: far, bottom: 40, drop: 0.62 },
+    { image: town, bottom: 30, drop: 0.95 },
+    { image: near, bottom: -8, drop: 1.35 },
 ];
 ---
 
 <section id="top" data-hero data-section="Launch" data-stop="Launch" data-utc="08:54" class="hero">
-    <div data-hero-stage data-pinned class="hero-stage">
+    <div data-hero-stage class="hero-stage">
         <div class="section-x relative z-10 pt-[calc(var(--header)+1svh)]">
-            <h1 data-sky-words class="hero-name display">
+            <h1 data-sky-words data-hangs class="hero-name display">
                 <span class="hero-word">Thomas</span>{' '}
                 <span data-hero-surname class="hero-word">
                     Breindl
                 </span>
             </h1>
-            <div data-hero-copy data-quiet-sky class="hero-copy">
-                <p class="tagline">{tagline}</p>
-                <p data-hero-status class="mt-3 text-lg leading-snug md:mt-5 md:text-xl">
-                    {site.role} and {site.status} in {site.location}
-                </p>
-            </div>
+            {/* Where a season can put a line of its own */}
+            <p data-hero-status class="hero-status"></p>
         </div>
         <div aria-hidden="true">
             {LAYERS.map(({ image, bottom, drop }) => (
-                <img
+                <div
                     data-land={drop}
                     data-meadow={image === near ? '' : undefined}
-                    src={image.src}
-                    width={image.width}
-                    height={image.height}
-                    alt=""
-                    class="pixels land"
+                    class="land"
                     style={`--w: ${image.width}; --h: ${image.height}; bottom: calc(${bottom} * var(--cell))`}
-                />
+                >
+                    <img
+                        data-lit={image === far ? 'hills' : 'town'}
+                        src={image.src}
+                        width={image.width}
+                        height={image.height}
+                        alt=""
+                        class="land-sheet pixels"
+                    />
+                </div>
             ))}
         </div>
-        <a href="#about" data-hero-cue class="cue">
-            Scroll to launch
-        </a>
-        <Berth zoom={1} />
         {/* Where a season can stand something on the meadow */}
-        <div data-hero-ledge class="absolute bottom-[calc(6*var(--cell))] left-1/4"></div>
+        <div data-hero-ledge data-land="1.35" class="absolute bottom-[calc(6*var(--cell))] left-[12%]"></div>
     </div>
+    <a href="#tagline" data-hero-cue class="cue">
+        Scroll to launch
+    </a>
+</section>
+<section id="tagline" data-stop="What I do" data-utc="08:59" class="tagline section-x">
+    <p data-sky-words data-hangs class="sentence display">
+        {tagline}
+    </p>
 </section>
 
 <style>
-    .hero {
-        height: 170svh;
+    .hero,
+    .tagline {
+        position: relative;
+        height: 100svh;
+        scroll-margin-top: 0;
     }
 
     .hero-stage {
-        position: sticky;
-        top: 0;
+        position: absolute;
+        inset: 0;
         height: 100svh;
         overflow: clip;
     }
 
-    /* The sky between the header and the hills has to hold the name, the tagline and the role line. */
+    /* The name fills the sky between the header and the hills. */
     .hero-name {
         --sky-height: calc(100svh - var(--header) - 112 * var(--cell));
         margin-left: -0.05em;
-        font-size: max(3rem, min(25.5vw, (var(--sky-height) - 11rem) / 1.72));
+        font-size: max(4rem, min(25.6vw, var(--sky-height) / 1.66));
         letter-spacing: -0.015em;
         line-height: 0.86;
     }
@@ -76,34 +83,45 @@ const LAYERS = [
         display: block;
     }
 
-    /* Above the crew on the meadow */
-    .hero-stage :global(.berth) {
-        left: 63%;
+    .hero-status {
+        margin-top: 0.75rem;
+        font-size: 1.25rem;
     }
 
-    .hero-copy {
-        width: fit-content;
-        margin-top: 1.25rem;
+    .hero-status:empty {
+        display: none;
     }
 
     .tagline {
-        max-width: 17em;
-        font-size: clamp(1.625rem, 4.1vw, 4rem);
-        font-weight: 700;
-        line-height: 1.08;
-        letter-spacing: -0.03em;
-        text-wrap: balance;
+        padding-top: calc(var(--header) + 3svh);
     }
 
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-        .hero-stage :global(.berth) {
-            left: 75.5%;
-        }
+    .sentence {
+        /* Wide enough for "when things" and nothing longer */
+        width: 6.3em;
+        margin-left: -0.03em;
+        font-size: min(15vw, (100svh - var(--header) - 13rem) / 6.6);
+        letter-spacing: -0.02em;
+        line-height: 0.94;
+        text-wrap: wrap;
     }
 
     @media (min-width: 900px) {
         .hero-name {
-            font-size: min(12.9vw, (var(--sky-height) - 5rem) / 1.9);
+            font-size: max(4rem, min(21vw, var(--sky-height) / 1.66));
+        }
+
+        .sentence {
+            width: 9.4em;
+            /* Four lines that end above the balloon */
+            font-size: min(9.6vw, (63svh - var(--header)) / 3.76);
+        }
+    }
+
+    /* On a low and wide screen the name is larger on one line. */
+    @media (min-width: 900px) and (min-aspect-ratio: 19 / 10) {
+        .hero-name {
+            font-size: min(13vw, var(--sky-height) * 0.92);
             line-height: 1;
             white-space: nowrap;
         }
@@ -111,39 +129,27 @@ const LAYERS = [
         .hero-word {
             display: inline;
         }
-
-        .hero-copy {
-            margin-top: 2svh;
-        }
-
-        .tagline {
-            font-size: min(4.1vw, 4rem, 9svh);
-        }
     }
 
-    /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
+    /* A phone held sideways: the town sinks behind the river until the sky has room for the name. */
     @media (orientation: landscape) and (max-height: 30rem) {
         .hero-stage .land {
             translate: 0 4.75rem;
         }
 
         .hero-name {
-            font-size: 3.75rem;
+            font-size: 12.5vw;
             line-height: 0.95;
+            white-space: nowrap;
         }
 
-        .hero-copy {
-            margin-top: 0.4rem;
+        .hero-word {
+            display: inline;
         }
 
-        .tagline {
-            max-width: none;
-            font-size: min(2.9vw, 1.75rem);
-        }
-
-        .hero-copy > :last-child {
-            margin-top: 0.3rem;
-            font-size: 1rem;
+        .sentence {
+            width: 9.4em;
+            font-size: 17svh;
         }
     }
 
@@ -161,10 +167,12 @@ const LAYERS = [
         translate: -50% 0;
     }
 
-    /* The crew stands to the right of the middle on a phone. */
-    @media (max-width: 639px) {
+    /* The balloon and its crew stand in the middle of a phone. */
+    @media (max-width: 1023px) and (orientation: portrait) {
         .cue {
-            left: 39%;
+            right: 1rem;
+            left: auto;
+            translate: none;
         }
     }
 
@@ -174,11 +182,32 @@ const LAYERS = [
         }
     }
 
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        /* The town sinks away below the balloon while the page scrolls, and the sentence hangs where the name was.
+           Without WebGL there are no clouds to turn into each other, and both texts scroll. */
+        :global(html:not([data-sky='off'])) .hero-stage,
+        :global(html:not([data-sky='off'])) .sentence {
+            position: fixed;
+        }
+
+        .hero-stage {
+            z-index: 1;
+        }
+
+        .sentence {
+            top: calc(var(--header) + 3svh);
+        }
+    }
+
     /* The canvas draws the letters as clouds. Until it does the name stays out of sight, so that plain type never
        flashes first. If the script fails, the name comes back by itself. */
     @media (scripting: enabled) {
         :global(html:not([data-sky])) .hero-name {
             animation: wait-for-sky 3s step-end;
+        }
+
+        :global(html:not([data-sky='off'])) .sentence {
+            color: transparent;
         }
     }
 
@@ -187,32 +216,69 @@ const LAYERS = [
             color: transparent;
         }
     }
-
-    @media (prefers-reduced-motion: reduce), (scripting: none) {
-        .hero {
-            height: 100svh;
-        }
-    }
 </style>
 
 <script>
+    import { courseAt } from '../lib/course';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { sunlight } from '../lib/sun';
+    import { createLand } from '../lib/town';
 
-    if (!prefersReducedMotion()) {
-        const lift = { trigger: '[data-hero]', start: 'top top', end: 'bottom bottom', scrub: true };
+    const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
 
-        for (const layer of document.querySelectorAll<HTMLElement>('[data-land]')) {
-            gsap.to(layer, {
-                y: () => window.innerHeight * Number(layer.dataset.land),
-                ease: 'power1.in',
-                scrollTrigger: { ...lift, invalidateOnRefresh: true },
+    if (stage) {
+        const drawings = [...stage.querySelectorAll<HTMLImageElement>('[data-lit]')];
+
+        const light = async () => {
+            const lands = await Promise.all(drawings.map(createLand));
+            let shown = '';
+
+            gsap.ticker.add(() => {
+                const { dusk, night } = sunlight();
+                const key = `${dusk.toFixed(3)} ${night.toFixed(3)}`;
+
+                if (key === shown) return;
+
+                shown = key;
+
+                for (const show of lands) show?.({ dusk, night });
             });
-        }
+        };
 
-        gsap.to('[data-hero-copy], [data-hero-cue]', {
-            autoAlpha: 0,
-            ease: 'none',
-            scrollTrigger: { ...lift, start: '5% top', end: '17% top' },
-        });
+        light().catch(() => {});
+
+        if (!prefersReducedMotion()) {
+            const lift = { trigger: '[data-hero]', start: 'top top', end: 'bottom top', scrub: true };
+
+            for (const layer of stage.querySelectorAll<HTMLElement>('[data-land]')) {
+                gsap.to(layer, {
+                    y: () => window.innerHeight * Number(layer.dataset.land),
+                    ease: 'power1.in',
+                    scrollTrigger: { ...lift, invalidateOnRefresh: true },
+                });
+            }
+
+            gsap.to('[data-hero-cue], [data-hero-status]', {
+                autoAlpha: 0,
+                ease: 'none',
+                scrollTrigger: { ...lift, start: '4% top', end: '16% top' },
+            });
+
+            // The whole stage is out of sight once the town has sunk, and the browser can stop drawing it.
+            gsap.ticker.add(() => {
+                const gone = courseAt(window.scrollY) > 1.05;
+
+                if (gone !== (stage.style.visibility === 'hidden')) stage.style.visibility = gone ? 'hidden' : '';
+            });
+
+            if (document.documentElement.dataset.sky === 'off') {
+                gsap.timeline({
+                    scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: '+=170%', scrub: true },
+                })
+                    .to('.hero-name', { opacity: 0, duration: 0.3 }, 0.2)
+                    .from('.sentence', { opacity: 0, duration: 0.3 }, 0.5)
+                    .to('.sentence', { opacity: 0, duration: 0.3 }, 1.3);
+            }
+        }
     }
 </script>

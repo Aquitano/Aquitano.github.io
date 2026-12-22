@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from '../gsap';
 import type { EffectRun } from '../seasons';
-import { INTRO_MS, captionRoleLine } from './roleLine';
+import { INTRO_MS, captionName } from './caption';
 import { pixelIcon } from './sprite';
 
 export const icon = pixelIcon([
@@ -129,7 +129,7 @@ function decoder(surname: HTMLElement, signal: AbortSignal) {
 export function start(signal: AbortSignal, { onLoad }: EffectRun) {
     const surname = document.querySelector<HTMLElement>('[data-hero-surname]');
 
-    if (!surname || !captionRoleLine(signal, 'It is day 0x100 of the year', onLoad)) return;
+    if (!surname || !captionName(signal, 'It is day 0x100 of the year', onLoad)) return;
 
     if (prefersReducedMotion()) return;
 

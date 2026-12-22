@@ -1,8 +1,8 @@
 ---
 import { getCollection } from 'astro:content';
 import Layout from '../layouts/Layout.astro';
-import Balloon from '../components/Balloon.astro';
 import Burst from '../components/Burst.astro';
+import Flight from '../components/Flight.astro';
 import FlightPlan from '../components/FlightPlan.astro';
 import FlightRail from '../components/FlightRail.astro';
 import Hero from '../components/Hero.astro';
@@ -16,7 +16,7 @@ const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.d
 ---
 
 <Layout>
-    <Balloon />
+    <Flight />
     <main id="main-content" tabindex="-1" class="overflow-x-clip">
         <Hero />
         <RealFlight />

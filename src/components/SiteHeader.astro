@@ -47,9 +47,6 @@ const onFlight = Astro.url.pathname === '/';
                     <span data-pressure class="max-lg:hidden">
                         974 hPa
                     </span>
-                    <span data-packet-count class="packet-count">
-                        Packet 49
-                    </span>
                 </span>
                 <svg viewBox="0 0 9 6" aria-hidden="true">
                     <path d="M0 5h1v1H0zM1 4h1v2H1zM2 3h1v3H2zM3 2h1v4H3zM4 1h1v5H4zM5 0h1v6H5zM6 2h1v4H6zM7 4h1v2H7zM8 5h1v1H8z" />
@@ -71,11 +68,6 @@ const onFlight = Astro.url.pathname === '/';
     .readings {
         display: flex;
         gap: inherit;
-    }
-
-    /* The packets sent after the burst are orange everywhere on the page. This is a tint light enough to read. */
-    .packet-count[data-after-burst] {
-        color: #ffc79c;
     }
 
     /* The altitude profile, which is what the button opens */
@@ -106,7 +98,7 @@ const onFlight = Astro.url.pathname === '/';
         }
     }
 
-    /* Past the first screen the header wears the colour of the sky behind it, so the page disappears into the air
+    /* Once text scrolls up under it the header wears the colour of the sky behind it, so the page disappears into the air
        above instead of under a bar. */
     [data-header]::before {
         content: '';
@@ -131,16 +123,17 @@ const onFlight = Astro.url.pathname === '/';
 </style>
 
 <script>
-    import { gsap } from '../lib/gsap';
-    import { currentReading, flight, inKm, packetsBy } from '../lib/flight';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { currentReading, inKm } from '../lib/flight';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
-    const hero = document.querySelector<HTMLElement>('[data-hero]');
+    /** On the climb the texts hang in the sky, and nothing scrolls up to the header before the balloon has burst. */
+    const climbs = prefersReducedMotion() ? null : document.querySelector<HTMLElement>('[data-apex]');
 
     if (header) {
         const cover = () => {
-            const clear = hero ? hero.getBoundingClientRect().bottom > window.innerHeight * 0.75 : window.scrollY < 24;
+            const clear = climbs ? climbs.getBoundingClientRect().bottom >= window.innerHeight : window.scrollY < 24;
             header.toggleAttribute('data-covered', !clear);
         };
 
@@ -154,9 +147,7 @@ const onFlight = Astro.url.pathname === '/';
 
     const pressure = document.querySelector('[data-pressure]');
 
-    const packets = document.querySelector('[data-packet-count]');
-
-    if (altitude && temperature && pressure && packets) {
+    if (altitude && temperature && pressure) {
         let shown = NaN;
 
         gsap.ticker.add(() => {
@@ -169,8 +160,6 @@ const onFlight = Astro.url.pathname === '/';
             altitude.textContent = inKm(reading.altitude);
             temperature.textContent = `${degrees < 0 ? '−' : ''}${Math.abs(degrees)} °C`;
             pressure.textContent = `${Math.round(reading.pressure)} hPa`;
-            packets.textContent = `Packet ${packetsBy(reading.time)}`;
-            packets.toggleAttribute('data-after-burst', reading.time > flight.burst);
         });
     }
 

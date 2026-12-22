@@ -1,7 +1,7 @@
 import { prefersReducedMotion } from '../gsap';
 import type { EffectRun } from '../seasons';
 import { placeOnLedge } from './ledge';
-import { captionRoleLine } from './roleLine';
+import { captionName } from './caption';
 import { pixelIcon, pixelSprite } from './sprite';
 import { EASE_OUT_STRONG, GOLD } from './stage';
 
@@ -90,5 +90,5 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
         },
     });
 
-    if (placed) captionRoleLine(signal, "It's my birthday", onLoad);
+    if (placed) captionName(signal, "It's my birthday", onLoad);
 }

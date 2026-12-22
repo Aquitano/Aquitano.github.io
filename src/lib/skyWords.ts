@@ -24,10 +24,10 @@ function soften(sharp: HTMLCanvasElement, blur: number) {
 }
 
 /**
- * Draws a heading's words at one pixel per cell for the sky to turn into clouds. Each letter goes exactly where the
- * browser laid it out, so the clouds keep the heading's size, line breaks and kerning at any width.
+ * Draws a heading's words at one pixel per cell. Each letter goes exactly where the browser laid it out, so the drawing
+ * keeps the heading's size, line breaks and kerning at any width.
  */
-export function drawWords(heading: HTMLElement, cell: number) {
+export function drawLetters(heading: HTMLElement, cell: number) {
     const box = heading.getBoundingClientRect();
     const canvas = document.createElement('canvas');
     canvas.width = Math.ceil(box.width / cell) + WORDS_EDGE * 2;
@@ -66,5 +66,9 @@ export function drawWords(heading: HTMLElement, cell: number) {
         }
     }
 
-    return soften(canvas, Math.max(2, size / 15));
+    return canvas;
 }
+
+/** The same drawing with soft edges, for the sky to turn into clouds. */
+export const drawWords = (heading: HTMLElement, cell: number) =>
+    soften(drawLetters(heading, cell), Math.max(2, parseFloat(getComputedStyle(heading).fontSize) / cell / 15));

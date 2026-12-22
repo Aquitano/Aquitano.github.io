@@ -2,412 +2,62 @@
 import type { CollectionEntry } from 'astro:content';
 import { pixelArtFor } from '../lib/pixelArt';
 import { opensNewTab } from '../lib/links';
-import Berth from './Berth.astro';
 
 interface Props {
     work: CollectionEntry<'work'>[];
 }
 
 const { work } = Astro.props;
-
-/** The view backs away from the balloon as it grows, so that it stays beside the text up to the burst. */
-const zoomAt = (stop: number) => 0.8 * 0.92 ** stop;
-
-const projects = work.map(({ id, data }) => {
-    const { title, subtitle, year, summary, links } = data;
-
-    return { id, art: pixelArtFor(id), title, subtitle, year, summary, links };
-});
 ---
 
 <section id="work" data-section="Work" data-utc="10:24" class="relative scroll-mt-0">
     <h2 class="sr-only">Projects</h2>
-    <div data-projects class="swarm-host projects">
-        <canvas data-projects-stage class="swarm sticky top-0" aria-hidden="true"></canvas>
-        <div class="relative z-10">
-            {projects.map(({ id, art, title, subtitle, year, summary, links }, i) => (
-                <article
-                    id={`project-${id}`}
-                    data-project={id}
-                    data-stop={title}
-                    data-side={i % 2 ? 'right' : 'left'}
-                    class="section-x project"
-                >
-                    {/* The title says the same, so this second way in stays out of the tab order. */}
-                    <a href={`/work/${id}`} data-project-link tabindex="-1" aria-hidden="true" class="art">
-                        {art && (
-                            <img
-                                data-project-art
-                                src={art.src}
-                                width={art.width}
-                                height={art.height}
-                                alt=""
-                                class="pixels swarm-art"
-                            />
-                        )}
-                    </a>
-                    <div data-quiet-sky class="project-text clear-of-lane">
-                        <h3 class="project-title display">
-                            <a href={`/work/${id}`} class="big-link">
-                                {title}
-                            </a>
-                        </h3>
-                        <p class="mt-3 text-lg text-muted">
-                            {subtitle}, {year}
-                        </p>
-                        <p class="mt-4 text-lg leading-relaxed lg:mt-5 lg:text-xl lg:leading-relaxed">{summary}</p>
-                        <div class="mt-5 flex flex-wrap gap-x-7 gap-y-3 text-lg lg:mt-6 pointer-coarse:gap-y-5">
-                            <a href={`/work/${id}`} class="link touch-target font-bold">
-                                Case study<span class="sr-only">: {title}</span>
-                            </a>
-                            {links.map((link) => (
-                                <a
-                                    href={link.href}
-                                    target={opensNewTab(link) ? '_blank' : undefined}
-                                    rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
-                                    class="link touch-target"
-                                >
-                                    {link.label}
-                                    <span class="sr-only">
-                                        for {title}
-                                        {opensNewTab(link) && ' (opens in new tab)'}
-                                    </span>
-                                </a>
-                            ))}
-                        </div>
-                    </div>
-                    <Berth zoom={zoomAt(i)} />
-                </article>
-            ))}
-        </div>
-        <nav aria-label="Projects" class="index">
-            <ul class="flex justify-around lg:gap-1">
-                {projects.map(({ id, art, title }) => (
-                    <li>
-                        <a href={`#project-${id}`} data-project-tab={id} title={title} class="tab">
-                            {art && <img src={art.src} width={art.width} height={art.height} alt="" class="pixels" />}
-                            <span class="sr-only">{title}</span>
+    {work.map(({ id, data }) => {
+        const { title, subtitle, year, summary, links } = data;
+        const art = pixelArtFor(id);
+        return (
+            <article id={`project-${id}`} data-stop={title} class="stop section-x">
+                <div data-passes data-quiet-sky class="stop-text">
+                    <h3 class="stop-title display">
+                        <a href={`/work/${id}`} class="big-link">
+                            {title}
                         </a>
-                    </li>
-                ))}
-            </ul>
-        </nav>
-    </div>
-</section>
-
-<style>
-    .projects {
-        display: grid;
-    }
-
-    .projects > * {
-        grid-area: 1 / 1;
-        min-width: 0;
-    }
-
-    .project {
-        position: relative;
-        display: grid;
-        align-content: start;
-        gap: clamp(1.25rem, 3svh, 2rem);
-        min-height: 100svh;
-        padding-block: calc(var(--header) + 2svh) 5rem;
-        scroll-margin-top: 0;
-    }
-
-    .project-text {
-        width: fit-content;
-    }
-
-    /* The longest name has to fit beside the lane. */
-    .project-title {
-        font-size: min(8.4vw, 4rem);
-    }
-
-    /* The part of the screen the canvas draws the picture in */
-    .art {
-        display: grid;
-        grid-template: 100% / 100%;
-        place-items: center;
-        width: var(--beside-lane);
-        height: 34svh;
-    }
-
-    .art .swarm-art {
-        width: 100%;
-        max-width: none;
-        height: 100%;
-        margin: 0;
-        object-position: center;
-    }
-
-    /* The picture on one side, the balloon on the other and the text in between. They change sides at every project. */
-    @media (min-width: 1024px) and (min-height: 30.01rem) {
-        .project {
-            grid-template-columns: 39fr 38fr 17fr;
-            gap: 0 3.5%;
-            align-content: center;
-            align-items: center;
-            padding-block: calc(var(--header) + 1rem) 5rem;
-        }
-
-        .project[data-side='right'] {
-            grid-template-columns: 17fr 38fr 39fr;
-        }
-
-        .project > * {
-            grid-row: 1;
-        }
-
-        .project .art {
-            width: 100%;
-            height: 68svh;
-        }
-
-        .project[data-side='right'] .art {
-            grid-column: 3;
-        }
-
-        .project > .project-text {
-            grid-column: 2;
-        }
-
-        .project-title {
-            font-size: clamp(2.5rem, 4.1vw, 4rem);
-        }
-
-        .project > :global(.berth) {
-            position: static;
-            grid-column: 3;
-            width: 100%;
-            align-self: start;
-            margin-top: 20svh;
-        }
-
-        .project[data-side='right'] > :global(.berth) {
-            grid-column: 1;
-        }
-    }
-
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .project {
-            grid-template-columns: 46fr 12fr 36fr;
-            align-content: center;
-            align-items: center;
-            padding-block: 4.5rem 1rem;
-        }
-
-        .project > * {
-            grid-row: 1;
-        }
-
-        .project-title {
-            font-size: 2.25rem;
-        }
-
-        .project .art {
-            grid-column: 3;
-            width: 100%;
-            height: 62svh;
-        }
-
-        .project > :global(.berth) {
-            position: static;
-            grid-column: 2;
-            width: 100%;
-            align-self: start;
-            margin-top: 6svh;
-        }
-    }
-
-    /* On narrow screens it closes the bottom edge, so that nothing shows below it while the text scrolls past. */
-    .index {
-        position: sticky;
-        bottom: 0;
-        z-index: 20;
-        align-self: end;
-        padding-bottom: env(safe-area-inset-bottom);
-        background: var(--deep);
-    }
-
-    @media (min-width: 1024px) {
-        .index {
-            width: fit-content;
-            margin-left: max(3rem, calc((100% - 92rem) / 2));
-        }
-    }
-
-    .tab {
-        display: grid;
-        place-items: center;
-        width: 3.25rem;
-        height: 3.25rem;
-        opacity: 0.6;
-        transition: opacity 200ms;
-    }
-
-    .tab img {
-        width: auto;
-        max-width: 2.375rem;
-        height: auto;
-        max-height: 2.375rem;
-    }
-
-    .tab[aria-current] {
-        opacity: 1;
-        box-shadow: inset 0 -3px var(--accent);
-    }
-
-    .tab:focus-visible {
-        opacity: 1;
-        outline-offset: 0;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        .tab:hover {
-            opacity: 1;
-        }
-    }
-
-    @media (max-height: 30rem) {
-        .index {
-            display: none;
-        }
-    }
-</style>
-
-<script>
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { actFor } from '../lib/acts';
-    import { isWide } from '../lib/layout';
-    import { isInside, textBoxes } from '../lib/quiet';
-    import { createSwarm, readArt } from '../lib/swarm';
-
-    const root = document.querySelector<HTMLElement>('[data-projects]');
-
-    const canvas = root?.querySelector<HTMLCanvasElement>('[data-projects-stage]');
-
-    const projects = [...(root?.querySelectorAll<HTMLElement>('[data-project]') ?? [])];
-
-    const tabs = [...(root?.querySelectorAll<HTMLElement>('[data-project-tab]') ?? [])];
-
-    /** Which project the screen shows: 1.5 is halfway between the second and the third. */
-    const position = () => {
-        const middle = window.innerHeight / 2;
-
-        const offsets = projects.map((project) => {
-            const { top, height } = project.getBoundingClientRect();
-
-            return { distance: top + height / 2 - middle, height };
-        });
-
-        const next = offsets.findIndex(({ distance }) => distance > 0);
-
-        if (next === -1) {
-            const last = offsets[offsets.length - 1];
-
-            return offsets.length - 1 - last.distance / last.height;
-        }
-
-        if (next === 0) return -offsets[0].distance / offsets[0].height;
-
-        const from = offsets[next - 1].distance;
-
-        return next - 1 - from / (offsets[next].distance - from);
-    };
-
-    let current = -1;
-
-    const mark = (index: number) => {
-        if (index === current) return;
-
-        current = index;
-
-        for (const [i, tab] of tabs.entries()) {
-            if (i === index) tab.setAttribute('aria-current', 'true');
-            else tab.removeAttribute('aria-current');
-        }
-    };
-
-    const stage = async (surface: HTMLCanvasElement) => {
-        const cast = await Promise.all(
-            projects.map(async (project) => {
-                const image = project.querySelector<HTMLImageElement>('[data-project-art]');
-                const art = image ? await readArt(image) : [];
-
-                return { art, act: actFor(project.dataset.project ?? '', art) };
-            }),
+                    </h3>
+                    <p class="stop-aside">
+                        {subtitle}, {year}
+                    </p>
+                    <p class="stop-body">{summary}</p>
+                    <div class="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-lg lg:mt-8 pointer-coarse:gap-y-5">
+                        <a href={`/work/${id}`} class="link touch-target font-bold">
+                            Case study<span class="sr-only">: {title}</span>
+                        </a>
+                        {links.map((link) => (
+                            <a
+                                href={link.href}
+                                target={opensNewTab(link) ? '_blank' : undefined}
+                                rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
+                                class="link touch-target"
+                            >
+                                {link.label}
+                                <span class="sr-only">
+                                    for {title}
+                                    {opensNewTab(link) && ' (opens in new tab)'}
+                                </span>
+                            </a>
+                        ))}
+                    </div>
+                </div>
+                {art && (
+                    <img
+                        data-cargo-art={id}
+                        src={art.src}
+                        width={art.width}
+                        height={art.height}
+                        alt=""
+                        class="stop-art pixels"
+                    />
+                )}
+            </article>
         );
-
-        /** Where a project's picture belongs on the screen. Beside the text it stays put, above it it scrolls along. */
-        const frameOf = (index: number) => {
-            const project = projects.at(index);
-            const art = index < 0 ? null : project?.querySelector('[data-project-link]');
-
-            if (!art || !project) return undefined;
-
-            const { x, y, width, height } = art.getBoundingClientRect();
-            const top = isWide() ? y - project.getBoundingClientRect().top : y - surface.getBoundingClientRect().top;
-
-            return { x: x + width / 2, y: top + height / 2, width, height };
-        };
-
-        const keepClearOf = () => {
-            const { top } = surface.getBoundingClientRect();
-
-            return textBoxes().map(({ x, y, width, height }) => ({ x, y: y - top, width, height }));
-        };
-
-        const swarm = createSwarm(surface, cast, { frameOf, keepClearOf });
-
-        if (!swarm) return;
-
-        // Touch has no hover, so each picture also does its act once when the page settles on it.
-        const greeted = new Set<number>();
-        const pointer = { x: -1, y: -1 };
-        let pointed = -1;
-
-        const follow = ({ clientX, clientY, pointerType }: PointerEvent) =>
-            pointerType === 'mouse' && Object.assign(pointer, { x: clientX, y: clientY });
-
-        window.addEventListener('pointermove', follow, { passive: true });
-
-        /** The settled picture under the pointer, whether the pointer moved onto it or the page brought it there. */
-        const underPointer = (index: number) => {
-            const frame = frameOf(index);
-
-            if (!frame) return -1;
-
-            const { x, y, width, height } = frame;
-
-            return isInside({ x: x - width / 2, y: y - height / 2, width, height }, pointer.x, pointer.y) ? index : -1;
-        };
-
-        gsap.ticker.add(() => {
-            const { top, bottom } = surface.getBoundingClientRect();
-
-            if (top >= window.innerHeight || bottom <= 0) return;
-
-            const at = position();
-            const nearest = Math.round(at);
-            const settled = Math.abs(at - nearest) < 0.12;
-            const before = pointed;
-            pointed = settled ? underPointer(nearest) : -1;
-
-            if ((pointed >= 0 && pointed !== before) || (settled && !greeted.has(nearest) && projects[nearest])) {
-                greeted.add(nearest);
-                swarm.play(nearest);
-            }
-
-            swarm.draw(at);
-        });
-    };
-
-    if (projects.length) {
-        const sync = () => mark(Math.max(0, Math.min(projects.length - 1, Math.round(position()))));
-        window.addEventListener('scroll', sync, { passive: true });
-        sync();
-    }
-
-    if (canvas && !prefersReducedMotion()) stage(canvas).catch(() => {});
-</script>
+    })}
+</section>

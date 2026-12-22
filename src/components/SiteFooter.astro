@@ -4,7 +4,6 @@ import field from '../assets/land/land-field.png';
 import { site, socials } from '../lib/data';
 import { flight } from '../lib/flight';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
-import Berth from './Berth.astro';
 
 const onFlight = Astro.url.pathname === '/';
 ---
@@ -58,19 +57,6 @@ const onFlight = Astro.url.pathname === '/';
             class="pixels land"
             style={`--w: ${field.width}; --h: ${field.height}; bottom: 0`}
         />
-        {onFlight && <Berth zoom={1} />}
-        {onFlight && (
-            <div data-landing-note class="landing-note">
-                <p data-landing-report role="status">
-                    <strong class="block text-xl">Bring the probe down to its crew.</strong>
-                    <span class="pointer-coarse:hidden">Move the mouse over the field, or use the arrow keys.</span>
-                    <span class="pointer-fine:hidden">Slide a finger over the field.</span>
-                </p>
-                <button data-landing-again type="button" class="again pressable">
-                    Drop it again
-                </button>
-            </div>
-        )}
     </div>
     <div class="ground relative z-10">
         <div class="section-x flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6 pt-7 pb-8">
@@ -112,25 +98,27 @@ const onFlight = Astro.url.pathname === '/';
         </div>
         {onFlight && (
             <p class="section-x sources">
-                Job figures are from my CV, and the 77% was measured in tests, not in production. Commits were counted
-                on 21 December 2026. Altitude, temperature and pressure are from the probe's {flight.packets} packets of
-                8 July 2023, with the temperature averaged over 21 of them. The landscapes, the crates, the airliner and
-                the landing are drawings.
+                The job numbers are from my CV and drawn to scale: in 77% one pixel is one event in a thousand, in 150
+                ms it is one millisecond, and 5,000 has 5,000 of them. The 77% was measured in tests, not in production.
+                Commits were counted on 21 December 2026. Altitude, temperature and pressure are from the probe's{' '}
+                {flight.packets} packets of 8 July 2023, with the temperature averaged over 21 of them. The landscapes,
+                the sun, the probe from close up, the airliner and the landing are drawings.
             </p>
         )}
     </div>
 </footer>
 
 <style>
-    /* On narrow screens the address breaks at the @, which leaves the parachute its lane. */
+    /* The address breaks at the @, and the parachute comes down beside it. */
     .email {
-        max-width: calc(100vw - var(--gutter) - var(--lane));
+        max-width: 72vw;
         font-size: min(8vw, 6.5rem);
         line-height: 1.05;
     }
 
     @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
         .email {
+            max-width: 50vw;
             font-size: min(6vw, 6.5rem);
             line-height: 1;
             white-space: nowrap;
@@ -141,77 +129,11 @@ const onFlight = Astro.url.pathname === '/';
     .landscape {
         position: relative;
         height: max(calc(138 * var(--cell)), 44svh);
-        touch-action: pan-y;
-        user-select: none;
-    }
-
-    /* The canopy of the waiting parachute */
-    .landscape > :global(.berth) {
-        top: auto;
-        bottom: calc(132 * var(--cell));
-        left: 76%;
-        width: 20%;
-    }
-
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-        .landscape > :global(.berth) {
-            left: 80%;
-        }
-    }
-
-    .landing-note {
-        position: absolute;
-        right: calc(10% + 4.5rem);
-        bottom: calc(106 * var(--cell));
-        z-index: 10;
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        width: max-content;
-        max-width: min(24rem, 86% - 4.75rem);
-        padding: 0.85rem 1.1rem 1rem;
-        background: var(--deep);
-        box-shadow: 0 var(--cell) 0 var(--cell) rgb(3 4 15 / 0.35);
-        transition:
-            opacity 250ms,
-            visibility 250ms;
-    }
-
-    .landing-note[data-away] {
-        opacity: 0;
-        visibility: hidden;
     }
 
     @media (max-width: 1023px) and (orientation: portrait) {
         .landscape {
             height: max(calc(156 * var(--cell)), 46svh);
-        }
-
-        .landing-note {
-            right: calc(14% + 3.75rem);
-            bottom: calc(96 * var(--cell));
-        }
-    }
-
-    .again {
-        display: none;
-        align-self: start;
-        min-height: 2.75rem;
-        padding: 0.4rem 1rem 0.55rem;
-        background: var(--fg);
-        color: var(--deep);
-        font-weight: 700;
-        cursor: pointer;
-        box-shadow: inset 0 calc(-1 * var(--cell)) #93bdfb;
-    }
-
-    .landing-note[data-landed] .again {
-        display: block;
-    }
-
-    @media (prefers-reduced-motion: reduce), (scripting: none) {
-        .landing-note {
-            display: none;
         }
     }
 

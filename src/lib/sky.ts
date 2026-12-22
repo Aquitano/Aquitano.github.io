@@ -21,7 +21,65 @@ export const RAMP = [
     '#ffffff',
 ];
 
+/** The same sixteen steps late in the day, when the clouds are warm and the sky behind them is still blue. */
+const LATE = [
+    '#060820',
+    '#0b0c2e',
+    '#131345',
+    '#1c1b60',
+    '#27267f',
+    '#36319c',
+    '#4a3db2',
+    '#624abf',
+    '#7f58c4',
+    '#a069c2',
+    '#c37eb7',
+    '#e098a8',
+    '#f5b598',
+    '#ffcf98',
+    '#ffe8bc',
+    '#fffbea',
+];
+
+/** And once the sun is down at the hills. */
+export const DUSK = [
+    '#0b0620',
+    '#150a35',
+    '#220f49',
+    '#33165d',
+    '#481c6e',
+    '#61257a',
+    '#7e2f7f',
+    '#9d3b7b',
+    '#bb4973',
+    '#d65b68',
+    '#ea735d',
+    '#f78f59',
+    '#ffad66',
+    '#ffc986',
+    '#ffe3b1',
+    '#fff7e0',
+];
+
 const toRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+
+const DAY_RGB = RAMP.map(toRgb);
+
+const LATE_RGB = LATE.map(toRgb);
+
+const DUSK_RGB = DUSK.map(toRgb);
+
+/** Middle and rim of the sun, by day and as it sets. */
+const SUN = { day: ['#fffdf0', '#ffe48f'].map(toRgb), dusk: ['#ffe9a8', '#ff8a4c'].map(toRgb) };
+
+const blend = (from: number[][], to: number[][], share: number) =>
+    from.map((color, i) => color.map((channel, j) => channel + (to[i][j] - channel) * share));
+
+const rampAt = (dusk: number) => {
+    if (dusk === 0) return DAY_RGB;
+
+    return dusk < 0.5 ? blend(DAY_RGB, LATE_RGB, dusk * 2) : blend(LATE_RGB, DUSK_RGB, dusk * 2 - 1);
+};
 
 /** How the air looks at an altitude: ramp positions of the top and bottom of the screen, then amounts from 0 to 1. */
 const AIR = [
@@ -37,6 +95,9 @@ const AIR = [
 ];
 
 type Air = (typeof AIR)[number];
+
+/** How far the sun has gone down, and how dark it is after that. Both from 0 to 1. */
+type Light = { dusk: number; night: number };
 
 const airAt = (km: number): Air => {
     const next = AIR.findIndex((air) => air.km > km);
@@ -58,7 +119,8 @@ const airAt = (km: number): Air => {
     };
 };
 
-const topAt = (air: Air, night: number) => air.top * (1 - night) + night;
+/** The top of the sky darkens first, while the light is still on the horizon. */
+const topAt = (air: Air, { dusk, night }: Light) => (air.top - dusk * 2.6) * (1 - night) + night;
 
 const vertex = /* glsl */ `#version 300 es
 in vec2 position;
@@ -85,11 +147,16 @@ uniform float uWisps;
 uniform float uStars;
 uniform float uRise;
 uniform float uHorizon;
-uniform sampler2D uWords;
-uniform vec4 uWordsBox;
+uniform sampler2D uFrom;
+uniform sampler2D uTo;
+uniform vec4 uFromBox;
+uniform vec4 uToBox;
+uniform vec2 uShares;
 uniform float uGrain;
 uniform float uScatter;
 uniform float uNight;
+uniform vec3 uSun;
+uniform vec3 uSunColors[2];
 
 out vec4 color;
 
@@ -129,10 +196,18 @@ float bayer(vec2 p) {
     return (float(v) + 0.5) / 64.0;
 }
 
-float words(vec2 cell) {
-    vec2 uv = (cell - uWordsBox.xy) / uWordsBox.zw;
+float written(sampler2D image, vec4 box, vec2 cell) {
+    vec2 uv = (cell - box.xy) / box.zw;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
-    return texture(uWords, uv).a;
+    return texture(image, uv).a;
+}
+
+// Two headings at once, so that the clouds of one can turn into the other.
+float words(vec2 cell) {
+    float sum = 0.0;
+    if (uShares.x > 0.0) sum += written(uFrom, uFromBox, cell) * uShares.x;
+    if (uShares.y > 0.0) sum += written(uTo, uToBox, cell) * uShares.y;
+    return min(1.0, sum);
 }
 
 float softWords(vec2 cell) {
@@ -156,6 +231,14 @@ float puffs(vec2 cell) {
     return fbm(cell * 0.085 / uGrain + vec2(-uTime * 0.09, 0.0)) - 0.47;
 }
 
+// How much of the last stretch towards the sun is behind letters.
+float shadow(vec2 cell, vec2 toSun, float away) {
+    float sum = 0.0;
+    float reach = min(away, 84.0);
+    for (int i = 0; i < 12; i++) sum += words(cell + toSun * reach * (float(i) + bayer(cell)) / 12.0);
+    return sum / 12.0;
+}
+
 float cumulus(vec2 cell) {
     vec2 p = vec2(cell.x * 0.011 - uTime * 0.006, (cell.y - uRise) * 0.021);
     return fbm(p + fbm(p * 1.7) * 0.35);
@@ -176,6 +259,10 @@ void main() {
     float down = cell.y / uCells.y;
     float shade = mix(uGradient.x, uGradient.y, smoothstep(0.0, 1.0, pow(down, 1.35)));
     float clear = fromText(cell);
+    float away = distance(cell, uSun.xy);
+    vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(away, 1.0), uSun.z);
+    float glow = uSun.z * exp(-max(0.0, away - 60.0) / 130.0);
+    bool sunny = uSun.z > 0.0 && away < 12.5 * uSun.z;
 
     if (uStars > 0.0 && clear > 3.0) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
@@ -183,6 +270,11 @@ void main() {
         float born = step(0.9972, pick) * step(1.0 - uStars, hash(at + 7.7));
         float twinkle = 0.62 + 0.38 * sin(uTime * (0.6 + hash(at + 3.1) * 1.6) + pick * 900.0);
         shade += born * (4.0 + 11.0 * pow(hash(at + 1.3), 2.0) * twinkle);
+    }
+
+    if (uSun.z > 0.0) {
+        shade += uSun.z * (6.5 * exp(-max(0.0, away - 11.0) / 7.0) + 2.3 * exp(-away / 62.0));
+        shade -= glow * (1.0 - uScatter) * shadow(cell, toSun, away) * 3.4;
     }
 
     if (uWisps > 0.0) {
@@ -199,8 +291,9 @@ void main() {
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
         float here = cumulus(cell);
-        float lit = here - cumulus(cell + vec2(5.0, -7.0));
+        float lit = here - cumulus(cell + toSun * 8.6);
         float body = smoothstep(edge, edge + 0.07, here);
+        sunny = sunny && body < 0.5;
         shade = mix(shade, clamp(13.6 + lit * 16.0, 11.4, 15.0), body);
     }
 
@@ -229,13 +322,21 @@ void main() {
         body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(1.0, 9.0, clear));
         body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(13.0, 21.0, cell.y));
         if (body > 0.4) {
-            vec2 sun = vec2(2.6, -4.4) * uGrain;
+            sunny = false;
+            vec2 sun = toSun * 5.1 * uGrain;
             float slope = words(at - sun) - words(at + sun);
             float relief = puff - puffs(at + sun * 0.7);
-            shade = clamp(14.1 + slope * 2.6 + relief * 9.0, 11.6, 15.0) - uNight * 2.4;
+            // Close to the sun the lit edges burn out and the far sides fall into shade.
+            shade = 14.1 + slope * (2.6 + glow * 2.2) + relief * 9.0 - glow * 0.7;
+            shade = clamp(shade, 11.6 - glow * 1.8, 15.0) - uNight * 2.4;
         } else if (body > 0.3) {
             shade = mix(shade, 13.4, (body - 0.3) * 9.0);
         }
+    }
+
+    if (sunny) {
+        color = vec4(uSunColors[int(step(bayer(cell), (away - 6.0) / 6.0))], 1.0);
+        return;
     }
 
     float level = clamp(shade, 0.0, 14.999);
@@ -245,7 +346,10 @@ void main() {
 
 const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
 
-export type SkyState = {
+/** A heading that the clouds spell: where its picture is, in cells, and how much of the clouds belong to it. */
+type Spelling = { image: HTMLCanvasElement; x: number; y: number; share: number };
+
+type SkyState = Light & {
     seconds: number;
     km: number;
     /** Cells the view has climbed; clouds move down by this much. */
@@ -254,20 +358,22 @@ export type SkyState = {
     horizon: number;
     /** 0 holds the words together, 1 has blown them away. */
     scatter: number;
-    words: { x: number; y: number };
+    /** At most two headings. While one turns into the other their shares add up to 1. */
+    words: Spelling[];
     /** Size of the clouds' bumps, so that small letters keep their shape. 1 suits letters 90 cells tall. */
     grain: number;
     /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
     quiet: Box[];
-    /** Night over the hero, for the seasons that need a dark sky. */
-    night: number;
+    /** The sun's place in cells, and how much of it there is, from 0 to 1. */
+    sun: { x: number; y: number; strength: number };
 };
 
 export type Sky = {
     resize: (columns: number, rows: number) => void;
-    write: (words: HTMLCanvasElement) => void;
     render: (state: SkyState) => void;
 };
+
+const boxOf = ({ image, x, y }: Spelling) => [x, y, image.width, image.height];
 
 /** Paints the sky, one canvas pixel per cell. Returns undefined without WebGL 2, where the page keeps its CSS gradient. */
 export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
@@ -275,12 +381,24 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
     const renderer = new Renderer({ canvas, dpr: 1, depth: false, autoClear: false });
     const { gl } = renderer;
-    const words = new Texture(gl, { generateMipmaps: false, minFilter: gl.LINEAR, flipY: false });
+    const textures = new Map<HTMLCanvasElement, Texture>();
+    const blank = new Texture(gl, { generateMipmaps: false, minFilter: gl.LINEAR, flipY: false });
+
+    const textureOf = (image: HTMLCanvasElement) => {
+        const known = textures.get(image);
+
+        if (known) return known;
+
+        const texture = new Texture(gl, { image, generateMipmaps: false, minFilter: gl.LINEAR, flipY: false });
+        textures.set(image, texture);
+
+        return texture;
+    };
 
     const uniforms = {
         uCells: { value: [1, 1] },
         uTime: { value: 0 },
-        uRamp: { value: RAMP.map(toRgb) },
+        uRamp: { value: DAY_RGB },
         uGradient: { value: [0, 0] },
         uCover: { value: 0 },
         uQuiet: { value: [[0, 0, 0, 0]] },
@@ -288,11 +406,16 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uStars: { value: 0 },
         uRise: { value: 0 },
         uHorizon: { value: -1000 },
-        uWords: { value: words },
-        uWordsBox: { value: [0, 0, 1, 1] },
+        uFrom: { value: blank },
+        uTo: { value: blank },
+        uFromBox: { value: [0, 0, 1, 1] },
+        uToBox: { value: [0, 0, 1, 1] },
+        uShares: { value: [0, 0] },
         uGrain: { value: 1 },
         uScatter: { value: 1 },
         uNight: { value: 0 },
+        uSun: { value: [0, 0, 0] },
+        uSunColors: { value: SUN.day },
     };
 
     const mesh = new Mesh(gl, {
@@ -312,16 +435,21 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
     return {
         resize,
-        write(image) {
-            words.image = image;
-            words.needsUpdate = true;
-        },
-        render({ seconds, km, rise, horizon, scatter, words: at, grain, quiet, night }) {
+        render({ seconds, km, rise, horizon, scatter, words, grain, quiet, dusk, night, sun }) {
             const air = airAt(km);
-            const width = words.image instanceof HTMLCanvasElement ? words.image.width : 1;
-            const height = words.image instanceof HTMLCanvasElement ? words.image.height : 1;
+            const [from, to] = words;
+
+            // Every heading is drawn anew after a resize, and the pictures of the old size would pile up.
+            for (const [image, texture] of textures) {
+                if (words.some((word) => word.image === image)) continue;
+
+                gl.deleteTexture(texture.texture);
+                textures.delete(image);
+            }
+
             uniforms.uTime.value = seconds;
-            uniforms.uGradient.value = [topAt(air, night), air.bottom * (1 - night * 0.62)];
+            uniforms.uRamp.value = rampAt(dusk);
+            uniforms.uGradient.value = [topAt(air, { dusk, night }), air.bottom * (1 - night * 0.62)];
             uniforms.uCover.value = air.cover * (1 - night);
             uniforms.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => {
                 const { x, y, width: across, height: tall } = quiet[i] ?? NOWHERE;
@@ -332,14 +460,27 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uStars.value = Math.max(air.stars, night);
             uniforms.uRise.value = rise;
             uniforms.uHorizon.value = horizon;
-            uniforms.uWordsBox.value = [at.x, at.y, width, height];
+            uniforms.uShares.value = [from?.share ?? 0, to?.share ?? 0];
+
+            if (from) {
+                uniforms.uFrom.value = textureOf(from.image);
+                uniforms.uFromBox.value = boxOf(from);
+            }
+
+            if (to) {
+                uniforms.uTo.value = textureOf(to.image);
+                uniforms.uToBox.value = boxOf(to);
+            }
+
             uniforms.uGrain.value = grain;
             uniforms.uScatter.value = scatter;
             uniforms.uNight.value = night;
+            uniforms.uSun.value = [sun.x, sun.y, sun.strength];
+            uniforms.uSunColors.value = dusk ? blend(SUN.day, SUN.dusk, dusk) : SUN.day;
             renderer.render({ scene: mesh });
         },
     };
 }
 
 /** The ramp colour at the top of the screen, which the header paints itself with. */
-export const skyColor = (km: number, night: number) => RAMP[Math.round(topAt(airAt(km), night))];
+export const skyColor = (km: number, light: Light) => RAMP[Math.max(0, Math.round(topAt(airAt(km), light)))];

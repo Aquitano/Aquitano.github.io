@@ -1,191 +1,32 @@
 ---
 import { jobs } from '../lib/data';
-import Berth from './Berth.astro';
-import Figure from './Figure.astro';
+
+const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
 ---
 
-<section id="experience" data-section="Experience" data-utc="09:12" class="experience">
+<section id="experience" data-section="Experience" data-utc="09:12" class="relative scroll-mt-0">
     <h2 class="sr-only">Jobs</h2>
-    {jobs.map(({ id, company, role, value, sentence, legend, fillSeconds, slowSeconds }, i) => (
-        <article id={id} data-job data-stop={company} data-side={i % 2 ? 'right' : 'left'} class="job section-x">
-            <div class="job-body">
-                <header data-quiet-sky class="job-head clear-of-lane">
-                    <h3 class="display text-[clamp(2rem,3.6vw,3.25rem)]">{company}</h3>
-                    <p class="text-base text-muted md:text-lg">{role}</p>
-                </header>
-                <Figure name={id} fillSeconds={fillSeconds} slowSeconds={slowSeconds} />
-                <div data-quiet-sky class="job-text clear-of-lane">
-                    <p class="text-[clamp(1.25rem,2vw,1.75rem)] leading-snug font-bold tracking-[-0.015em]">
-                        <span class="sr-only">{value} </span>
-                        {sentence}
-                    </p>
-                    <p class="scale">
-                        {legend.map(({ look, text }) => (
-                            <span class:list={{ 'motion-reduce:hidden noscript:hidden': look === 'dim' }}>
-                                <i class="swatch" data-look={look} />
-                                {text}
-                            </span>
-                        ))}
-                        <button data-replay type="button" class="link touch-target cursor-pointer noscript:hidden">
-                            Play again
-                            <span class="sr-only">
-                                : {company}, {value}
-                            </span>
-                        </button>
-                    </p>
+    {jobs.map(({ id, company, role, value, sentence }) => {
+        const number = drawings[`../assets/figures/${id}.png`]?.default;
+        return (
+            <article id={id} data-stop={company} class="stop section-x">
+                <div data-passes data-quiet-sky class="stop-text">
+                    <h3 class="stop-title display">{company}</h3>
+                    <p class="stop-aside">{role}</p>
+                    <p class="stop-body">{sentence}</p>
                 </div>
-            </div>
-            <Berth zoom={1.1} />
-        </article>
-    ))}
+                {number && (
+                    <img
+                        data-cargo-art={id}
+                        data-shaded
+                        src={number.src}
+                        width={number.width}
+                        height={number.height}
+                        alt={value}
+                        class="stop-art pixels"
+                    />
+                )}
+            </article>
+        );
+    })}
 </section>
-
-<style>
-    .experience {
-        position: relative;
-        scroll-margin-top: 0;
-    }
-
-    /* Below the header and above the edge there is always room for the balloon to pass between two jobs. */
-    .job {
-        position: relative;
-        display: flex;
-        align-items: center;
-        min-height: 100svh;
-        padding-block: calc(var(--header) + 5rem) 9rem;
-        scroll-margin-top: 0;
-    }
-
-    .job-body {
-        position: relative;
-        z-index: 10;
-        display: flex;
-        flex-direction: column;
-        gap: clamp(1.25rem, 3.5svh, 2.25rem);
-        width: fit-content;
-    }
-
-    .job-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: baseline;
-        gap: 0.35rem 1.25rem;
-        width: fit-content;
-    }
-
-    .job-text {
-        width: fit-content;
-    }
-
-    .job-text > :first-child {
-        max-width: 24em;
-    }
-
-    .scale {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.4rem 1.5rem;
-        max-width: 46rem;
-        margin-top: 1.1rem;
-        color: var(--muted);
-    }
-
-    @media (min-width: 1024px) and (min-height: 30.01rem) {
-        .job[data-side='right'] {
-            justify-content: flex-end;
-        }
-    }
-
-    @media (max-width: 1023px) and (orientation: portrait), (max-width: 1023px) and (min-height: 30.01rem) {
-        .job {
-            align-items: flex-start;
-            padding-block: calc(var(--header) + 4svh) 5.5rem;
-        }
-
-        /* Room below the probe for its crates */
-        #itestra > :global(.berth) {
-            top: 60svh;
-        }
-    }
-
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .job {
-            padding-block: calc(var(--header) + 0.5rem) 1rem;
-        }
-
-        .job-body {
-            gap: 0.75rem;
-        }
-
-        .job-text {
-            max-width: 50vw;
-        }
-
-        .job-text > :first-child {
-            max-width: none;
-        }
-
-        .scale {
-            margin-top: 0.5rem;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        [data-replay] {
-            display: none;
-        }
-    }
-</style>
-
-<script>
-    import { ScrollTrigger, prefersReducedMotion } from '../lib/gsap';
-    import { createFigure } from '../lib/figure';
-    import { readArt } from '../lib/swarm';
-
-    const load = async (src: string) => {
-        const image = new Image();
-        image.src = src;
-
-        return readArt(image);
-    };
-
-    const stage = async (job: HTMLElement) => {
-        const figure = job.querySelector<HTMLElement>('[data-figure]');
-        const image = figure?.querySelector('img');
-        const canvas = figure?.querySelector('canvas');
-
-        if (!figure || !image || !canvas) return;
-
-        const { before, fillSeconds, slowSeconds } = figure.dataset;
-        const art = await readArt(image);
-
-        const motion = before
-            ? { before: await load(before) }
-            : { fillSeconds: Number(fillSeconds), slowSeconds: Number(slowSeconds ?? 0) };
-
-        const drawn = createFigure(canvas, image, art, motion);
-
-        if (!drawn) return;
-
-        if (prefersReducedMotion()) {
-            drawn.finish();
-            figure.toggleAttribute('data-staged', true);
-
-            return;
-        }
-
-        const play = () => {
-            drawn.play();
-            // The balloon drops its crates at itestra while the figure loses its pixels.
-            job.dispatchEvent(new Event('figureplay'));
-        };
-
-        figure.toggleAttribute('data-staged', true);
-        figure.addEventListener('click', play);
-        job.querySelector('[data-replay]')?.addEventListener('click', play);
-        ScrollTrigger.create({ trigger: figure, start: 'center 72%', once: true, onEnter: play });
-    };
-
-    for (const job of document.querySelectorAll<HTMLElement>('[data-job]')) stage(job).catch(() => {});
-</script>

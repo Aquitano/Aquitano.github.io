@@ -2,7 +2,8 @@ type Paint = (x: number, y: number, color: string) => void;
 
 type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
 
-const LATEX = ['#8f2a1f', '#c23d1c', '#f0581f', '#ff7f3f', '#ffad70', '#ffe0bf'];
+/** The colours of the balloon, from its shaded side to its glint. */
+export const LATEX = ['#8f2a1f', '#c23d1c', '#f0581f', '#ff7f3f', '#ffad70', '#ffe0bf'];
 
 const CANOPY = { warm: ['#d9481f', '#ff7a3d', '#ffa368'], pale: ['#b9c4e6', '#e8eeff', '#ffffff'] };
 
@@ -17,7 +18,7 @@ const BAYER = [
 export const bayer = (x: number, y: number) => (BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] + 0.5) / 16;
 
 /** Picks from a ramp of colours, dithering between the two nearest. */
-const dither = <Color>(ramp: Color[], value: number, x: number, y: number) => {
+export const dither = <Color>(ramp: Color[], value: number, x: number, y: number) => {
     const level = Math.min(0.999, Math.max(0, value)) * (ramp.length - 1);
 
     return ramp[Math.floor(level) + (level % 1 > bayer(x, y) ? 1 : 0)];
@@ -146,16 +147,62 @@ export const drawProbe = (paint: Paint, x: number, bottom: number) =>
         Math.round(bottom),
     );
 
-const LAUNCH_CREW = [
-    { x: -15, rows: ['.hh.', '.ss.', 'bbbb', 'bbbs', 'sbb.', '.dd.', '.dd.', '.d.d'] },
-    { x: -23, rows: ['s..s', 'shhs', 'sssr', '.rr.', '.rr.', '.gg.', '.gg.', '.g.g'] },
-    { x: 9, rows: ['.yy.', '.ss.', 'tttt', 'stts', '.tt.', '.dd.', '.dd.', '.d.d'] },
-    { x: 18, rows: ['g.g.g', '.ggg.', '..g..', '..g..', '..g..', '..g..', '.g.g.', 'g...g'] },
+/** The probe from close up. The drawing starts at the knot of its rope. */
+const PROBE_CLOSE = [
+    '.............gg.............',
+    '............g..g............',
+    '...........g....g...........',
+    '.........gg......gg.........',
+    '.......gg..........gg.......',
+    '.....gg..............gg.....',
+    '..wwwwwwwwwwwwwwwwwwwwwwww..',
+    '.wwwwwwwwwwwwwwwwwwwwwwwwwg.',
+    '.wwwwwwwwwwwwwwwwwwwwwwwwgg.',
+    '.wwwwwwwwwwwwwwwwwwwwwwwggg.',
+    '.oooooooooooooooooooooooorr.',
+    '.oooooooooooooooooooooooorr.',
+    '.oooooooooooooooooooooooorr.',
+    '.oooooooooooooooooooooooorr.',
+    '.wwwwwwwwwwwwwwwwwwwwwwwggg.',
+    '.wwwdddddwwwwwwwwwwwwwwwggg.',
+    '.wwddbbbddwwwwwwdddddwwwggg.',
+    '.wwdbwbbbdwwwwwwdLdddwwwggg.',
+    '.wwdbbbbbdwwwwwwdddddwwwggg.',
+    '.wwddbbbddwwwwwwwwwwwwwwggg.',
+    '.wwwdddddwwwwwwwwwwwwwwgggg.',
+    '.wwwwwwwwwwwwwwwwwwwwwggggg.',
+    '..gggggggggggggggggggggggg..',
+    '.............d..............',
+    '.............d..............',
+    '.............d..............',
+    '.............d..............',
+    '.............d..............',
+    '.............d..............',
+    '...........ddddd............',
 ];
 
-/** The people and the receiver around the launch site, on the far side of the river. */
-export const drawLaunchCrew = (paint: Paint, x: number, bottom: number) => {
-    for (const { x: offset, rows } of LAUNCH_CREW) drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom));
+export const PROBE_CLOSE_SIZE = { width: PROBE_CLOSE[0].length, height: PROBE_CLOSE.length };
+
+export const drawProbeClose = (paint: Paint, x: number, top: number, sends: boolean) =>
+    drawSprite(
+        paint,
+        PROBE_CLOSE.map((row) => row.replace('L', sends ? 'y' : 'r')),
+        Math.round(x) - PROBE_CLOSE_SIZE.width / 2,
+        Math.round(top) + PROBE_CLOSE_SIZE.height - 1,
+    );
+
+const LAUNCH_CREW = [
+    { x: -15, aside: -15, rows: ['.hh.', '.ss.', 'bbbb', 'bbbs', 'sbb.', '.dd.', '.dd.', '.d.d'] },
+    { x: -23, aside: -23, rows: ['s..s', 'shhs', 'sssr', '.rr.', '.rr.', '.gg.', '.gg.', '.g.g'] },
+    { x: 9, aside: -31, rows: ['.yy.', '.ss.', 'tttt', 'stts', '.tt.', '.dd.', '.dd.', '.d.d'] },
+    { x: 18, aside: -42, rows: ['g.g.g', '.ggg.', '..g..', '..g..', '..g..', '..g..', '.g.g.', 'g...g'] },
+];
+
+/** The people and the receiver around the launch site, or all of them to its left where the right is taken. */
+export const drawLaunchCrew = (paint: Paint, x: number, bottom: number, toTheLeft: boolean) => {
+    for (const { x: offset, aside, rows } of LAUNCH_CREW) {
+        drawSprite(paint, rows, Math.round(x) + (toTheLeft ? aside : offset), Math.round(bottom));
+    }
 };
 
 /** Someone waiting for the probe, and the same person with both arms up. `x` stands for the colour of the jacket. */
@@ -219,33 +266,21 @@ const RECEIVER = [
     '.g....g....g.',
 ];
 
-const CREW = [
-    { x: -32, jacket: 'r' },
-    { x: -17, jacket: 'b' },
-    { x: 9, jacket: 't' },
-];
+const JACKETS = ['r', 'b', 't'];
 
-/** What each of the crew is doing: how far off the ground they are, in cells, and whether their arms are up. */
-type Pose = (member: number) => { hop: number; cheers: boolean };
+export const CREW_SIZE = JACKETS.length;
 
-/** The crew and its receiver standing around a place in the field. */
-export const drawCrew = (paint: Paint, x: number, bottom: number, poseOf: Pose) => {
-    for (const [i, { x: offset, jacket }] of CREW.entries()) {
-        const { hop, cheers } = poseOf(i);
-        const rows = (cheers ? PERSON.cheers : PERSON.waits).map((row) => row.replaceAll('x', jacket));
-        drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom) - hop);
-    }
+/** One of the crew, `hop` cells off the ground. */
+export const drawPerson = (paint: Paint, member: number, x: number, bottom: number, hop: number, cheers: boolean) =>
+    drawSprite(
+        paint,
+        (cheers ? PERSON.cheers : PERSON.waits).map((row) => row.replaceAll('x', JACKETS[member])),
+        Math.round(x) - 5,
+        Math.round(bottom) - hop,
+    );
 
-    drawSprite(paint, RECEIVER, Math.round(x) + 23, Math.round(bottom));
-};
-
-const CRATE = ['ccccccccc', 'ckllllclk', 'cllllcllk', 'clllcwllk', 'cllcwlllk', 'clcllllck', 'ckkkkkkkk'];
-
-export const CRATE_SIZE = { width: 10, height: 8 };
-
-/** One of the crates the probe carries past itestra. */
-export const drawCrate = (paint: Paint, x: number, bottom: number) =>
-    drawSprite(paint, CRATE, Math.round(x), Math.round(bottom));
+export const drawReceiver = (paint: Paint, x: number, bottom: number) =>
+    drawSprite(paint, RECEIVER, Math.round(x) - 6, Math.round(bottom));
 
 const PLANE = [
     'oo........................',

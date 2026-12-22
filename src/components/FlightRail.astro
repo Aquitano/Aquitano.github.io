@@ -83,17 +83,6 @@
             0 6px #fff;
     }
 
-    /* Points into the page while the marker stands for a packet instead of the scroll position */
-    .marker[data-pointed]::before {
-        content: '';
-        position: absolute;
-        top: -5px;
-        right: 8px;
-        width: 2.25rem;
-        height: 2px;
-        background: var(--fg);
-    }
-
     .labels {
         position: absolute;
         inset: -1rem 0;
@@ -147,8 +136,8 @@
 </style>
 
 <script>
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { flight, pointedTime, profile, scrollAt } from '../lib/flight';
+    import { gsap } from '../lib/gsap';
+    import { flight, profile, scrollAt } from '../lib/flight';
     import { scrollToTarget } from '../lib/lenis';
     import { maxScroll, stopAt, stopsOnPage, type Stop } from '../lib/stops';
 
@@ -170,10 +159,7 @@
 
     const labels = rail?.querySelector<HTMLElement>('[data-rail-labels]');
 
-    const apex = document.querySelector('[data-apex]');
-
-    if (rail && canvas && ctx && marker && labels && apex) {
-        const still = prefersReducedMotion();
+    if (rail && canvas && ctx && marker && labels) {
         let stops: Stop[] = [];
         let widths: number[] = [];
         let cell = 3;
@@ -230,14 +216,13 @@
             shown = '';
         };
 
-        /** The burst takes the way up with it, and what the probe still sends draws the way down in orange. */
-        const draw = (flown: number, broken: boolean) => {
+        /** An outline of the flight. What has been flown is bright, and the way down after the burst is orange. */
+        const draw = (flown: number) => {
             const burstRow = Math.round((scrollAt(flight.burst) / maxScroll()) * canvas.height);
-            const from = broken && !still && !rail.hasAttribute('data-open') ? burstRow : 0;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            for (let row = from; row < canvas.height; row++) {
-                ctx.fillStyle = broken && row >= burstRow && row <= flown ? '#ff8a4c' : '#fff';
+            for (let row = 0; row < canvas.height; row++) {
+                ctx.fillStyle = row >= burstRow && row <= flown ? '#ff8a4c' : '#fff';
                 const width = widths[row];
                 const passed = row <= flown;
                 const step = Math.max(1, Math.abs(width - (widths[row - 1] ?? width)));
@@ -245,7 +230,10 @@
                 for (let x = 0; x < width; x++) {
                     const edge = x >= width - step;
                     const dithered = (x + row) % 2 === 0;
-                    ctx.globalAlpha = passed ? (edge ? 1 : dithered ? 0.75 : 0.3) : edge ? 0.6 : dithered ? 0.28 : 0.08;
+
+                    if (!edge && !(passed && dithered)) continue;
+
+                    ctx.globalAlpha = edge ? (passed ? 1 : 0.4) : 0.22;
                     ctx.fillRect(COLUMNS - 1 - x, row, 1, 1);
                 }
             }
@@ -253,21 +241,15 @@
 
         const sync = () => {
             const share = Math.min(1, window.scrollY / maxScroll());
-            const pointed = pointedTime();
-            const broken = apex.hasAttribute('data-burst');
-            const key = `${share} ${pointed ?? ''} ${broken} ${rail.hasAttribute('data-open')}`;
+            const key = String(share);
 
             if (key === shown || !widths.length) return;
 
             shown = key;
             rail.toggleAttribute('data-under-way', window.scrollY > window.innerHeight * 0.4);
-            draw(Math.min(canvas.height - 1, Math.round(share * canvas.height)), broken);
-
-            // While a visitor reads a packet the marker shows where on the flight that packet was sent.
-            const marked = pointed === undefined ? share : scrollAt(pointed) / maxScroll();
-            const row = Math.min(canvas.height - 1, Math.round(marked * canvas.height));
+            draw(Math.min(canvas.height - 1, Math.round(share * canvas.height)));
+            const row = Math.min(canvas.height - 1, Math.round(share * canvas.height));
             marker.style.transform = `translate(${(1 - widths[row]) * cell}px, ${row * cell}px)`;
-            marker.toggleAttribute('data-pointed', pointed !== undefined);
 
             const current = stopAt(stops, window.scrollY);
 

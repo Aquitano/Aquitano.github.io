@@ -20,8 +20,8 @@
     /* One pixel of the page's pixel art. */
     --cell: 3px;
 
-    /* The right edge of a narrow screen, which text leaves free for the balloon. */
-    --lane: 25vw;
+    /* The one line across the screen that the balloon keeps to, all the way up. */
+    --axis: 50%;
 
     --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
@@ -29,7 +29,7 @@
 
 @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
     :root {
-        --lane: 0px;
+        --axis: min(71%, 50% + 20.6rem);
     }
 }
 
@@ -197,64 +197,136 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         scroll-margin-top: calc(var(--header) + 1rem);
     }
 
-    /* Figures may reach a little way into the lane, and the balloon moves aside for them. */
-    .section-x {
-        --beside-lane: calc(100vw - var(--gutter) - 0.88 * var(--lane));
+    /* A stop of the climb: a text on the left, and on a line to the right of it the balloon with a picture on its rope. */
+    .stop {
+        position: relative;
+        min-height: 110svh;
+        scroll-margin-top: 0;
     }
 
-    .clear-of-lane {
-        max-width: calc(100vw - var(--gutter) - var(--lane));
+    .stop-text {
+        z-index: 10;
+        max-width: 36rem;
     }
 
-    /* Where the balloon hangs at a stop: its middle, and as wide as it may grow there. On narrow screens it comes out of
-       its lane into the free lower part of the screen. */
-    .berth {
-        position: absolute;
-        top: 77svh;
-        left: 50%;
-        width: 34%;
-        height: 0;
-        pointer-events: none;
+    .stop-title {
+        width: fit-content;
+        font-size: clamp(2.375rem, 5.2vw, 5rem);
     }
 
-    /* Beside the figure, on the other side of the screen */
-    @media (min-width: 1024px) and (min-height: 30.01rem) {
-        .berth {
-            top: 42svh;
-            left: 71%;
-            width: 21%;
+    .stop-aside {
+        margin-top: 0.75rem;
+        color: var(--muted);
+        font-size: 1.125rem;
+        line-height: 1.4;
+    }
+
+    .stop-body {
+        max-width: 29rem;
+        margin-top: 1rem;
+        font-size: 1.1875rem;
+        line-height: 1.55;
+    }
+
+    .stop-art {
+        width: min(100%, 26rem);
+        height: auto;
+    }
+
+    @media (min-width: 1024px) {
+        .stop-aside {
+            margin-top: 1rem;
+            font-size: 1.25rem;
         }
 
-        [data-side='right'] .berth {
-            left: 9%;
+        .stop-body {
+            margin-top: 1.5rem;
+            font-size: 1.375rem;
+        }
+    }
+
+    /* Without a script each stop is a page of its own with its picture beside the text, or above it on a phone. */
+    @media (scripting: none) {
+        .stop {
+            display: flex;
+            flex-direction: column-reverse;
+            justify-content: center;
+            gap: 2.5rem;
+            padding-block: 5rem;
+        }
+
+        .stop-art {
+            max-width: 26rem;
+            max-height: 60svh;
+            object-fit: contain;
+            object-position: left;
+        }
+
+        @media (min-width: 1024px) {
+            .stop {
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+            }
+        }
+    }
+
+    @media (scripting: enabled) {
+        .stop-art {
+            display: none;
+        }
+
+        .stop-text {
+            position: absolute;
+            top: 53svh;
+            right: var(--gutter);
+            left: var(--gutter);
+        }
+
+        @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+            .stop-text {
+                top: 48svh;
+                right: auto;
+                left: max(var(--gutter), (100% - 92rem) / 2);
+                width: 42vw;
+                translate: 0 -50%;
+            }
+        }
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .stop {
+            height: 110svh;
+        }
+
+        .stop-text {
+            position: fixed;
+        }
+
+        /* src/lib/passing.ts says which text is near enough to show. */
+        [data-passes]:not([data-near]) {
+            opacity: 0;
+            pointer-events: none;
         }
     }
 
     @media (orientation: landscape) and (max-height: 30rem) {
-        .berth {
-            top: 42svh;
-            left: 68%;
-            width: 22%;
+        .stop-title {
+            font-size: 2.25rem;
+        }
+
+        .stop-body {
+            margin-top: 0.75rem;
+            font-size: 1.0625rem;
+            line-height: 1.4;
         }
     }
 
-    /* Which pixels of a figure a line of its legend is about */
-    .swatch {
-        display: inline-block;
-        width: 0.7rem;
-        height: 0.7rem;
-        margin-right: 0.35rem;
-        background: #fff;
-        box-shadow: inset 0 -2px #bbd6fe;
-    }
-
-    .swatch[data-look='changed'] {
-        background: var(--accent);
-        box-shadow: inset 0 -2px #d9481f;
-    }
-
-    .swatch[data-look='dim'] {
-        opacity: 0.45;
+    /* On a phone the parachute comes down along the right edge, past the texts. */
+    @media (max-width: 1023px) and (orientation: portrait) {
+        .beside-descent {
+            max-width: 64vw;
+        }
     }
 
     .section-y {
@@ -294,12 +366,15 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         max-width: none;
         height: calc(var(--h) * var(--cell));
         margin-left: calc(var(--w) * var(--cell) / -2);
-        transition: filter 1.2s;
     }
 
-    /* Set by the seasons that need a dark sky */
-    html[data-night] .land {
-        filter: grayscale(0.7) brightness(0.45) sepia(1) hue-rotate(190deg) saturate(2.2);
+    /* The drawing, and the same drawing in the evening and at night on top of it */
+    .land-sheet {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        max-width: none;
+        height: 100%;
     }
 
     .link {
@@ -337,38 +412,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     @media (hover: hover) and (pointer: fine) {
         .big-link:hover {
             text-decoration-color: currentColor;
-        }
-    }
-
-    /* A project's pixel art. A script marks the host as staged once src/lib/swarm.ts can draw it on the canvas; until
-       then the image itself shows. */
-    .swarm {
-        display: none;
-        width: 100%;
-        height: 100svh;
-        pointer-events: none;
-    }
-
-    .swarm-art {
-        width: auto;
-        max-width: 80%;
-        height: min(16rem, 34svh);
-        margin-bottom: 2.5rem;
-        object-fit: contain;
-        object-position: left;
-    }
-
-    .swarm-host[data-staged] .swarm {
-        display: block;
-    }
-
-    .swarm-host[data-staged] .swarm-art {
-        visibility: hidden;
-    }
-
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-        .swarm-host[data-staged] .swarm-art {
-            position: absolute;
         }
     }
 
