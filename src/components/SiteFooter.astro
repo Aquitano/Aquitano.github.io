@@ -74,7 +74,7 @@ const doneIcon = pixelPath([
     <div class="hillside z-10">
         <button data-copy-email={site.email} type="button" class="address pixel cursor-pointer">
             <span class="sr-only">{contact.copies}:</span>
-            <span data-email-text class="address-text">
+            <span data-email-text data-glows={site.email} class="address-text">
                 {site.email}
             </span>
             <svg viewBox="0 0 13 13" class="address-icon" aria-hidden="true">
@@ -224,20 +224,50 @@ const doneIcon = pixelPath([
         height: calc(17 * var(--size));
         background: url('../assets/land/lamp.png') 0 0 / calc(12 * var(--size)) 100%;
         image-rendering: pixelated;
-        visibility: hidden;
     }
 
-    .ending[data-dark] .address {
+    .address-text {
+        display: block;
+    }
+
+    /* The same letters once more, in the light of the lamps */
+    .address-text::after {
         --side: #c98f3a;
+        content: attr(data-glows) / '';
+        position: absolute;
+        inset: 0;
         color: #fff6cf;
+        text-shadow:
+            calc(var(--shade-x) * var(--size) / 2) 0 var(--side),
+            calc(var(--shade-x) * var(--size)) calc(var(--size) / 2) var(--side);
     }
 
-    .ending[data-dark] .address::after {
-        visibility: visible;
+    /* The lamps go on one after the other, and all go out together. There are 15 of them. */
+    .address::after,
+    .address-text::after {
+        clip-path: inset(
+            calc(-4 * var(--size)) calc(100% + 4 * var(--size)) calc(-4 * var(--size)) calc(-4 * var(--size))
+        );
+    }
+
+    .ending[data-dark] .address::after,
+    .ending[data-dark] .address-text::after {
+        clip-path: inset(calc(-4 * var(--size)) calc(-4 * var(--size)));
     }
 
     .ending[data-dark] .address-icon {
         background: #fff6cf;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .ending[data-dark] .address::after,
+        .ending[data-dark] .address-text::after {
+            transition: clip-path 1.2s steps(15);
+        }
+
+        .ending[data-dark] .address-icon {
+            transition: background-color 0s 1.2s;
+        }
     }
 
     .address-icon {
@@ -258,7 +288,8 @@ const doneIcon = pixelPath([
     }
 
     @media (hover: hover) and (pointer: fine) {
-        .ending .address:hover {
+        .address:hover,
+        .address:hover .address-text::after {
             color: #ffd75e;
         }
     }
