@@ -1,6 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { jobs } from '../lib/data';
+import { projectStops } from '../lib/projectStops';
 
 interface Props {
     work: CollectionEntry<'work'>[];
@@ -11,16 +12,15 @@ const { work } = Astro.props;
 const stops = [
     { id: 'top', label: 'Launch' },
     { id: 'tagline', label: 'What I do' },
-    { id: 'about', label: 'The flight' },
     ...jobs.map(({ id, company }) => ({ id, label: company })),
-    ...work.map(({ id, data }) => ({ id: `project-${id}`, label: data.title })),
+    ...projectStops(work),
     { id: 'burst', label: 'Burst' },
     { id: 'stack', label: 'My own cloud' },
     { id: 'contact', label: 'Contact' },
 ];
 ---
 
-{/* The altitude profile as a list: every place on the page, with a bar as long as the balloon was high there. */}
+{/* Every place on the page, with a bar as long as the balloon was high there. */}
 <nav id="flight-plan" popover aria-label="Flight plan" data-lenis-prevent>
     <ul>
         {stops.map(({ id, label }) => (
@@ -28,7 +28,6 @@ const stops = [
                 <a href={`#${id}`} data-plan-stop={id}>
                     <span class="bar" aria-hidden="true" />
                     <span class="relative">{label}</span>
-                    <span data-plan-altitude class="relative" />
                 </a>
             </li>
         ))}
@@ -54,8 +53,6 @@ const stops = [
         position: relative;
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 1rem;
         min-height: 2.75rem;
         padding-inline: 1rem;
     }
@@ -102,7 +99,7 @@ const stops = [
 </style>
 
 <script>
-    import { flight, inKm, readingAtScroll } from '../lib/flight';
+    import { flight, readingAtScroll } from '../lib/flight';
     import { stopAt, stopsOnPage } from '../lib/stops';
 
     const plan = document.querySelector<HTMLElement>('#flight-plan');
@@ -123,13 +120,10 @@ const stops = [
 
         for (const [i, { el, top }] of stops.entries()) {
             const row = rows.get(el.id);
-            const altitude = row?.querySelector('[data-plan-altitude]');
 
-            if (!row || !altitude) continue;
+            if (!row) continue;
 
-            const reading = readingAtScroll(top);
-            altitude.textContent = inKm(reading.altitude);
-            row.style.setProperty('--share', String(reading.altitude / flight.ceiling));
+            row.style.setProperty('--share', String(readingAtScroll(top).altitude / flight.ceiling));
 
             if (i === current) row.setAttribute('aria-current', 'true');
             else row.removeAttribute('aria-current');

@@ -4,21 +4,20 @@ import { jobs } from '../lib/data';
 const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
 ---
 
-<section id="experience" data-section="Experience" data-utc="09:12" class="relative scroll-mt-0">
+<section id="experience" data-section="Experience" data-utc="09:06" class="relative scroll-mt-0">
     <h2 class="sr-only">Jobs</h2>
-    {jobs.map(({ id, company, role, value, sentence }) => {
+    {jobs.map(({ id, company, role, value, screens, context }) => {
         const number = drawings[`../assets/figures/${id}.png`]?.default;
         return (
-            <article id={id} data-stop={company} class="stop section-x">
+            <article id={id} data-stop={company} data-job class="stop section-x" style={`--screens: ${screens}`}>
                 <div data-passes data-quiet-sky class="stop-text">
                     <h3 class="stop-title display">{company}</h3>
                     <p class="stop-aside">{role}</p>
-                    <p class="stop-body">{sentence}</p>
+                    <p class="stop-body">{context}</p>
                 </div>
                 {number && (
                     <img
                         data-cargo-art={id}
-                        data-shaded
                         src={number.src}
                         width={number.width}
                         height={number.height}

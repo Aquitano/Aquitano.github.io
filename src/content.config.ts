@@ -27,6 +27,8 @@ const work = defineCollection({
             imageCredit: z.object({ label: z.string(), href: z.string() }).optional(),
             evidence: z.enum(['aqt-sync', 'aqt-health', 'frontiers-to-space']).optional(),
             order: z.number(),
+            /** Shares a stop of the home page with the compact projects next to it. */
+            compact: z.boolean().default(false),
         }),
 });
 

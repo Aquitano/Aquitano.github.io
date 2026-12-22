@@ -1,19 +1,23 @@
-import { courseAt } from './course';
-import { currentReading } from './flight';
+import { courseAt, coursePlaces, riseAt } from './course';
+import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { isWide } from './layout';
+import type { Box } from './quiet';
 
 const { clamp, mapRange, pipe } = gsap.utils;
 
 const clamp01 = clamp(0, 1);
 
 /** Seconds the sun takes to catch up with the pointer. */
-const FOLLOWS = 1.3;
+const FOLLOWS = 0.9;
 
 /** How far down the screen the sun is when dusk begins and when it is complete, and the same for the night. */
 const SETS = { from: 0.34, to: 0.6 };
 
 const DARKENS = { from: 0.66, to: 0.92 };
+
+/** It never climbs into the header, whose links have to be read against the sky. */
+const HIGHEST = 0.14;
 
 /** The sun is a drawing that only makes sense where there is air to light up. */
 const strengthAt = pipe(mapRange(3000, 5200, 1, 0), clamp01);
@@ -23,10 +27,13 @@ const SINKS = 0.17;
 
 const ON_THE_WAY_DOWN = { x: 0.08, y: -0.3 };
 
-const BURSTS = 13;
+/** At the end of the page it is half out of the picture, clear of the address. */
+const AT_THE_END = { x: 0.23, y: -0.3 };
 
 const movedOnPhone = (course: number) => {
-    if (course >= BURSTS) return ON_THE_WAY_DOWN;
+    if (currentReading().time >= flight.burst) {
+        return gsap.utils.interpolate(ON_THE_WAY_DOWN, AT_THE_END, clamp01((course - coursePlaces().length + 2) * 1.6));
+    }
 
     // Without motion the texts scroll past, and the sun goes with them.
     return { x: 0, y: still ? -window.scrollY / window.innerHeight : course * SINKS };
@@ -39,6 +46,40 @@ const between = ({ from, to }: typeof SETS, share: number) => {
     const at = clamp01((share - from) / (to - from));
 
     return at * at * (3 - 2 * at);
+};
+
+/** Share of the screen's width within which a heading beside the sun already takes some of its light. */
+const TOUCHES = 0.07;
+
+let headings: Box[][] = [];
+
+/** Reads where the lines of the headings are that hang over the first two stops. */
+export function measureHeadings(elements: HTMLElement[]) {
+    headings = elements.map((element) => {
+        const range = document.createRange();
+        const texts = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        const lines: Box[] = [];
+
+        while (texts.nextNode()) {
+            range.selectNodeContents(texts.currentNode);
+            lines.push(...range.getClientRects());
+        }
+
+        return lines;
+    });
+}
+
+/** How far the sun is behind one of the headings, from 0 to 1. */
+const behind = (heading: Box[] = [], sun: { x: number; y: number }) => {
+    const away = Math.min(
+        ...heading.map(({ x, y, width, height }) =>
+            Math.hypot(Math.max(x - sun.x, 0, sun.x - x - width), Math.max(y - sun.y, 0, sun.y - y - height)),
+        ),
+    );
+
+    const share = clamp01(1 - away / (window.innerWidth * TOUCHES));
+
+    return share * share * (3 - 2 * share);
 };
 
 const root = document.documentElement;
@@ -60,9 +101,10 @@ const season = { night: 0 };
 
 const still = prefersReducedMotion();
 
-/** The sun in CSS pixels, how strong it is, and how dark it has left the first screen. */
+/** The sun in CSS pixels, how strong it is, how far it is behind a heading, and how dark it has left the first screen. */
 export function sunlight() {
     const course = courseAt(window.scrollY);
+    const rise = riseAt(course);
     const inHero = hero ? clamp01(1 - course * 2.4) : 0;
     const height = at.y / window.innerHeight;
     const night = between(DARKENS, height);
@@ -74,6 +116,8 @@ export function sunlight() {
         x: rest.x + (at.x - rest.x) * held + window.innerWidth * moved.x,
         y: rest.y + (at.y - rest.y) * held + window.innerHeight * moved.y,
         strength: hero ? strengthAt(currentReading().altitude) : 0,
+        // While one heading gives way to the other, so does its share. A sun that is behind both stays as it is.
+        behind: (behind(headings[0], at) * (1 - rise) + behind(headings[1], at) * rise) * held,
         dusk: between(SETS, height) * (1 - night * 0.55) * inHero,
         night: Math.max(night * 0.9 * inHero, season.night),
     };
@@ -96,7 +140,7 @@ if (hero && !still) {
     const moveTo = ({ x, y }: { x: number; y: number }) => {
         alone.kill();
         follow.x(x, at.x);
-        follow.y(y, at.y);
+        follow.y(Math.max(y, window.innerHeight * HIGHEST), at.y);
     };
 
     window.addEventListener(

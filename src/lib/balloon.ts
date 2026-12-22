@@ -147,50 +147,6 @@ export const drawProbe = (paint: Paint, x: number, bottom: number) =>
         Math.round(bottom),
     );
 
-/** The probe from close up. The drawing starts at the knot of its rope. */
-const PROBE_CLOSE = [
-    '.............gg.............',
-    '............g..g............',
-    '...........g....g...........',
-    '.........gg......gg.........',
-    '.......gg..........gg.......',
-    '.....gg..............gg.....',
-    '..wwwwwwwwwwwwwwwwwwwwwwww..',
-    '.wwwwwwwwwwwwwwwwwwwwwwwwwg.',
-    '.wwwwwwwwwwwwwwwwwwwwwwwwgg.',
-    '.wwwwwwwwwwwwwwwwwwwwwwwggg.',
-    '.oooooooooooooooooooooooorr.',
-    '.oooooooooooooooooooooooorr.',
-    '.oooooooooooooooooooooooorr.',
-    '.oooooooooooooooooooooooorr.',
-    '.wwwwwwwwwwwwwwwwwwwwwwwggg.',
-    '.wwwdddddwwwwwwwwwwwwwwwggg.',
-    '.wwddbbbddwwwwwwdddddwwwggg.',
-    '.wwdbwbbbdwwwwwwdLdddwwwggg.',
-    '.wwdbbbbbdwwwwwwdddddwwwggg.',
-    '.wwddbbbddwwwwwwwwwwwwwwggg.',
-    '.wwwdddddwwwwwwwwwwwwwwgggg.',
-    '.wwwwwwwwwwwwwwwwwwwwwggggg.',
-    '..gggggggggggggggggggggggg..',
-    '.............d..............',
-    '.............d..............',
-    '.............d..............',
-    '.............d..............',
-    '.............d..............',
-    '.............d..............',
-    '...........ddddd............',
-];
-
-export const PROBE_CLOSE_SIZE = { width: PROBE_CLOSE[0].length, height: PROBE_CLOSE.length };
-
-export const drawProbeClose = (paint: Paint, x: number, top: number, sends: boolean) =>
-    drawSprite(
-        paint,
-        PROBE_CLOSE.map((row) => row.replace('L', sends ? 'y' : 'r')),
-        Math.round(x) - PROBE_CLOSE_SIZE.width / 2,
-        Math.round(top) + PROBE_CLOSE_SIZE.height - 1,
-    );
-
 const LAUNCH_CREW = [
     { x: -15, aside: -15, rows: ['.hh.', '.ss.', 'bbbb', 'bbbs', 'sbb.', '.dd.', '.dd.', '.d.d'] },
     { x: -23, aside: -23, rows: ['s..s', 'shhs', 'sssr', '.rr.', '.rr.', '.gg.', '.gg.', '.g.g'] },

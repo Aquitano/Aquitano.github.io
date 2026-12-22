@@ -199,33 +199,57 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     /* A stop of the climb: a text on the left, and on a line to the right of it the balloon with a picture on its rope. */
     .stop {
+        --title: 2.25rem;
         position: relative;
-        min-height: 110svh;
+        min-height: 100svh;
         scroll-margin-top: 0;
+    }
+
+    /* A job weighs more than a project: larger type, a larger number and more of the page. */
+    .stop[data-job] {
+        --title: min(3.25rem, 15vw);
     }
 
     .stop-text {
         z-index: 10;
-        max-width: 36rem;
+        max-width: 38rem;
     }
 
     .stop-title {
         width: fit-content;
-        font-size: clamp(2.375rem, 5.2vw, 5rem);
+        font-size: var(--title);
     }
 
     .stop-aside {
         margin-top: 0.75rem;
         color: var(--muted);
-        font-size: 1.125rem;
+        font-size: 1rem;
         line-height: 1.4;
     }
 
     .stop-body {
         max-width: 29rem;
-        margin-top: 1rem;
-        font-size: 1.1875rem;
-        line-height: 1.55;
+        margin-top: 0.875rem;
+        font-size: 1.125rem;
+        line-height: 1.5;
+    }
+
+    .stop[data-job] .stop-body {
+        max-width: 32rem;
+    }
+
+    .stop-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.75rem 1.75rem;
+        margin-top: 1.25rem;
+        font-size: 1.125rem;
+    }
+
+    @media (pointer: coarse) {
+        .stop-links {
+            row-gap: 1.25rem;
+        }
     }
 
     .stop-art {
@@ -234,14 +258,27 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     }
 
     @media (min-width: 1024px) {
+        .stop {
+            --title: clamp(2.25rem, 4vw, 3.75rem);
+        }
+
+        .stop[data-job] {
+            --title: clamp(4rem, min(7vw, 13svh), 7rem);
+        }
+
         .stop-aside {
             margin-top: 1rem;
             font-size: 1.25rem;
         }
 
         .stop-body {
+            margin-top: 1.25rem;
+            font-size: 1.25rem;
+        }
+
+        .stop[data-job] .stop-body {
             margin-top: 1.5rem;
-            font-size: 1.375rem;
+            font-size: 1.5rem;
         }
     }
 
@@ -277,26 +314,53 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         }
 
         .stop-text {
+            --from: max(48svh, 100svh - 27rem);
             position: absolute;
-            top: 53svh;
+            top: var(--header);
             right: var(--gutter);
             left: var(--gutter);
+            display: flex;
+            flex-direction: column;
+            height: calc(100svh - var(--header) - 1.25rem);
+            pointer-events: none;
+        }
+
+        .stop[data-job] .stop-text {
+            --from: max(42svh, min(22rem, 52svh));
+        }
+
+        .stop-text > * {
+            flex: none;
+            pointer-events: auto;
+        }
+
+        /* The room for the picture. A long text on a short phone takes some of it. */
+        .stop-text::before {
+            flex: 0 1 calc(var(--from) - var(--header));
+            content: '';
         }
 
         @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
             .stop-text {
-                top: 48svh;
+                top: 50svh;
                 right: auto;
                 left: max(var(--gutter), (100% - 92rem) / 2);
+                display: block;
                 width: 42vw;
+                height: auto;
                 translate: 0 -50%;
+            }
+
+            .stop-text::before {
+                content: none;
             }
         }
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
         .stop {
-            height: 110svh;
+            height: calc(var(--screens, 1.1) * 100svh);
+            min-height: 0;
         }
 
         .stop-text {
@@ -306,16 +370,21 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         /* src/lib/passing.ts says which text is near enough to show. */
         [data-passes]:not([data-near]) {
             opacity: 0;
+        }
+
+        [data-passes]:not([data-near]) > * {
             pointer-events: none;
         }
     }
 
     @media (orientation: landscape) and (max-height: 30rem) {
-        .stop-title {
-            font-size: 2.25rem;
+        .stop,
+        .stop[data-job] {
+            --title: 2.25rem;
         }
 
-        .stop-body {
+        .stop-body,
+        .stop[data-job] .stop-body {
             margin-top: 0.75rem;
             font-size: 1.0625rem;
             line-height: 1.4;
@@ -326,6 +395,34 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     @media (max-width: 1023px) and (orientation: portrait) {
         .beside-descent {
             max-width: 64vw;
+        }
+    }
+
+    /* A small phone, or a larger one that shows its toolbars */
+    @media (max-width: 1023px) and (orientation: portrait) and (max-height: 38rem) {
+        .stop {
+            --title: 1.875rem;
+        }
+
+        .stop[data-job] {
+            --title: 2.5rem;
+        }
+
+        .stop-aside {
+            margin-top: 0.5rem;
+        }
+
+        .stop-body,
+        .stop[data-job] .stop-body {
+            margin-top: 0.625rem;
+            font-size: 1rem;
+            line-height: 1.45;
+        }
+
+        .stop-links {
+            row-gap: 0.75rem;
+            margin-top: 1rem;
+            font-size: 1rem;
         }
     }
 

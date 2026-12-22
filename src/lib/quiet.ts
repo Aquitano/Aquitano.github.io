@@ -10,6 +10,21 @@ let readAt = '';
 
 const hangs = !prefersReducedMotion();
 
+/** The box around an element, or around its lines where src/lib/passing.ts moves them. */
+const boxAround = (element: Element) => {
+    const lines = element.matches('[data-passes]') ? [...element.children] : [element];
+    const boxes = lines.map((line) => line.getBoundingClientRect());
+    const left = Math.min(...boxes.map((box) => box.left));
+    const top = Math.min(...boxes.map((box) => box.top));
+
+    return {
+        x: left,
+        y: top,
+        width: Math.max(...boxes.map((box) => box.right)) - left,
+        height: Math.max(...boxes.map((box) => box.bottom)) - top,
+    };
+};
+
 /** A reader for the boxes that some elements take up on the screen right now, in CSS pixels. */
 const onScreen = (selector: string) => {
     const reading: Reading = {};
@@ -29,9 +44,9 @@ const onScreen = (selector: string) => {
             // Texts that hang in the sky keep their place there after they have faded.
             if (hangs && element.closest('[data-passes]:not([data-near])')) return [];
 
-            const { left, top, bottom, width, height } = element.getBoundingClientRect();
+            const box = boxAround(element);
 
-            return bottom > 0 && top < innerHeight ? [{ x: left, y: top, width, height }] : [];
+            return box.y + box.height > 0 && box.y < innerHeight ? [box] : [];
         });
 
         return reading.boxes;

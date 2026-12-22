@@ -69,9 +69,6 @@ const LATE_RGB = LATE.map(toRgb);
 
 const DUSK_RGB = DUSK.map(toRgb);
 
-/** Middle and rim of the sun, by day and as it sets. */
-const SUN = { day: ['#fffdf0', '#ffe48f'].map(toRgb), dusk: ['#ffe9a8', '#ff8a4c'].map(toRgb) };
-
 const blend = (from: number[][], to: number[][], share: number) =>
     from.map((color, i) => color.map((channel, j) => channel + (to[i][j] - channel) * share));
 
@@ -151,12 +148,13 @@ uniform sampler2D uFrom;
 uniform sampler2D uTo;
 uniform vec4 uFromBox;
 uniform vec4 uToBox;
-uniform vec2 uShares;
-uniform float uGrain;
+uniform bvec2 uSpelled;
+uniform vec2 uGrains;
+uniform float uSeam;
 uniform float uScatter;
 uniform float uNight;
-uniform vec3 uSun;
-uniform vec3 uSunColors[2];
+uniform float uDusk;
+uniform vec4 uSun;
 
 out vec4 color;
 
@@ -202,33 +200,43 @@ float written(sampler2D image, vec4 box, vec2 cell) {
     return texture(image, uv).a;
 }
 
-// Two headings at once, so that the clouds of one can turn into the other.
+// Two headings at once, one above the other.
 float words(vec2 cell) {
     float sum = 0.0;
-    if (uShares.x > 0.0) sum += written(uFrom, uFromBox, cell) * uShares.x;
-    if (uShares.y > 0.0) sum += written(uTo, uToBox, cell) * uShares.y;
-    return min(1.0, sum);
+    if (uSpelled.x) sum += written(uFrom, uFromBox, cell);
+    if (uSpelled.y) sum += written(uTo, uToBox, cell);
+    return sum;
 }
 
-float softWords(vec2 cell) {
+float softWords(vec2 cell, float grain) {
     float sum = words(cell) * 2.0;
     for (int i = 0; i < 6; i++) {
         float a = float(i) * 1.0472;
-        sum += words(cell + vec2(cos(a), sin(a)) * 1.7 * uGrain);
+        sum += words(cell + vec2(cos(a), sin(a)) * 1.7 * grain);
     }
     return sum / 8.0;
 }
 
+// How close the letters are, from 0 to 1. White clouds make way for them, so that they always stand against blue.
+float besideWords(vec2 cell) {
+    float sum = 0.0;
+    for (int i = 0; i < 8; i++) {
+        float a = float(i) * 0.7854;
+        sum += words(cell + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 7.0 : 14.0));
+    }
+    return min(1.0, sum / 3.0);
+}
+
 // Where the wind has carried the words: drifting noise, and more of it while they scatter.
-vec2 blown(vec2 cell) {
+vec2 blown(vec2 cell, float grain) {
     vec2 at = cell;
-    at.x += (fbm(vec2(cell.x * 0.035 - uTime * 0.06, cell.y * 0.05)) - 0.47) * (3.0 * uGrain + uScatter * 150.0);
-    at.y += (noise(cell * 0.06 + uTime * 0.05) - 0.5) * (1.6 * uGrain + uScatter * 60.0);
+    at.x += (fbm(vec2(cell.x * 0.035 - uTime * 0.06, cell.y * 0.05)) - 0.47) * (3.0 * grain + uScatter * 30.0);
+    at.y += (noise(cell * 0.06 + uTime * 0.05) - 0.5) * (1.6 * grain + uScatter * 12.0);
     return at;
 }
 
-float puffs(vec2 cell) {
-    return fbm(cell * 0.085 / uGrain + vec2(-uTime * 0.09, 0.0)) - 0.47;
+float puffs(vec2 cell, float grain) {
+    return fbm(cell * 0.085 / grain + vec2(-uTime * 0.09, 0.0)) - 0.47;
 }
 
 // How much of the last stretch towards the sun is behind letters.
@@ -261,8 +269,9 @@ void main() {
     float clear = fromText(cell);
     float away = distance(cell, uSun.xy);
     vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(away, 1.0), uSun.z);
-    float glow = uSun.z * exp(-max(0.0, away - 60.0) / 130.0);
-    bool sunny = uSun.z > 0.0 && away < 12.5 * uSun.z;
+    float near = uSun.z * exp(-max(0.0, away - 60.0) / 130.0);
+    // Whatever the sun is behind, from 0 to 1.
+    float cloud = 0.0;
 
     if (uStars > 0.0 && clear > 3.0) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
@@ -273,8 +282,8 @@ void main() {
     }
 
     if (uSun.z > 0.0) {
-        shade += uSun.z * (6.5 * exp(-max(0.0, away - 11.0) / 7.0) + 2.3 * exp(-away / 62.0));
-        shade -= glow * (1.0 - uScatter) * shadow(cell, toSun, away) * 3.4;
+        shade += uSun.z * 1.6 * exp(-away / 62.0);
+        shade -= near * (1.0 - uScatter) * shadow(cell, toSun, away) * 3.4;
     }
 
     if (uWisps > 0.0) {
@@ -288,12 +297,13 @@ void main() {
     if (uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, down) * step(uCover, 0.5);
         edge += 0.5 * (1.0 - smoothstep(4.0, 34.0, clear));
+        edge += 0.4 * besideWords(cell) * (1.0 - uScatter);
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
         float here = cumulus(cell);
         float lit = here - cumulus(cell + toSun * 8.6);
         float body = smoothstep(edge, edge + 0.07, here);
-        sunny = sunny && body < 0.5;
+        cloud = body;
         shade = mix(shade, clamp(13.6 + lit * 16.0, 11.4, 15.0), body);
     }
 
@@ -315,39 +325,75 @@ void main() {
     }
 
     if (uScatter < 1.0) {
-        vec2 at = blown(cell);
-        float puff = puffs(at);
-        float body = softWords(at) + puff * (0.62 + uScatter * 1.5) - uScatter * 1.1;
+        float grain = cell.y < uSeam ? uGrains.y : uGrains.x;
+        vec2 at = blown(cell, grain);
+        float puff = puffs(at, grain);
+        // The noise eats less into small letters, which have less to give.
+        float body = softWords(at, grain) + puff * (0.62 * min(1.0, grain + 0.3) + uScatter * 1.5) - uScatter * 1.1;
         // Loose pieces of the words dissolve before they drift behind other text or into the header.
         body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(1.0, 9.0, clear));
-        body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(13.0, 21.0, cell.y));
+        body -= smoothstep(0.0, 0.05, uScatter) * (1.0 - smoothstep(13.0, 21.0, cell.y));
         if (body > 0.4) {
-            sunny = false;
-            vec2 sun = toSun * 5.1 * uGrain;
+            cloud = 1.0;
+            vec2 sun = toSun * 5.1 * grain;
             float slope = words(at - sun) - words(at + sun);
-            float relief = puff - puffs(at + sun * 0.7);
+            float relief = puff - puffs(at + sun * 0.7, grain);
             // Close to the sun the lit edges burn out and the far sides fall into shade.
-            shade = 14.1 + slope * (2.6 + glow * 2.2) + relief * 9.0 - glow * 0.7;
-            shade = clamp(shade, 11.6 - glow * 1.8, 15.0) - uNight * 2.4;
+            shade = 14.1 + slope * (2.6 + near * 2.2) + relief * 9.0 - near * 0.7;
+            shade = clamp(shade, 11.6 - near * 1.8, 15.0) - uNight * 2.4;
         } else if (body > 0.3) {
-            shade = mix(shade, 13.4, (body - 0.3) * 9.0);
+            float rim = (body - 0.3) * 9.0;
+            cloud = max(cloud, rim);
+            shade = mix(shade, 13.4, rim);
         }
-    }
-
-    if (sunny) {
-        color = vec4(uSunColors[int(step(bayer(cell), (away - 6.0) / 6.0))], 1.0);
-        return;
     }
 
     float level = clamp(shade, 0.0, 14.999);
     float upper = step(bayer(cell), fract(level));
-    color = vec4(uRamp[int(min(15.0, floor(level) + upper))], 1.0);
+    vec3 rgb = uRamp[int(min(15.0, floor(level) + upper))];
+
+    if (uSun.z > 0.0) {
+        float disk = clamp(uCells.x * 0.042, 10.0, 27.0);
+        float off = away / disk;
+        // How far the evening has come because the sun is behind a heading.
+        float light = uSun.w;
+        float glow = floor(exp(-off * 0.65) * 10.0 + bayer(cell)) * 0.1;
+        vec3 amber = vec3(1.0, 0.66, 0.27);
+        vec3 gold = vec3(1.0, 0.91, 0.60);
+        vec3 pink = vec3(1.0, 0.54, 0.39);
+        vec3 evening = mix(vec3(0.06, 0.10, 0.36), vec3(0.48, 0.34, 0.78), smoothstep(5.5, 10.0, level));
+        evening = mix(evening, pink, smoothstep(0.24, 0.77, down));
+        evening = mix(evening, gold, smoothstep(10.0, 14.0, level));
+        vec3 air = mix(rgb, evening, light * (1.0 - uDusk)) + vec3(0.46, 0.24, 0.02) * glow;
+
+        if (off < 1.0) {
+            float height = (cell.y - uSun.y) / disk;
+            air = mix(vec3(1.0, 1.0, 0.91), gold, step(bayer(cell), height + 0.5 + uDusk * 0.6));
+            air = mix(air, amber, step(bayer(cell), height - 0.35 + uDusk * 0.9));
+        }
+
+        // Tiny four-point glints travel with the light over the cloud tops.
+        vec2 tile = floor(cell / 15.0);
+        vec2 place = abs(mod(cell, 15.0) - 7.5);
+        float star = max(0.0, sin(uTime * 4.0 + hash(tile) * 31.0)) * 3.8;
+        if (min(place.x, place.y) < 0.5 && max(place.x, place.y) < star && hash(tile) < 0.26) {
+            air = mix(air, gold, light * (1.0 - smoothstep(1.2, 4.2, off)));
+        }
+
+        vec3 lit = mix(vec3(0.74, 0.69, 0.96), vec3(1.0, 0.95, 0.84), smoothstep(11.5, 15.0, level));
+        lit = mix(lit, mix(pink, gold, smoothstep(11.8, 15.0, level)), min(1.0, glow * 2.8));
+        rgb = mix(rgb, mix(air, mix(rgb, lit, light), cloud), uSun.z);
+    }
+    color = vec4(rgb, 1.0);
 }`;
 
 const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
 
-/** A heading that the clouds spell: where its picture is, in cells, and how much of the clouds belong to it. */
-type Spelling = { image: HTMLCanvasElement; x: number; y: number; share: number };
+/**
+ * A heading that the clouds spell and where its picture is, in cells. `grain` is the size of the clouds' bumps, so that
+ * small letters keep their shape. 1 suits letters 90 cells tall.
+ */
+type Spelling = { image: HTMLCanvasElement; x: number; y: number; grain: number };
 
 type SkyState = Light & {
     seconds: number;
@@ -358,14 +404,12 @@ type SkyState = Light & {
     horizon: number;
     /** 0 holds the words together, 1 has blown them away. */
     scatter: number;
-    /** At most two headings. While one turns into the other their shares add up to 1. */
+    /** At most two headings, the lower one first. */
     words: Spelling[];
-    /** Size of the clouds' bumps, so that small letters keep their shape. 1 suits letters 90 cells tall. */
-    grain: number;
     /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
     quiet: Box[];
-    /** The sun's place in cells, and how much of it there is, from 0 to 1. */
-    sun: { x: number; y: number; strength: number };
+    /** The sun's place in cells. How much of it there is and how far it is behind a heading go from 0 to 1. */
+    sun: { x: number; y: number; strength: number; behind: number };
 };
 
 export type Sky = {
@@ -410,12 +454,13 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uTo: { value: blank },
         uFromBox: { value: [0, 0, 1, 1] },
         uToBox: { value: [0, 0, 1, 1] },
-        uShares: { value: [0, 0] },
-        uGrain: { value: 1 },
+        uSpelled: { value: [0, 0] },
+        uGrains: { value: [1, 1] },
+        uSeam: { value: 0 },
         uScatter: { value: 1 },
         uNight: { value: 0 },
-        uSun: { value: [0, 0, 0] },
-        uSunColors: { value: SUN.day },
+        uDusk: { value: 0 },
+        uSun: { value: [0, 0, 0, 0] },
     };
 
     const mesh = new Mesh(gl, {
@@ -435,7 +480,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
     return {
         resize,
-        render({ seconds, km, rise, horizon, scatter, words, grain, quiet, dusk, night, sun }) {
+        render({ seconds, km, rise, horizon, scatter, words, quiet, dusk, night, sun }) {
             const air = airAt(km);
             const [from, to] = words;
 
@@ -460,7 +505,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uStars.value = Math.max(air.stars, night);
             uniforms.uRise.value = rise;
             uniforms.uHorizon.value = horizon;
-            uniforms.uShares.value = [from?.share ?? 0, to?.share ?? 0];
+            uniforms.uSpelled.value = [from ? 1 : 0, to ? 1 : 0];
 
             if (from) {
                 uniforms.uFrom.value = textureOf(from.image);
@@ -472,11 +517,12 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                 uniforms.uToBox.value = boxOf(to);
             }
 
-            uniforms.uGrain.value = grain;
+            uniforms.uGrains.value = [from?.grain ?? 1, to?.grain ?? 1];
+            uniforms.uSeam.value = to ? (to.y + to.image.height + from.y) / 2 : -1000;
             uniforms.uScatter.value = scatter;
             uniforms.uNight.value = night;
-            uniforms.uSun.value = [sun.x, sun.y, sun.strength];
-            uniforms.uSunColors.value = dusk ? blend(SUN.day, SUN.dusk, dusk) : SUN.day;
+            uniforms.uDusk.value = dusk;
+            uniforms.uSun.value = [sun.x, sun.y, sun.strength, sun.behind];
             renderer.render({ scene: mesh });
         },
     };

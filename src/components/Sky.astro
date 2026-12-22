@@ -18,19 +18,20 @@
 
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { courseAt, measureCourse } from '../lib/course';
+    import { courseAt, measureCourse, riseAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { forgetBoxes, textBoxes } from '../lib/quiet';
     import { createSky, skyColor } from '../lib/sky';
     import { WORDS_EDGE, drawWords } from '../lib/skyWords';
-    import { sunlight } from '../lib/sun';
+    import { measureHeadings, sunlight } from '../lib/sun';
 
     const FRAMES_PER_SECOND = 12;
 
-    /** Stretches of the course: the name turns into the sentence, and the balloon leaves the sentence behind. */
-    const REWRITES = { from: 0.2, to: 0.78 };
+    /** The stretch of the course in which the balloon leaves the sentence behind. */
+    const LEAVES = { from: 1.14, to: 1.74 };
 
-    const LEAVES = { from: 1.2, to: 1.66 };
+    /** How much the wind frays the letters while the view rises past them. They stay readable. */
+    const FRAYS = 0.14;
 
     const root = document.documentElement;
 
@@ -62,8 +63,7 @@
         const { clamp, mapRange, pipe } = gsap.utils;
         const grainFor = pipe(mapRange(0, 90, 0, 1), clamp(0.3, 1.2));
         const clamp01 = clamp(0, 1);
-        const smooth = gsap.parseEase('sine.inOut');
-        const through = ({ from, to }: typeof LEAVES, at: number) => clamp01((at - from) / (to - from));
+        const sinks = gsap.parseEase('power1.in');
 
         const words = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
             el,
@@ -71,7 +71,7 @@
             grain: 1,
         }));
 
-        /** The first two hang in the sky while the page climbs, and one turns into the other. */
+        /** The first two hang in the sky while the page climbs, one a screen above the other. */
         const hanging = still ? [] : words.filter(({ el }) => el.matches('[data-hangs]'));
 
         const intro = { scatter: still || !words.length || window.scrollY > window.innerHeight ? 0 : 0.9 };
@@ -92,13 +92,15 @@
                 word.grain = grainFor(parseFloat(getComputedStyle(word.el).fontSize) / cell);
             }
 
+            measureHeadings(hanging.map(({ el }) => el));
+
             shown = '';
         };
 
-        const spell = ({ el, image }: (typeof words)[number], share: number, sunk = 0) => {
+        const spell = ({ el, image, grain }: (typeof words)[number], sunk = 0) => {
             const { left, top } = el.getBoundingClientRect();
 
-            return { image, share, x: left / cell - WORDS_EDGE, y: top / cell - WORDS_EDGE + sunk };
+            return { image, grain, x: left / cell - WORDS_EDGE, y: (top + sunk) / cell - WORDS_EDGE };
         };
 
         /** The headings the clouds spell right now, and how far the wind has taken them apart. */
@@ -107,14 +109,18 @@
 
             if (hanging.length === 2 && course < LEAVES.to) {
                 const [name, sentence] = hanging;
-                const rewritten = through(REWRITES, course);
-                const left = through(LEAVES, course);
-                const share = smooth(rewritten);
+                const rise = riseAt(course);
+                const left = clamp01((course - LEAVES.from) / (LEAVES.to - LEAVES.from));
+                const screen = window.innerHeight;
+                // It waits just above the screen. The name sinks a whole screen, so the two drift apart a little.
+                const above = sentence.el.getBoundingClientRect().bottom + cell * WORDS_EDGE;
 
                 return {
-                    words: [spell(name, 1 - share), spell(sentence, share, left * left * rows * 0.45)],
-                    grain: gsap.utils.interpolate(name.grain, sentence.grain, share),
-                    scatter: Math.max(intro.scatter, Math.sin(rewritten * Math.PI) * 0.34, left),
+                    words: [
+                        spell(name, rise * screen),
+                        spell(sentence, (rise - 1) * above + sinks(left) * screen * 0.9),
+                    ],
+                    scatter: Math.max(intro.scatter, Math.sin(rise * Math.PI) * FRAYS, left ** 1.4),
                 };
             }
 
@@ -126,7 +132,7 @@
                 return bottom > 0 && top < window.innerHeight;
             });
 
-            if (!visible.length) return { words: [], grain: 1, scatter: 1 };
+            if (!visible.length) return { words: [], scatter: 1 };
 
             const { top, height } = visible[0].el.getBoundingClientRect();
             const middle = (top + height / 2) / window.innerHeight;
@@ -135,8 +141,10 @@
             const blown = apex ? 0.95 * Math.max(clamp01((middle - 0.62) / 0.4), clamp01((0.2 - middle) / 0.3)) : 0;
 
             return {
-                words: visible.slice(0, 2).map((word) => spell(word, 1)),
-                grain: visible[0].grain,
+                words: visible
+                    .slice(0, 2)
+                    .map((word) => spell(word))
+                    .toReversed(),
                 scatter: still ? 0 : Math.max(intro.scatter, blown),
             };
         };
@@ -160,7 +168,7 @@
         const paint = (seconds: number) => {
             const { altitude, time } = currentReading();
             const km = altitude / 1000;
-            const { x, y, strength, dusk, night } = sunlight();
+            const { x, y, strength, behind, dusk, night } = sunlight();
 
             const state = {
                 seconds: still ? 20 : 20 + Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
@@ -174,7 +182,7 @@
                     width: box.width / cell,
                     height: box.height / cell,
                 })),
-                sun: { x: Math.round(x / cell), y: Math.round(y / cell), strength },
+                sun: { x: Math.round(x / cell), y: Math.round(y / cell), strength, behind },
                 dusk,
                 night,
             };

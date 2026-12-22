@@ -1,42 +1,63 @@
 ---
 import far from '../assets/land/land-far.png';
 import field from '../assets/land/land-field.png';
-import { site, socials } from '../lib/data';
-import { flight } from '../lib/flight';
+import { contact, site, socials } from '../lib/data';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
+import { pixelPath } from '../lib/pixelPath';
 
-const onFlight = Astro.url.pathname === '/';
+const copyIcon = pixelPath([
+    '###########..',
+    '#.........#..',
+    '#.........#..',
+    '#.........###',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '###########.#',
+    '..#.........#',
+    '..###########',
+]);
+
+const doneIcon = pixelPath([
+    '.............',
+    '...........##',
+    '..........###',
+    '.........###.',
+    '........###..',
+    '##.....###...',
+    '###...###....',
+    '.###.###.....',
+    '..#####......',
+    '...###.......',
+    '....#........',
+    '.............',
+    '.............',
+]);
 ---
 
 <footer id="contact" data-section="Contact" data-stop="Contact" data-utc="13:05" class="relative overflow-clip">
     <div class="section-x relative z-10 pt-[3svh]">
         <div data-quiet-sky class="w-fit">
-            <h2 class="text-xl font-bold md:text-2xl">Got an interesting problem?</h2>
-            <a
-                href={`mailto:${site.email}`}
-                data-email-text
-                class="email big-link display mt-4 block w-fit"
-                set:html={site.email.replace('@', '@<wbr>')}
-            />
-            <button
-                data-copy-email
-                data-email={site.email}
-                type="button"
-                aria-label={`Copy email address: ${site.email}`}
-                class="pressable link mt-5 min-h-11 cursor-pointer py-2 noscript:hidden"
-            >
-                <span data-copy-default aria-hidden="true">
-                    Copy address
+            <h2 class="text-xl font-bold md:text-2xl">{contact.heading}</h2>
+            <button data-copy-email={site.email} type="button" class="address display cursor-pointer">
+                <span class="sr-only">{contact.copies}:</span>
+                <span data-email-text class="address-text">
+                    {site.email}
                 </span>
-                <span role="status" aria-live="polite">
-                    <span data-copy-done class="hidden">
-                        Copied
-                    </span>
-                    <span data-copy-fail class="hidden">
-                        Select the address and copy it
-                    </span>
-                </span>
+                <svg viewBox="0 0 13 13" class="address-icon" aria-hidden="true">
+                    <path class="when-idle" d={copyIcon} />
+                    <path class="when-copied" d={doneIcon} />
+                </svg>
             </button>
+            <noscript>
+                <a href={`mailto:${site.email}`} class="address display big-link">
+                    {site.email}
+                </a>
+            </noscript>
+            <p data-copy-status role="status" class="mt-2 min-h-[1.5em] text-lg noscript:hidden"></p>
         </div>
     </div>
     <div data-landscape class="landscape">
@@ -96,51 +117,94 @@ const onFlight = Astro.url.pathname === '/';
                 </a>
             </p>
         </div>
-        {onFlight && (
-            <p class="section-x sources">
-                The job numbers are from my CV and drawn to scale: in 77% one pixel is one event in a thousand, in 150
-                ms it is one millisecond, and 5,000 has 5,000 of them. The 77% was measured in tests, not in production.
-                Commits were counted on 21 December 2026. Altitude, temperature and pressure are from the probe's{' '}
-                {flight.packets} packets of 8 July 2023, with the temperature averaged over 21 of them. The landscapes,
-                the sun, the probe from close up, the airliner and the landing are drawings.
-            </p>
-        )}
     </div>
 </footer>
 
 <style>
-    /* The address breaks at the @, and the parachute comes down beside it. */
-    .email {
-        max-width: 72vw;
-        font-size: min(8vw, 6.5rem);
-        line-height: 1.05;
+    /* One line, short of the parachute that comes down on its right. */
+    .address {
+        display: flex;
+        align-items: center;
+        gap: 0.35em;
+        margin-top: 0.75rem;
+        padding-block: 0.25rem;
+        font-size: min(6.7vw, 5.5rem);
+        white-space: nowrap;
     }
 
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-        .email {
-            max-width: 50vw;
-            font-size: min(6vw, 6.5rem);
-            line-height: 1;
-            white-space: nowrap;
+    @media (pointer: coarse) {
+        .address {
+            margin-top: 0.25rem;
+            padding-block: 0.625rem;
         }
     }
 
-    /* Tall enough for the parachute to wait between the address and the wheat */
+    .address-text {
+        text-decoration: underline;
+        text-decoration-color: rgb(255 255 255 / 0.4);
+        text-decoration-thickness: 0.05em;
+        text-underline-offset: 0.16em;
+        transition: text-decoration-color 200ms;
+    }
+
+    .address:focus-visible .address-text {
+        text-decoration-color: currentColor;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .address:hover .address-text {
+            text-decoration-color: currentColor;
+        }
+    }
+
+    .address-icon {
+        flex: none;
+        height: max(1.125rem, 0.42em);
+        fill: currentColor;
+        shape-rendering: crispEdges;
+    }
+
+    @media (scripting: none) {
+        button.address {
+            display: none;
+        }
+    }
+
+    .address:not([data-copied]) .when-copied,
+    .address[data-copied] .when-idle {
+        display: none;
+    }
+
+    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+        .address {
+            font-size: min(5vw, 5.5rem);
+        }
+    }
+
+    /* Tall enough for the parachute to wait between the address and the wheat. A low screen has less room, because the
+       address has to be on it at the end of the page. `--texts` is about what the lines above and below take. */
     .landscape {
+        --full: max(138 * var(--cell), 44svh);
+        --texts: calc(3svh + 15.75rem);
         position: relative;
-        height: max(calc(138 * var(--cell)), 44svh);
+        height: clamp(56 * var(--cell), 100svh - var(--header) - var(--texts), var(--full));
     }
 
     @media (max-width: 1023px) and (orientation: portrait) {
         .landscape {
-            height: max(calc(156 * var(--cell)), 46svh);
+            --full: max(156 * var(--cell), 46svh);
+            --texts: calc(3svh + 18.5rem);
         }
     }
 
-    .sources {
-        padding-bottom: 2rem;
-        color: var(--muted);
-        text-wrap: pretty;
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .landscape {
+            --texts: calc(3svh + 12rem);
+        }
+
+        .ground > div {
+            padding-block: 0.75rem;
+        }
     }
 
     /* The last colour of the field, so the picture runs on under the links. */
@@ -151,60 +215,37 @@ const onFlight = Astro.url.pathname === '/';
 
 <script>
     import { track } from '../lib/analytics';
+    import { contact } from '../lib/data';
+    import { copyText, EMAIL_COPIED } from '../lib/email';
 
-    const copy = async (text: string) => {
-        if (!navigator.clipboard?.writeText) return false;
-        await navigator.clipboard.writeText(text);
+    const SHOWN_MS = 2400;
 
-        return true;
-    };
+    const button = document.querySelector<HTMLButtonElement>('[data-copy-email]');
 
-    const btn = document.querySelector<HTMLButtonElement>('[data-copy-email]');
+    const address = document.querySelector<HTMLElement>('[data-email-text]');
 
-    const def = btn?.querySelector<HTMLElement>('[data-copy-default]');
+    const status = document.querySelector<HTMLElement>('[data-copy-status]');
 
-    const done = btn?.querySelector<HTMLElement>('[data-copy-done]');
-
-    const fail = btn?.querySelector<HTMLElement>('[data-copy-fail]');
-
-    const emailText = document.querySelector<HTMLElement>('[data-email-text]');
-
-    if (btn && def && done && fail) {
+    if (button && address && status) {
         let timer: ReturnType<typeof setTimeout>;
 
-        const selectEmail = () => {
-            if (!emailText) return;
-            const range = document.createRange();
-            range.selectNodeContents(emailText);
-            const sel = window.getSelection();
-            sel?.removeAllRanges();
-            sel?.addRange(range);
-        };
+        button.addEventListener('click', async () => {
+            const copied = await copyText(button.dataset.copyEmail ?? '');
 
-        const flash = (ok: boolean) => {
-            def.classList.add('hidden');
-            done.classList.toggle('hidden', !ok);
-            fail.classList.toggle('hidden', ok);
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-                done.classList.add('hidden');
-                fail.classList.add('hidden');
-                def.classList.remove('hidden');
-            }, 2000);
-        };
-
-        btn.addEventListener('click', async () => {
-            let ok = false;
-
-            try {
-                ok = await copy(btn.dataset.email ?? '');
-            } catch {
-                ok = false;
+            if (copied) {
+                track('email_copied');
+                document.dispatchEvent(new Event(EMAIL_COPIED));
+            } else {
+                getSelection()?.selectAllChildren(address);
             }
 
-            if (ok) track('email_copied');
-            else selectEmail();
-            flash(ok);
+            button.toggleAttribute('data-copied', copied);
+            status.textContent = copied ? contact.copied : contact.failed;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                button.removeAttribute('data-copied');
+                status.textContent = '';
+            }, SHOWN_MS);
         });
     }
 </script>

@@ -1,11 +1,59 @@
 ---
-import { site } from '../lib/data';
+import { site, socials } from '../lib/data';
+import { pixelPath } from '../lib/pixelPath';
 
 const NAV = [
     { label: 'Jobs', href: '/#experience' },
     { label: 'Projects', href: '/#work' },
     { label: 'Contact', href: '/#contact' },
 ];
+
+const ICONS = new Map([
+    [
+        'GitHub',
+        pixelPath([
+            '..#........#..',
+            '..##......##..',
+            '..##########..',
+            '.############.',
+            '.############.',
+            '##..######..##',
+            '##..######..##',
+            '##############',
+            '.############.',
+            '..##########..',
+            '#...######....',
+            '##.########...',
+            '.##########...',
+            '...########...',
+        ]),
+    ],
+    [
+        'LinkedIn',
+        pixelPath([
+            '.##...........',
+            '####..........',
+            '####..........',
+            '.##...........',
+            '..............',
+            '####.####.###.',
+            '####.#########',
+            '####.#########',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+        ]),
+    ],
+]);
+
+const profiles = socials.flatMap(({ label, href }) => {
+    const icon = ICONS.get(label);
+
+    return icon ? [{ label, href, icon }] : [];
+});
 
 const onFlight = Astro.url.pathname === '/';
 ---
@@ -30,72 +78,57 @@ const onFlight = Astro.url.pathname === '/';
                 </a>
             ))}
         </nav>
-        {onFlight && (
-            <button
-                type="button"
-                popovertarget="flight-plan"
-                class="readout touch-target cursor-pointer whitespace-nowrap lg:justify-self-end"
-            >
-                <span class="sr-only">Flight plan. The balloon is at</span>
-                <span class="readings">
-                    <span data-altitude class="font-bold">
-                        0.40 km
-                    </span>
-                    <span data-temperature class="max-lg:hidden">
-                        35 °C
-                    </span>
-                    <span data-pressure class="max-lg:hidden">
-                        974 hPa
-                    </span>
-                </span>
-                <svg viewBox="0 0 9 6" aria-hidden="true">
-                    <path d="M0 5h1v1H0zM1 4h1v2H1zM2 3h1v3H2zM3 2h1v4H3zM4 1h1v5H4zM5 0h1v6H5zM6 2h1v4H6zM7 4h1v2H7zM8 5h1v1H8z" />
-                </svg>
-            </button>
-        )}
+        {/* There is room for one more short link here. */}
+        <div data-header-links class="flex items-center gap-3 sm:gap-4 md:gap-8 lg:justify-self-end">
+            {profiles.map(({ label, href, icon }) => (
+                <a
+                    href={href}
+                    target="_blank"
+                    rel="me noopener noreferrer"
+                    class="link touch-target no-underline md:underline"
+                >
+                    <svg viewBox="0 0 14 14" class="mark block md:hidden" aria-hidden="true">
+                        <path d={icon} />
+                    </svg>
+                    <span class="max-md:sr-only">{label}</span>
+                    <span class="sr-only">(opens in new tab)</span>
+                </a>
+            ))}
+            {onFlight && (
+                <button
+                    type="button"
+                    popovertarget="flight-plan"
+                    aria-label="Flight plan"
+                    class="touch-target plan-button cursor-pointer"
+                >
+                    <svg viewBox="0 0 11 9" class="mark block" aria-hidden="true">
+                        <path d="M0 0h2v1H0zM4 0h7v1H4zM4 4h7v1H4zM0 8h2v1H0zM4 8h7v1H4z" />
+                        <path class="here" d="M0 3h2v3H0z" />
+                    </svg>
+                </button>
+            )}
+        </div>
     </div>
 </header>
 
 <style>
-    .readout {
-        display: flex;
-        align-items: center;
-        gap: 1.1rem;
-        /* Readings change on every frame, and digits of one width keep them from nudging each other. */
-        font-variant-numeric: tabular-nums;
-    }
-
-    .readings {
-        display: flex;
-        gap: inherit;
-    }
-
-    /* The altitude profile, which is what the button opens */
-    .readout svg {
-        width: 1.6875rem;
-        height: 1.125rem;
-        margin-left: -0.35rem;
-        fill: var(--accent);
+    .mark {
+        height: 1.3125rem;
+        fill: currentColor;
         shape-rendering: crispEdges;
     }
 
-    @media (max-width: 1023px) {
-        .readout {
-            gap: 0.85rem;
-        }
-
-        .readings {
-            flex-direction: column;
-            gap: 0;
-            line-height: 1.2;
-            text-align: right;
-        }
+    .plan-button {
+        padding-inline: 0.5rem;
+        margin-right: -0.5rem;
     }
 
-    @media (max-width: 349px) {
-        .readout svg {
-            display: none;
-        }
+    .plan-button .mark {
+        height: 1.125rem;
+    }
+
+    .here {
+        fill: var(--accent);
     }
 
     /* Once text scrolls up under it the header wears the colour of the sky behind it, so the page disappears into the air
@@ -123,8 +156,7 @@ const onFlight = Astro.url.pathname === '/';
 </style>
 
 <script>
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { currentReading, inKm } from '../lib/flight';
+    import { prefersReducedMotion } from '../lib/gsap';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
@@ -139,28 +171,6 @@ const onFlight = Astro.url.pathname === '/';
 
         cover();
         window.addEventListener('scroll', cover, { passive: true });
-    }
-
-    const altitude = document.querySelector('[data-altitude]');
-
-    const temperature = document.querySelector('[data-temperature]');
-
-    const pressure = document.querySelector('[data-pressure]');
-
-    if (altitude && temperature && pressure) {
-        let shown = NaN;
-
-        gsap.ticker.add(() => {
-            const reading = currentReading();
-
-            if (reading.time === shown) return;
-
-            shown = reading.time;
-            const degrees = Math.round(reading.temperature);
-            altitude.textContent = inKm(reading.altitude);
-            temperature.textContent = `${degrees < 0 ? '−' : ''}${Math.abs(degrees)} °C`;
-            pressure.textContent = `${Math.round(reading.pressure)} hPa`;
-        });
     }
 
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));

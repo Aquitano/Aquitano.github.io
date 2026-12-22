@@ -2,7 +2,7 @@ import { LATEX, dither, envelope } from './balloon';
 import { gsap } from './gsap';
 import { WORDS_EDGE, drawLetters } from './skyWords';
 
-type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
+type Paint = (x: number, y: number, color: string) => void;
 
 /** One pixel of the balloon: where it was, where the burst throws it, and its place in the sentence. */
 type Scrap = {
@@ -75,14 +75,14 @@ export function scrapsFor(words: HTMLElement, balloon: { x: number; y: number; r
 export type Scraps = ReturnType<typeof scrapsFor>;
 
 /** Draws the pixels `blown` of the way out of the balloon and `written` of the way into the sentence, `sunk` cells lower. */
-export function drawScraps(fill: Fill, { scraps }: Scraps, blown: number, written: number, sunk: number) {
+export function drawScraps(paint: Paint, { scraps }: Scraps, blown: number, written: number, sunk: number) {
     for (const [color, group] of scraps) {
         for (const { from, thrown, to, lag } of group) {
             const share = gather(clamp01(written * (1 + STRAGGLE) - lag * STRAGGLE));
             const x = from.x + (thrown.x - from.x) * blown;
             const y = from.y + (thrown.y - from.y) * blown + blown * written * 12;
 
-            fill(x + (to.x - x) * share, y + (to.y + sunk - y) * share, 1, 1, color);
+            paint(x + (to.x - x) * share, y + (to.y + sunk - y) * share, color);
         }
     }
 }

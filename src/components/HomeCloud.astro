@@ -1,11 +1,18 @@
+---
+import { homeCloud } from '../lib/data';
+---
+
 <section id="stack" data-section="Stack" data-stop="My own cloud" data-utc="12:58" class="section-x home">
     <div class="beside-descent relative z-10">
         <h2 data-sky-words class="cloud display">
-            <span class="cloud-word">My</span> <span class="cloud-word">own</span> <span class="cloud-word">cloud</span>
+            {homeCloud.words.map((word) => (
+                <>
+                    <span class="cloud-word">{word}</span>{' '}
+                </>
+            ))}
         </h2>
         <p data-quiet-sky class="stop-body mt-6 md:mt-8">
-            At home I run my own servers on NixOS and Proxmox, behind Traefik and WireGuard, and set them up with
-            Ansible.
+            {homeCloud.text}
         </p>
     </div>
 </section>

@@ -59,11 +59,16 @@ const check = (art: Art): Act => {
     };
 };
 
-/** The logo is six tiles wide and six tall. They arrive one after the other, like the chunks of a file. */
+/** The logo is six tiles wide and six tall, and a tile takes nine pixels with the gap beside it. */
+const TILE = 9;
+
+/** The logo's tiles arrive one after the other, like the chunks of a file. */
 const fillTiles =
-    ({ width, height }: Art): Act =>
+    ({ width }: Art): Act =>
     (pixel, share) => {
-        const turn = (Math.floor((pixel.y / height) * 6) * 6 + Math.floor((pixel.x / width + 0.5) * 6)) / 36;
+        if (share === 0) return pixel;
+
+        const turn = (Math.floor(pixel.y / TILE) * 6 + Math.floor((pixel.x + width / 2) / TILE)) / 36;
         const age = share * 1.15 - turn;
 
         if (age < 0) return { ...pixel, color: DIM };

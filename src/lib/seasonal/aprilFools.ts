@@ -26,9 +26,9 @@ const GIVE_UP_MS = 900;
 /** The header's Contact link hops away from the cursor twice before it gives up. */
 export function start(signal: AbortSignal, { reveal }: EffectRun) {
     const link = document.querySelector<HTMLElement>('[data-nav-link][href$="#contact"]');
-    const readout = document.querySelector<HTMLElement>('[data-altitude]');
+    const beside = document.querySelector<HTMLElement>('[data-header-links]');
 
-    if (!link || !readout) return;
+    if (!link || !beside) return;
 
     // Reduced motion still gets the joke, but the link jumps instead of sliding.
     const still = prefersReducedMotion();
@@ -98,8 +98,8 @@ export function start(signal: AbortSignal, { reveal }: EffectRun) {
 
         if (Math.hypot(dx, dy) > NOTICE_PX) return;
 
-        // It has the gap between its own place and the readings to run in, and hops back once that is used up.
-        const room = gsap.utils.clamp(0, LEAP_PX, readout.getBoundingClientRect().left - 24 - (right - offset));
+        // It has the gap between its own place and the links beside it to run in, and hops back once that is used up.
+        const room = gsap.utils.clamp(0, LEAP_PX, beside.getBoundingClientRect().left - 24 - (right - offset));
         leaping = true;
         dodges += 1;
         slideTo(offset ? 0 : room, 420, 14).addEventListener('finish', () => (leaping = false), { once: true });

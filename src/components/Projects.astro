@@ -2,6 +2,7 @@
 import type { CollectionEntry } from 'astro:content';
 import { pixelArtFor } from '../lib/pixelArt';
 import { opensNewTab } from '../lib/links';
+import { projectStops } from '../lib/projectStops';
 
 interface Props {
     work: CollectionEntry<'work'>[];
@@ -10,54 +11,143 @@ interface Props {
 const { work } = Astro.props;
 ---
 
-<section id="work" data-section="Work" data-utc="10:24" class="relative scroll-mt-0">
+<section id="work" data-section="Work" data-utc="10:30" class="relative scroll-mt-0">
     <h2 class="sr-only">Projects</h2>
-    {work.map(({ id, data }) => {
-        const { title, subtitle, year, summary, links } = data;
-        const art = pixelArtFor(id);
+    {projectStops(work).map(({ id: stop, label, projects }) => {
+        const isShared = projects.length > 1;
+        const Entry = isShared ? 'div' : Fragment;
         return (
-            <article id={`project-${id}`} data-stop={title} class="stop section-x">
-                <div data-passes data-quiet-sky class="stop-text">
-                    <h3 class="stop-title display">
-                        <a href={`/work/${id}`} class="big-link">
-                            {title}
-                        </a>
-                    </h3>
-                    <p class="stop-aside">
-                        {subtitle}, {year}
-                    </p>
-                    <p class="stop-body">{summary}</p>
-                    <div class="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-lg lg:mt-8 pointer-coarse:gap-y-5">
-                        <a href={`/work/${id}`} class="link touch-target font-bold">
-                            Case study<span class="sr-only">: {title}</span>
-                        </a>
-                        {links.map((link) => (
-                            <a
-                                href={link.href}
-                                target={opensNewTab(link) ? '_blank' : undefined}
-                                rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
-                                class="link touch-target"
-                            >
-                                {link.label}
-                                <span class="sr-only">
-                                    for {title}
-                                    {opensNewTab(link) && ' (opens in new tab)'}
-                                </span>
-                            </a>
-                        ))}
-                    </div>
+            <article id={stop} data-stop={label} class="stop section-x" style="--screens: 0.9">
+                {/* Every project keeps an address of its own at the stop that it shares. */}
+                {projects.slice(1).map(({ id }) => (
+                    <span id={`project-${id}`} class="absolute top-0" />
+                ))}
+                <div data-passes data-quiet-sky class:list={['stop-text', isShared && 'shared']}>
+                    {projects.map(({ id, data: { title, subtitle, year, summary, links } }) => (
+                        <Entry>
+                            <h3 class="stop-title display">
+                                <a href={`/work/${id}`} class="big-link">
+                                    {title}
+                                </a>
+                            </h3>
+                            <p class="stop-aside">
+                                {subtitle}, {year}
+                            </p>
+                            <p class="stop-body">{summary}</p>
+                            <div class="stop-links">
+                                <a href={`/work/${id}`} class="link touch-target font-bold">
+                                    Case study<span class="sr-only">: {title}</span>
+                                </a>
+                                {links.map((link) => (
+                                    <a
+                                        href={link.href}
+                                        target={opensNewTab(link) ? '_blank' : undefined}
+                                        rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
+                                        class="link touch-target"
+                                    >
+                                        {link.label}
+                                        <span class="sr-only">
+                                            for {title}
+                                            {opensNewTab(link) && ' (opens in new tab)'}
+                                        </span>
+                                    </a>
+                                ))}
+                            </div>
+                        </Entry>
+                    ))}
                 </div>
-                {art && (
-                    <img
-                        data-cargo-art={id}
-                        src={art.src}
-                        width={art.width}
-                        height={art.height}
-                        alt=""
-                        class="stop-art pixels"
-                    />
-                )}
+                <div class="stop-pictures">
+                    {projects.map(({ id }) => {
+                        const art = pixelArtFor(id);
+                        return (
+                            art && (
+                                <img
+                                    data-cargo-art={id}
+                                    data-cargo-href={`/work/${id}`}
+                                    src={art.src}
+                                    width={art.width}
+                                    height={art.height}
+                                    alt=""
+                                    class="stop-art pixels"
+                                />
+                            )
+                        );
+                    })}
+                </div>
             </article>
         );
     })}
 </section>
+
+<style>
+    /* Several projects at one stop: a list of small entries instead of one large one. */
+    .shared {
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+    }
+
+    .shared .stop-title {
+        font-size: 1.5rem;
+        letter-spacing: -0.02em;
+    }
+
+    .shared .stop-aside {
+        margin-top: 0.25rem;
+        font-size: 1rem;
+    }
+
+    .shared .stop-body {
+        max-width: 33rem;
+        margin-top: 0.5rem;
+        font-size: 1.125rem;
+        line-height: 1.45;
+    }
+
+    .shared .stop-links {
+        margin-top: 0.5rem;
+        font-size: 1rem;
+    }
+
+    @media (min-width: 1024px) and (min-height: 45rem) {
+        .shared {
+            gap: 2.25rem;
+        }
+
+        .shared .stop-title {
+            font-size: 1.875rem;
+        }
+    }
+
+    /* The list hangs in one place, so it has to fit on the screen. The case studies say the rest. */
+    @media (scripting: enabled) and (max-width: 1023px), (scripting: enabled) and (max-height: 38rem) {
+        .shared {
+            gap: 1.125rem;
+        }
+
+        .shared .stop-body {
+            display: none;
+        }
+    }
+
+    @media (scripting: enabled) and (max-height: 38rem) {
+        .shared .stop-aside {
+            display: none;
+        }
+    }
+
+    .stop-pictures {
+        display: contents;
+    }
+
+    @media (scripting: none) {
+        .stop-pictures:has(:nth-child(2)) {
+            display: flex;
+            gap: 2rem;
+        }
+
+        .stop-pictures:has(:nth-child(2)) .stop-art {
+            width: 25%;
+        }
+    }
+</style>

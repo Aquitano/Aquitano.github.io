@@ -1,41 +1,34 @@
 ---
-import { clockOf, flight, inKm } from '../lib/flight';
+import { taglineHalves } from '../lib/data';
+import { clockOf, flight } from '../lib/flight';
 ---
 
 <section id="burst" data-section="Burst" data-stop="Burst" data-apex class="burst">
     {/* The balloon bursts when the page passes the first mark. */}
-    <div data-utc={clockOf(flight.burst, 8)} class="mark" style="--at: 112svh; --still-at: 50svh"></div>
-    {/* Most of the packets came in between these two, so that stretch gets most of the scroll. */}
-    <div data-utc="12:22:53" class="mark" style="--at: 130svh; --still-at: 62svh"></div>
-    <div data-utc="12:34:36" class="mark" style="--at: 230svh; --still-at: 100svh"></div>
+    <div data-utc={clockOf(flight.burst)} class="mark" style="--at: 88svh; --still-at: 50svh"></div>
+    <div data-utc="12:22:53" class="mark" style="--at: 104svh; --still-at: 62svh"></div>
+    <div data-utc="12:34:36" class="mark" style="--at: 180svh; --still-at: 100svh"></div>
     <div class="burst-stage section-x">
-        <div data-passes="in" data-quiet-sky class="ceiling">
-            <h2 data-ceiling class="display ceiling-value">
-                {inKm(flight.ceiling)}
-            </h2>
-        </div>
-        <div class="aftermath">
-            {/* The second half of the sentence from the start of the page, word for word */}
-            <p data-proof data-quiet-sky class="proof display">
-                <span class="block">keep working</span> <span class="block">when things break.</span>
-            </p>
-            <div data-aftermath data-quiet-sky class="after">
-                <p class="stop-body">
-                    The balloon broke here at {clockOf(flight.burst)} UTC. The probe kept working and sent{' '}
-                    {flight.packetsAfterBurst} more packets on its way down.
-                </p>
-                <a href="/work/frontiers-to-space" class="link touch-target mt-6 inline-block text-lg font-bold">
-                    See the flight
-                </a>
-            </div>
-        </div>
+        {/* The sentence from the start of the page, word for word. The balloon writes its second half. */}
+        <p class="display sentence">
+            <span data-passes="in" data-quiet-sky class="claim">
+                <span data-claim>{taglineHalves.claim}</span>
+            </span>
+            <span data-proof data-quiet-sky class="proof">
+                {taglineHalves.proof}
+            </span>
+        </p>
     </div>
 </section>
 
 <style>
     .burst {
+        --size: min(11.4vw, 7.4svh);
+        --top: calc(var(--header) + 3svh);
+        /* Four lines, with their break before the second half */
+        --width: 8em;
         position: relative;
-        height: 270svh;
+        height: 205svh;
         scroll-margin-top: 0;
     }
 
@@ -48,85 +41,54 @@ import { clockOf, flight, inKm } from '../lib/flight';
         position: sticky;
         top: 0;
         height: 100svh;
-        padding-top: calc(var(--header) + 5svh);
+        padding-top: var(--top);
     }
 
-    .ceiling-value {
-        font-size: min(15vw, 24svh);
-        font-variant-numeric: tabular-nums;
+    .sentence {
+        font-size: var(--size);
+        line-height: 1.12;
+        text-wrap: wrap;
     }
 
+    .claim,
     .proof {
+        display: block;
         width: fit-content;
-        font-size: min(11.6vw, 15svh);
-        line-height: 0.96;
+        max-width: var(--width);
     }
 
-    .after {
-        width: fit-content;
-        max-width: 34rem;
+    .claim > span {
+        display: block;
     }
 
     @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-        .burst-stage {
-            padding-top: calc(var(--header) + 7svh);
-        }
-
-        .ceiling-value {
-            font-size: min(10vw, 26svh, 9.5rem);
-        }
-
-        .proof {
-            font-size: min(9.4vw, 19svh, 9rem);
-        }
-
-        .after {
-            max-width: min(36rem, 48vw);
-            margin-top: 4svh;
-        }
-
-        .after .stop-body {
-            max-width: none;
+        .burst {
+            --size: min(6.6vw, 12svh, 7rem);
+            --top: calc(var(--header) + 13svh);
+            --width: 8.6em;
         }
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        /* Scrolling back, the reading waits until the letters have flown back to the balloon. */
-        .ceiling {
+        /* It is there before this stop is, and src/lib/passing.ts takes it along when the page scrolls on. */
+        .claim {
             position: fixed;
-            top: calc(var(--header) + 26svh);
-            transition: visibility 0s 600ms;
+            top: var(--top);
         }
 
-        /* The pixels of the balloon write the sentence, and the canvas draws them where these letters are. */
+        .proof {
+            margin-top: calc(2 * 1.12em);
+        }
+    }
+
+    @media (scripting: enabled) {
+        /* The pixels of the balloon write this, and the canvas draws them where these letters are. */
         .proof {
             color: transparent;
         }
 
-        .after {
-            opacity: 0;
-            transition: opacity 250ms;
-        }
-
-        .burst[data-burst] .after {
-            opacity: 1;
-            transition: opacity 700ms 1900ms;
-        }
-
-        .burst .after:focus-within {
-            opacity: 1;
-            transition: opacity 250ms;
-        }
-
-        .burst[data-burst] .ceiling {
-            visibility: hidden;
-            transition: none;
-        }
-    }
-
-    @media (max-width: 1023px) and (orientation: portrait) and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        .ceiling {
-            top: calc(var(--header) + 6svh);
+        .proof:global([data-set]) {
+            color: #ffb27a;
         }
     }
 
@@ -142,42 +104,8 @@ import { clockOf, flight, inKm } from '../lib/flight';
             padding-bottom: 36svh;
         }
 
-        .proof {
-            margin-top: 2rem;
-        }
-
         .mark {
             top: var(--still-at);
         }
     }
-
-    @media (prefers-reduced-motion: reduce) and (scripting: enabled) {
-        .proof {
-            color: transparent;
-        }
-    }
 </style>
-
-<script>
-    import { currentReading, flight, inKm, scrollAt } from '../lib/flight';
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { scrollToTarget } from '../lib/lenis';
-
-    const ceiling = document.querySelector<HTMLElement>('[data-ceiling]');
-
-    if (ceiling && !prefersReducedMotion()) {
-        gsap.ticker.add(() => {
-            const { altitude, time } = currentReading();
-            const reads = inKm(time > flight.burst ? flight.ceiling : altitude);
-
-            if (ceiling.textContent !== reads) ceiling.textContent = reads;
-        });
-
-        // The link only makes sense once the balloon has burst, so the focus takes the page past that point.
-        document.querySelector('[data-aftermath]')?.addEventListener('focusin', () => {
-            const after = scrollAt(flight.burst) + window.innerHeight * 0.1;
-
-            if (window.scrollY < after) scrollToTarget(after);
-        });
-    }
-</script>

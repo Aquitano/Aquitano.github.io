@@ -7,6 +7,12 @@ export const coursePlaces = () => places;
 
 const clamp01 = gsap.utils.clamp(0, 1);
 
+/** Screens of scrolling that the way to the next stop takes at most. Whatever else a stop is long is time to read it. */
+const CROSSING = 1.1;
+
+/** Screens for which a stop of this many screens keeps everything where it is. */
+export const staysFor = (length: number) => Math.max(0, length - CROSSING);
+
 /** Reads from the page where each stop is. */
 export const measureCourse = () => (places = stopsOnPage());
 
@@ -18,5 +24,18 @@ export function courseAt(scrollY: number) {
 
     const next = places.at(index + 1);
 
-    return next ? index + clamp01((scrollY - places[index].top) / (next.top - places[index].top)) : index;
+    if (!next) return index;
+
+    const length = next.top - places[index].top;
+    const stays = staysFor(length / window.innerHeight) * window.innerHeight;
+
+    return index + clamp01((scrollY - places[index].top - stays) / (length - stays));
 }
+
+/** The first stretch of the course, in which the view rises from the town to the sentence above it. */
+const RISES = { from: 0.02, to: 0.92 };
+
+const rise = gsap.parseEase('sine.inOut');
+
+/** How far the view has risen from the town, from 0 to 1. The town and the clouds move by it as one picture. */
+export const riseAt = (course: number) => rise(clamp01((course - RISES.from) / (RISES.to - RISES.from)));

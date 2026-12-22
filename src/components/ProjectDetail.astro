@@ -233,7 +233,7 @@ const facts = [
                 ? { x: width * 0.72, width: width * 0.4, height: height * 0.7 }
                 : { x: width / 2, width: width * 0.78, height: height * 0.36 };
 
-            const drawn = picture.sizeOf(0, { ...room, top: 0 });
+            const drawn = picture.boxOf(0, { ...room, top: 0 });
 
             return { ...room, top: height * (isWide() ? 0.52 : 0.28) - drawn.height / 2 };
         };

@@ -22,6 +22,7 @@ image: ../../assets/work/bettergaming-interface.webp
 imageAlt: 'Game catalogue filtered to three Assassin’s Creed titles and sorted from cheapest to most expensive.'
 imageCaption: 'The live demo: a search for “Assassin”, sorted by price.'
 order: 4
+compact: true
 ---
 
 BetterGaming is an e-commerce platform for video games. The application uses server-side PHP and a MySQL database to load and display product data dynamically.

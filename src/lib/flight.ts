@@ -1,23 +1,8 @@
 import packets from '../data/flight.json';
 
-export type Reading = (typeof packets)[number];
+type Reading = Pick<(typeof packets)[number], 'time' | 'altitude'>;
 
-/** The sensor's reading can jump by several degrees between two packets, so the page shows an average. */
-const AVERAGED_PACKETS = 10;
-
-/** The packets, with each temperature averaged over the ones around it. */
-const records = packets.map((packet, i) => {
-    const around = packets.slice(Math.max(0, i - AVERAGED_PACKETS), i + AVERAGED_PACKETS + 1);
-
-    const { time, altitude, pressure } = packet;
-
-    return {
-        time,
-        altitude,
-        pressure,
-        temperature: around.reduce((sum, { temperature }) => sum + temperature, 0) / around.length,
-    };
-});
+const records: Reading[] = packets;
 
 const FLIGHT_DAY = Date.UTC(2023, 6, 8) / 1000;
 
@@ -29,8 +14,6 @@ export const flight = {
     burst: burst.time,
     landing: last.time,
     ceiling: burst.altitude,
-    packets: records.length,
-    packetsAfterBurst: records.length - 1 - records.indexOf(burst),
 };
 
 const mix = (from: number, to: number, share: number) => from + (to - from) * share;
@@ -42,12 +25,10 @@ const atClock = (clock: string) => {
     return FLIGHT_DAY + hours * 3600 + minutes * 60 + seconds;
 };
 
-/** The UTC wall clock at a Unix time, down to the minute unless told otherwise. */
-export const clockOf = (time: number, characters = 5) => new Date(time * 1000).toISOString().slice(11, 11 + characters);
+/** The UTC wall clock at a Unix time, down to the second. */
+export const clockOf = (time: number) => new Date(time * 1000).toISOString().slice(11, 19);
 
-export const inKm = (altitude: number) => `${(altitude / 1000).toFixed(2)} km`;
-
-/** The recorded values at a moment of the flight, interpolated between the two packets around it. */
+/** The recorded altitude at a moment of the flight, interpolated between the two packets around it. */
 function readingAt(time: number): Reading {
     let low = 0;
     let high = records.length - 1;
@@ -67,12 +48,7 @@ function readingAt(time: number): Reading {
     const to = records[high];
     const share = (time - from.time) / (to.time - from.time);
 
-    return {
-        time,
-        altitude: mix(from.altitude, to.altitude, share),
-        temperature: mix(from.temperature, to.temperature, share),
-        pressure: mix(from.pressure, to.pressure, share),
-    };
+    return { time, altitude: mix(from.altitude, to.altitude, share) };
 }
 
 type Waypoint = { y: number; time: number };
