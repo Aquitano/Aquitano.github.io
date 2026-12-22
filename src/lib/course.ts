@@ -39,3 +39,9 @@ const rise = gsap.parseEase('sine.inOut');
 
 /** How far the view has risen from the town, from 0 to 1. The town and the clouds move by it as one picture. */
 export const riseAt = (course: number) => rise(clamp01((course - RISES.from) / (RISES.to - RISES.from)));
+
+/** The stretch of that rise in which the small tagline grows into the large one. */
+const GROWS = { from: 0.04, to: 0.94 };
+
+/** How far the tagline has grown, from 0 to 1. */
+export const grownAt = (course: number) => clamp01((riseAt(course) - GROWS.from) / (GROWS.to - GROWS.from));

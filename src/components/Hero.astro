@@ -62,7 +62,11 @@ const LAYERS = [
 {/* The same words again: here is where the clouds of the tagline grow to on the way up. */}
 <section id="tagline" data-section="About" data-stop="What I do" data-utc="08:59" class="tagline section-x">
     <p data-sky-words="sentence" aria-hidden="true" class="sentence display">
-        <span class="block">{taglineHalves.claim}</span> <span class="block">{taglineHalves.proof}</span>
+        <span class="block">
+            {taglineHalves.claim}
+            <i data-sun-goes class="sun-rests" />
+        </span>{' '}
+        <span class="block">{taglineHalves.proof}</span>
     </p>
 </section>
 
@@ -87,13 +91,13 @@ const LAYERS = [
         --edge: 1.25rem;
         --wide: calc(100vw - 2 * var(--edge));
         --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
-        --name: min(var(--wide) / 3.75, var(--sky-height) / 3.9);
-        --tagline: min(var(--wide) / 8.4, var(--name) * 0.46);
+        --name: min(var(--wide) / 3.75, var(--sky-height) / 4.5);
+        --tagline: min(var(--name) * 0.46, (var(--sky-height) - 1.72 * var(--name)) / 6.35);
         padding: calc(var(--header) + 0.5svh) var(--edge) 0;
     }
 
     .hero-name {
-        margin-left: -0.05em;
+        margin-left: 0.01em;
         font-size: var(--name);
         letter-spacing: -0.02em;
         line-height: 0.86;
@@ -103,9 +107,11 @@ const LAYERS = [
         display: block;
     }
 
+    /* On a phone it breaks at the same words as the large sentence, so that it only has to grow. */
     .hero-tagline {
-        width: 8.6em;
+        width: 6.3em;
         margin-top: 0.45em;
+        margin-left: -0.03em;
         font-size: var(--tagline);
         letter-spacing: -0.02em;
         line-height: 0.98;
@@ -118,10 +124,11 @@ const LAYERS = [
         width: 2.1em;
         height: 1em;
         vertical-align: middle;
-        translate: 0 -0.05em;
+        translate: 2.6em 0.3em;
     }
 
-    .hero-half:first-child .sun-rests {
+    .hero-half:first-child .sun-rests,
+    .sentence .sun-rests {
         display: none;
     }
 
@@ -135,16 +142,18 @@ const LAYERS = [
     }
 
     .tagline {
-        padding-top: calc(var(--header) + 3svh);
+        --hangs: calc(var(--header) + 3svh);
+        padding-top: var(--hangs);
     }
 
     .sentence {
-        /* Wide enough for "when things" and nothing longer */
+        /* Wide enough for "keep working" and nothing longer */
         width: 6.3em;
         margin-left: -0.03em;
-        font-size: min(15vw, (100svh - var(--header) - 13rem) / 6.6);
+        /* It ends well above the balloon, which waits below it. */
+        font-size: min((100vw - 2.5rem) / 6.2, (57svh - var(--header) - 2rem) / 6.23);
         letter-spacing: -0.02em;
-        line-height: 0.94;
+        line-height: 1;
         text-wrap: wrap;
     }
 
@@ -190,11 +199,22 @@ const LAYERS = [
         }
     }
 
-    @media (min-width: 900px) {
+    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+        /* High enough that its last line slides past above the balloon in a low window as well */
+        .tagline {
+            --hangs: calc(var(--header) + 1svh);
+        }
+
         .sentence {
-            width: 9.6em;
-            /* Four lines that end above the balloon */
-            font-size: min((100vw - 6rem) / 9.6, (63svh - var(--header)) / 3.76);
+            /* Five lines that end left of the balloon's way up */
+            width: 7.6em;
+            font-size: min((71vw - 3rem - 24 * var(--cell)) / 7.1, (97svh - var(--header) - 1.5rem) / 5);
+        }
+
+        .sentence .sun-rests {
+            display: inline-block;
+            width: 1.4em;
+            translate: 0 -0.05em;
         }
     }
 
@@ -206,11 +226,6 @@ const LAYERS = [
 
         .hero-words {
             --sky-height: calc(100svh - var(--header) - 118 * var(--cell) + 4.75rem);
-        }
-
-        .sentence {
-            width: 9.6em;
-            font-size: 17svh;
         }
     }
 
@@ -265,7 +280,7 @@ const LAYERS = [
         }
 
         .sentence {
-            top: calc(var(--header) + 3svh);
+            top: var(--hangs);
         }
     }
 

@@ -4,7 +4,7 @@ export type Box = { x: number; y: number; width: number; height: number };
 
 type Reading = { boxes?: Box[] };
 
-type Carried = { boxes: Box[] };
+type Carried = { boxes: Box[]; balloon?: Box };
 
 const readings: Reading[] = [];
 
@@ -63,7 +63,10 @@ export const forgetBoxes = () => {
 /** The texts on screen. Clouds, stars and everything that flies past keep clear of them. */
 export const textBoxes = onScreen('[data-quiet-sky]');
 
-/** Where the pictures below the balloon are right now. Their white numbers would be lost in front of a cloud. */
+/**
+ * Where the pictures below the balloon are right now, whose white numbers would be lost in front of a cloud, and where
+ * the balloon is on its way up, wherever somebody has pulled it.
+ */
 export const carried: Carried = { boxes: [] };
 
 export const isInside = ({ x, y, width, height }: Box, pointX: number, pointY: number, margin = 0) =>

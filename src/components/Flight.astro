@@ -395,7 +395,7 @@
             const room = {
                 x: (end.x + 0.5) * cell,
                 top,
-                width: columns * cell * (isWide() ? (isJob ? 0.44 : 0.36) : 0.86),
+                width: columns * cell * (isWide() ? (isJob ? 0.44 : 0.36) : 0.92),
                 height: floor - top,
             };
 
@@ -525,6 +525,8 @@
 
         const climb = (course: number, seconds: number, delta: number) => {
             const rig = { ...pathNow()(course) };
+            const size = rig.radius * 2 * cell;
+            carried.balloon = { x: rig.x * cell - size / 2, y: rig.y * cell - size / 2, width: size, height: size };
             const over = scrollAt(flight.burst) - coursePlaces()[burstStop()].top;
             const strain = clamp01((window.scrollY - coursePlaces()[burstStop()].top) / Math.max(1, over));
             burstAt = undefined;
@@ -763,6 +765,7 @@
             proof.toggleAttribute('data-set', !isWide() && burst.written === 1);
             cargo?.clear();
             carried.boxes = [];
+            carried.balloon = undefined;
             apex.toggleAttribute('data-burst', broken);
 
             if (still) {

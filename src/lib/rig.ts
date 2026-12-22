@@ -18,7 +18,7 @@ const FIRST_LOAD = 2;
 const MOVES = { from: 0.24, to: 0.8 };
 
 /** The same for the short way to the first load. There it has to be past the text before that can be read. */
-const CATCHES = { from: -0.04, to: 0.42 };
+const CATCHES = { from: -0.04, to: 0.55 };
 
 /**
  * The balloon's flight as a timeline that runs over the course, one second for each stop. It only ever goes up and down:
@@ -33,7 +33,12 @@ export function flightPath({ axis, columns, rows, header, wide }: Screen, burstS
     const ceiling = header + (wide ? 6 : 1);
     const giant = Math.round(Math.min(rows * (wide ? 0.235 : 0.18), columns * (wide ? 0.15 : 0.36)));
 
-    path.to(rig, { y: rows * 0.735, duration: MOVES.to, ease: 'sine.inOut' }, 0);
+    // Below the sentence on a phone, and beside its last line on a wide screen, where that slides past above it.
+    const waits = wide
+        ? { y: Math.max(onMeadow, rows * 0.82), duration: MOVES.to / 2 }
+        : { y: rows * 0.735, duration: MOVES.to };
+
+    path.to(rig, waits, 0);
 
     const loads = burstStop - FIRST_LOAD;
 

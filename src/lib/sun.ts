@@ -1,9 +1,10 @@
 import { UPPER_RIGHT } from './balloon';
-import { courseAt, coursePlaces } from './course';
+import { courseAt, coursePlaces, grownAt } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { isWide } from './layout';
 import { textBoxes, type Box } from './quiet';
+import { growTo } from './tagline';
 
 type Point = { x: number; y: number };
 
@@ -64,6 +65,9 @@ const WARMS_IN = 0.7;
 
 let behind = 0;
 
+/** How far the sun was behind a word on the first screen, and how much of that is left on the way up. */
+const evening = { began: 0, ends: { from: 1.05, to: 1.45 } };
+
 /** How far the sun is behind one of the words, from 0 to 1. */
 const covered = (sun: Point, words: Veil[]) =>
     Math.max(
@@ -95,6 +99,28 @@ const overTheTown = (): Point => {
     const { left, top, width, height } = place.getBoundingClientRect();
 
     return { x: left + width / 2, y: top + height / 2 };
+};
+
+const gapAhead = document.querySelector<HTMLElement>('[data-sun-goes]');
+
+const small = document.querySelector<HTMLElement>('[data-sky-words="tagline"]');
+
+const large = document.querySelector<HTMLElement>('[data-sky-words="sentence"]');
+
+const sizeOf = (heading: HTMLElement) => parseFloat(getComputedStyle(heading).fontSize);
+
+/** How far that line has taken the sun along while the tagline grows. On a phone the sun stays below the sentence. */
+const takenAlong = (course: number): Point => {
+    const gap = gapAhead?.getBoundingClientRect();
+
+    if (!gap?.width || !small || !large) return { x: 0, y: 0 };
+
+    const from = overTheTown();
+    const corner = large.getBoundingClientRect();
+    const place = { x: gap.x + gap.width / 2 - corner.x, y: gap.y + gap.height / 2 - corner.y, size: sizeOf(large) };
+    const { x, y } = growTo({ ...from, size: sizeOf(small) }, corner, place, grownAt(course));
+
+    return { x: x - from.x, y: y - from.y };
 };
 
 /** On the way down it keeps clear of the texts, and next to the address on a phone it is half out of the picture. */
@@ -180,9 +206,11 @@ const readLight = () => {
     const low = at.y / window.innerHeight;
     const night = eased(between(DARKENS, low)) * held;
 
+    const along = falls || still ? { x: 0, y: 0 } : takenAlong(course);
+
     const own = {
-        x: interpolate(rest.x, at.x, held),
-        y: interpolate(rest.y, at.y, held) + sunk + night * window.innerHeight * DIPS,
+        x: interpolate(rest.x, at.x, held) + along.x * (1 - hold.share),
+        y: interpolate(rest.y, at.y, held) + along.y * (1 - hold.share) + sunk + night * window.innerHeight * DIPS,
     };
 
     const goal = { x: own.x, y: interpolate(own.y, window.innerHeight * OUT_OF_SIGHT, gone) };
@@ -250,7 +278,14 @@ export function lightFrom({ x, y }: Point) {
 /** Takes note of the words that hang in the sky right now. Words fly past the sun, and the colour of the sky must not flicker. */
 export function hangBefore(words: Veil[], seconds: number) {
     const light = sunlight();
-    const hidden = covered(light, words);
+    const course = courseAt(window.scrollY);
+    const near = covered(light, words);
+
+    if (course < 0.05) evening.began = near;
+
+    // A sun that nobody holds goes along with the tagline, and the evening it has made lasts until that is gone.
+    const lasts = evening.began * (1 - hold.share) * (1 - between(evening.ends, course));
+    const hidden = Math.max(near, lasts);
     behind = still ? hidden : hidden + (behind - hidden) * Math.exp(-seconds / WARMS_IN);
 
     if (Math.abs(hidden - behind) < 0.002) behind = hidden;
@@ -323,8 +358,10 @@ if (hero && !still) {
 
     if (window.scrollY > window.innerHeight * 0.5) alone.time(RISES_IN);
 
-    // The day stands still while the visitor is on the way.
-    window.addEventListener('scroll', () => alone.paused(window.scrollY > window.innerHeight * 0.1), { passive: true });
+    /** The day stands still while the visitor is on the way. */
+    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1);
+
+    window.addEventListener('scroll', wait, { passive: true });
 
     const holdOn = gsap.quickTo(hold, 'share', { duration: FOLLOWS, ease: 'power2.out' });
 
@@ -335,6 +372,8 @@ if (hero && !still) {
 
     const moveTo = ({ x, y }: Point) => {
         alone.kill();
+        // Once it is paused and runs again, even a killed timeline would take the sun back.
+        window.removeEventListener('scroll', wait);
         holdOn(1);
         follow.x(x, at.x);
         follow.y(Math.max(y, window.innerHeight * HIGHEST, headerHeight() + radius), at.y);

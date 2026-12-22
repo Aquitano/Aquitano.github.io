@@ -127,9 +127,8 @@ function blur(values: Float32Array, columns: number, rows: number, reach: number
 }
 
 /**
- * One word of a heading for the sky to turn into a cloud. `texels` holds three bytes for each cell: how much of it the
- * letters cover, with soft edges the wind can eat into, how thick the cloud is there, and the bank of cloud that is left
- * when the letters have melted.
+ * One word of a heading for the sky to turn into a cloud. `texels` holds two bytes for each cell: how much of it the
+ * letters cover, with soft edges the wind can eat into, and how thick the cloud is there.
  */
 export type Word = {
     texels: Uint8Array;
@@ -172,13 +171,11 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
         const soft = blur(ink, columns, rows, Math.max(1, Math.round(size / 28)), size > 40 ? 2 : 1);
         const near = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.03)));
         const wide = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.07)));
-        const bank = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.13)));
-        const texels = new Uint8Array(columns * rows * 3);
+        const texels = new Uint8Array(columns * rows * 2);
 
         for (let i = 0; i < ink.length; i++) {
-            texels[i * 3] = (ink[i] * 0.55 + soft[i] * 0.45) * 255;
-            texels[i * 3 + 1] = (near[i] * 0.5 + wide[i] * 0.5) * 255;
-            texels[i * 3 + 2] = bank[i] * 255;
+            texels[i * 2] = (ink[i] * 0.55 + soft[i] * 0.45) * 255;
+            texels[i * 2 + 1] = (near[i] * 0.5 + wide[i] * 0.5) * 255;
         }
 
         return { texels, columns, rows, x, y, width, height, size };
@@ -254,7 +251,7 @@ export function drawCloud(seed: number, width: number): Word {
     });
 
     const heads = [...large, ...large.flatMap((head) => sprout(head, 3, next))];
-    const texels = new Uint8Array(columns * rows * 3);
+    const texels = new Uint8Array(columns * rows * 2);
 
     for (let i = 0; i < columns * rows; i++) {
         const x = (i % columns) - WORDS_EDGE;
@@ -272,8 +269,8 @@ export function drawCloud(seed: number, width: number): Word {
         const base = clamp01((y / height - 0.55) / 0.45);
         const body = dome + cloud * 1.5 - base * 0.7;
 
-        texels[i * 3] = clamp01((body - 0.12) / (0.4 + base * 0.5)) * 255;
-        texels[i * 3 + 1] = clamp01(0.25 + dome * 0.5 + cloud * 1.3 - base * 0.4) * 255;
+        texels[i * 2] = clamp01((body - 0.12) / (0.4 + base * 0.5)) * 255;
+        texels[i * 2 + 1] = clamp01(0.25 + dome * 0.5 + cloud * 1.3 - base * 0.4) * 255;
     }
 
     return { texels, columns, rows, x: 0, y: 0, width, height, size: 80 };

@@ -23,13 +23,15 @@ import { homeCloud } from '../lib/data';
         display: flex;
         align-items: center;
         min-height: 100svh;
+        /* In the middle of what the header leaves, so that a low window shows the title whole as well */
+        padding-top: var(--header);
         scroll-margin-top: 0;
     }
 
     .cloud {
         width: min-content;
         margin-left: -0.03em;
-        font-size: min(18vw, 34svh);
+        font-size: min(18vw, 31svh);
         line-height: 0.86;
         letter-spacing: -0.015em;
         white-space: nowrap;
