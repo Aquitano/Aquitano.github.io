@@ -1,9 +1,9 @@
 ---
 title: aqt-health
-subtitle: Health Data Hub
+subtitle: Health data service in Kotlin
 year: '2026'
 description: 'A single-user health data service in Kotlin and Ktor. It syncs Google Health and Withings over OAuth, normalizes the data into PostgreSQL with idempotent ingestion, and reconciles overlapping readings from different providers into canonical results.'
-summary: 'Merges what Google Health and Withings record about me. When two devices measure the same 30 seconds, it keeps one.'
+summary: 'I combined my Google Health and Withings data in PostgreSQL. If both track my sleep, the API uses the Withings records, including naps.'
 tags:
     - Kotlin
     - Ktor

@@ -1,9 +1,9 @@
 ---
 title: FrontiersToSpace
-subtitle: Stratosphere Mission
+subtitle: Stratospheric balloon flight
 year: '2023'
 description: 'Web platform visualizing sensor data from a stratospheric balloon mission, built with the German Amateur Radio Club (DARC) and the Passau Observatory. I owned the frontend and site architecture, and helped build and program the probe itself: sensor integration and APRS data transmission on a TTGO T‑Beam.'
-summary: 'This is the flight you are on. I built its website and helped build and program the probe.'
+summary: 'I built the flight map in Leaflet and helped program the probe that reached 37,117.9 metres.'
 tags:
     - React
     - TypeScript
@@ -16,7 +16,7 @@ tasks:
     - Data Viz
     - Hardware
 links:
-    - label: Live Site
+    - label: Live site
       href: https://space.thomasbreindl.me
     - label: GitHub
       href: https://github.com/Aquitano/FrontiersToSpace

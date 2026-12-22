@@ -1,4 +1,4 @@
-# FrontiersToSpace — Stratosphere Mission
+# FrontiersToSpace, a stratospheric balloon flight
 
 **Year:** 2023  
 **Scope:** Frontend, backend, data visualization, hardware  

@@ -1,9 +1,9 @@
 ---
 title: BetterGaming
-subtitle: E-Commerce Platform
+subtitle: Game shop in PHP and MySQL
 year: '2021'
 description: 'An e-commerce platform for video games with Ajax-powered live search, sorting, and dynamic product data served by PHP and MySQL. User management built on hashed & salted passwords with client-side validation for secure registration and login.'
-summary: 'A game shop with live search, written in PHP and MySQL.'
+summary: 'I used Ajax to show games as you type.'
 tags:
     - PHP
     - MySQL
@@ -13,7 +13,7 @@ tasks:
     - Frontend
     - Backend
 links:
-    - label: Live Site
+    - label: Live site
       href: https://bettergaming.thomasbreindl.me
     - label: GitHub
       href: https://github.com/Aquitano/BetterGaming

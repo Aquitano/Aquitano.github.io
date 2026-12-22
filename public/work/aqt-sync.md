@@ -1,4 +1,4 @@
-# aqt-sync — Encrypted File Sync
+# aqt-sync, encrypted file sync in Go
 
 **Year:** 2026  
 **Scope:** Backend, CLI, security, infrastructure  

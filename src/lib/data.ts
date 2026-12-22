@@ -1,6 +1,6 @@
 export const site = {
     name: 'Thomas Breindl',
-    role: 'Software Engineer',
+    role: 'Software engineer',
     status: 'CS student',
     location: 'Passau, Germany',
     email: 'contact@thomasbreindl.me',
@@ -15,7 +15,7 @@ export const socials = [
         href: 'https://www.linkedin.com/in/thomas-breindl/',
     },
     {
-        label: 'X / Twitter',
+        label: 'X',
         handle: '@breindlthomas',
         href: 'https://x.com/breindlthomas',
     },
@@ -38,7 +38,7 @@ export const jobs = [
         value: '77%',
         screens: 1.7,
         context:
-            'The analytics pipeline handles 100 million events a second. In controlled outage tests it now keeps 77% of them, up from 51%.',
+            'I added compaction to an analytics pipeline that handles 100 million events a second. When downstream systems fail, it combines event summaries. In controlled outage tests with Docker, the pipeline kept 77% of events, up from 51%.',
     },
     {
         id: 'itestra',
@@ -46,7 +46,8 @@ export const jobs = [
         role: 'Intern, then working student, 2025 to 2026',
         value: '40%',
         screens: 1.45,
-        context: 'I rewrote about 31,000 lines of COBOL health-insurance logic in Java. The code is 40% smaller now.',
+        context:
+            'I rewrote about 31,000 lines of COBOL in Java with Quarkus. The same health insurance rules took 40% less code.',
     },
     {
         id: 'check24',
@@ -55,7 +56,7 @@ export const jobs = [
         value: '150 ms',
         screens: 1.45,
         context:
-            'I moved the calls that can wait onto a queue. The P95 of the first response fell by half, to about 150 ms.',
+            'I used JMS to queue noncritical provider calls in ActiveMQ. In production, the p95 time to first response fell by half to about 150 ms. The system handles 1.5 million events a day.',
     },
     {
         id: '4process',
@@ -63,22 +64,22 @@ export const jobs = [
         role: 'Intern, Jul to Aug 2024',
         value: '5,000',
         screens: 1.3,
-        context: 'I wrote a Java tool that validates more than 5,000 bulk edits a second.',
+        context: 'I wrote a Java tool that checks more than 5,000 edits a second during bulk updates.',
     },
 ];
 
 /** What the page says around the address. The address itself copies on a click. */
 export const contact = {
-    heading: 'Got an interesting problem?',
+    heading: 'What needs to keep running?',
     copies: 'Copy email address',
-    copied: 'Copied',
-    failed: 'Select the address and copy it',
+    copied: 'Email address copied.',
+    failed: 'Copy the selected address.',
 };
 
 export const homeCloud = {
     /** The clouds write one word after the other, and the last one starts a new line. */
     words: ['My', 'own', 'cloud'],
-    text: 'At home I run my own servers on NixOS and Proxmox, behind Traefik and WireGuard, and set them up with Ansible.',
+    text: 'I run NixOS and Proxmox at home. I set up my servers with Ansible and connect over WireGuard.',
 };
 
 export const cue = 'Scroll to launch';
