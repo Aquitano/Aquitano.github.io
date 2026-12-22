@@ -49,8 +49,11 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
 
 const sizeIn = (heading: HTMLElement, cell: number) => parseFloat(getComputedStyle(heading).fontSize) / cell;
 
-/** A drawing surface in cells with the heading's type set up on it. */
-const surfaceFor = (heading: HTMLElement, cell: number) => {
+/** How much a cloud is thicker than the letter it is made of, in font sizes. */
+const CLOUDS_SWELL = 0.03;
+
+/** A drawing surface in cells with the heading's type set up on it. `swell` thickens every letter, in font sizes. */
+const surfaceFor = (heading: HTMLElement, cell: number, swell = 0) => {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -65,12 +68,13 @@ const surfaceFor = (heading: HTMLElement, cell: number) => {
         ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
         ctx.fillStyle = ctx.strokeStyle = '#fff';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = size * 0.03;
+        ctx.lineWidth = size * swell;
     };
 
     const write = (letters: Letter[], left: number, top: number) => {
         for (const { char, x, baseline } of letters) {
-            ctx?.strokeText(char, x - left, baseline - top);
+            if (swell) ctx?.strokeText(char, x - left, baseline - top);
+
             ctx?.fillText(char, x - left, baseline - top);
         }
     };
@@ -156,7 +160,7 @@ const inkOf = (ctx: CanvasRenderingContext2D, columns: number, rows: number) => 
 
 /** Draws each word of a heading on its own, so that words can move apart. */
 export function drawWords(heading: HTMLElement, cell: number): Word[] {
-    const { ctx, resize, write } = surfaceFor(heading, cell);
+    const { ctx, resize, write } = surfaceFor(heading, cell, CLOUDS_SWELL);
 
     if (!ctx) return [];
 

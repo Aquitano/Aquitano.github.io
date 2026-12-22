@@ -71,21 +71,13 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 <style is:inline set:html={`:root{--fades:url("data:image/svg+xml,${encodeURIComponent(fadeSvg)}")}`}></style>
 
 <header data-header class="fixed inset-x-0 top-0 z-50">
-    <div class="section-x flex h-(--header) items-center justify-between gap-2.5 sm:gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-        <a href="/#top" class="touch-target w-fit font-bold whitespace-nowrap">
-            <span class="max-sm:hidden">{site.name}</span>
-            <span class="sm:hidden" aria-hidden="true">
-                TB
-            </span>
-            <span class="sr-only sm:hidden">{site.name}, home</span>
+    <div class="bar section-x pixel shaded flex h-(--header) items-center justify-between gap-2.5 sm:gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+        <a href="/#top" class="name touch-target">
+            {site.name}
         </a>
         <nav aria-label="Main navigation" class="flex items-center gap-2.5 sm:gap-4 md:gap-8">
             {NAV.map(({ label, href }) => (
-                <a
-                    href={href}
-                    data-nav-link
-                    class="link touch-target decoration-transparent aria-[current]:decoration-white"
-                >
+                <a href={href} data-nav-link class="nav-link link touch-target">
                     {label}
                 </a>
             ))}
@@ -97,26 +89,18 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
                     href={href}
                     target="_blank"
                     rel="me noopener noreferrer"
-                    class="link touch-target no-underline md:underline"
+                    class="link touch-target no-underline max-sm:hidden lg:underline"
                 >
-                    <svg viewBox="0 0 14 14" class="mark block md:hidden" aria-hidden="true">
+                    <svg viewBox="0 0 14 14" class="mark block lg:hidden" aria-hidden="true">
                         <path d={icon} />
                     </svg>
-                    <span class="max-md:sr-only">{label}</span>
+                    <span class="max-lg:sr-only">{label}</span>
                     <span class="sr-only">(opens in new tab)</span>
                 </a>
             ))}
             {onFlight && (
-                <button
-                    type="button"
-                    popovertarget="flight-plan"
-                    aria-label="Flight plan"
-                    class="touch-target plan-button cursor-pointer"
-                >
-                    <svg viewBox="0 0 11 9" class="mark block" aria-hidden="true">
-                        <path d="M0 0h2v1H0zM4 0h7v1H4zM4 4h7v1H4zM0 8h2v1H0zM4 8h7v1H4z" />
-                        <path class="here" d="M0 3h2v3H0z" />
-                    </svg>
+                <button type="button" popovertarget="flight-plan" class="touch-target cursor-pointer">
+                    <span class="map-sign sign">Map</span>
                 </button>
             )}
         </div>
@@ -124,23 +108,62 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 </header>
 
 <style>
+    .name {
+        width: fit-content;
+        white-space: nowrap;
+    }
+
+    @media (max-width: 39.9375rem) {
+        .name {
+            width: min-content;
+            line-height: calc(12 * var(--size));
+            white-space: normal;
+        }
+    }
+
     .mark {
         height: 1.3125rem;
         fill: currentColor;
         shape-rendering: crispEdges;
     }
 
-    .plan-button {
-        padding-inline: 0.5rem;
-        margin-right: -0.5rem;
+    .nav-link:not([aria-current], :hover, :focus-visible) {
+        text-decoration-line: none;
     }
 
-    .plan-button .mark {
-        height: 1.125rem;
+    .nav-link[aria-current] {
+        color: #ffcf40;
     }
 
-    .here {
-        fill: var(--accent);
+    /* It hangs from the top of the screen in the pixels of the letters, so that the header stays as low as it is. */
+    .map-sign {
+        --board: var(--size);
+        display: block;
+        text-shadow: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .map-sign:hover {
+            filter: brightness(1.12) drop-shadow(calc(-1 * var(--board)) var(--board) 0 rgb(8 14 60 / 0.4));
+        }
+    }
+
+    @media (max-width: 48rem) {
+        .bar {
+            --size: 1.3333px;
+        }
+    }
+
+    @media (max-width: 23.9375rem) {
+        .bar {
+            --gutter: 0.875rem;
+            --size: 1.25px;
+            gap: 0.375rem;
+        }
+
+        .bar > * {
+            gap: 0.5rem;
+        }
     }
 
     /* Once the page scrolls up under it the header wears the colour of the sky behind it, down to an edge that lets

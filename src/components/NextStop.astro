@@ -1,0 +1,96 @@
+{/* Names the stop that comes next and leads there. It hangs below a text for as long as that rests. */}
+<a data-next-stop href="#contact" class="next signpost">
+    <span class="sr-only">Next stop: </span>
+    <span data-next-name class="sign pixel"></span>
+</a>
+
+<style>
+    .next {
+        display: none;
+        position: fixed;
+        bottom: calc(4 * var(--cell));
+        left: var(--gutter, 3rem);
+        z-index: 20;
+        max-width: calc(100vw - 2.5rem);
+        visibility: hidden;
+        translate: 0 calc(100% + 4 * var(--cell));
+        transition:
+            translate 300ms steps(9),
+            visibility 0s 300ms;
+    }
+
+    @media (scripting: enabled) and (min-height: 38.01rem) {
+        .next {
+            display: block;
+        }
+    }
+
+    /* A page that is on its way somewhere passes stops without stopping, and then there is nothing to point at. */
+    .next[data-shown] {
+        visibility: visible;
+        translate: none;
+        transition:
+            translate 420ms steps(12) 120ms,
+            visibility 0s 120ms;
+    }
+
+    @media (max-width: 1023px) and (orientation: portrait) {
+        .next {
+            right: 1.25rem;
+            left: auto;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .next:hover .sign {
+            filter: brightness(1.12);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .next,
+        .next[data-shown] {
+            transition: none;
+        }
+    }
+</style>
+
+<script>
+    import { courseAt, coursePlaces } from '../lib/course';
+    import { gsap } from '../lib/gsap';
+
+    /**
+     * How far the page can be from a stop while its sign shows, as a share of the way between two stops. Before the stop
+     * its text can still be on the way up through the place where the sign hangs.
+     */
+    const RESTS = { from: -0.02, to: 0.26 };
+
+    const sign = document.querySelector<HTMLAnchorElement>('[data-next-stop]');
+
+    const name = document.querySelector<HTMLElement>('[data-next-name]');
+
+    if (sign && name) {
+        let shown = '';
+
+        gsap.ticker.add(() => {
+            const course = courseAt(window.scrollY);
+            const here = Math.round(course);
+            const place = coursePlaces().at(here);
+            const next = coursePlaces().at(here + 1);
+            // The first two stops have a sign in the meadow, and a sentence that fills the screen.
+            const away = course - here;
+            const rests = here > 1 && next !== undefined && away > RESTS.from && away < RESTS.to;
+            const key = rests ? (place?.el.id ?? '') : '';
+
+            if (key === shown) return;
+
+            shown = key;
+            sign.toggleAttribute('data-shown', rests);
+
+            if (!rests) return;
+
+            name.textContent = next.label;
+            sign.setAttribute('href', `#${next.el.id}`);
+        });
+    }
+</script>

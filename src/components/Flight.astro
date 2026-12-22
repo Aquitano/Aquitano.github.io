@@ -162,6 +162,9 @@
 
     const BESIDE = [-25, -13, 14];
 
+    /** The share of a line of the claim by which its box reaches into the line above and the one below. */
+    const OVERLAP = 0.15;
+
     /** The rope, and the shade beside it that shows it in front of a white cloud. */
     const ROPE = { lit: '#e8eeff', shade: 'rgb(52 68 140 / 0.7)' };
 
@@ -524,7 +527,7 @@
             const lines = [...claimText.getClientRects()];
 
             const paintAround = (x: number, y: number, color: string) =>
-                lines.some((line) => isInside(line, x * cell, y * cell)) ||
+                lines.some((line) => isInside(line, x * cell, y * cell, -line.height * OVERLAP)) ||
                 (y - header) / 8 < bayer(Math.round(x), Math.round(y)) ||
                 paint(x, y, color);
 

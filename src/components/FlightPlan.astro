@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import land from '../assets/land/map-land.png';
 import { jobs } from '../lib/data';
 import { projectStops } from '../lib/projectStops';
 
@@ -18,86 +19,256 @@ const stops = [
     { id: 'stack', label: 'My own cloud' },
     { id: 'contact', label: 'Contact' },
 ];
+
+const burst = stops.findIndex(({ id }) => id === 'burst');
+
+/** The rows of the map that a name takes. One that lists several projects breaks into two lines. */
+const rowsOf = (label: string) => (label.includes(',') ? 1.5 : 1);
+
+/** On the way up every stop has a row of its own, counted from the ground. */
+const rows = stops
+    .slice(0, burst + 1)
+    .map((_, i) =>
+        stops.slice(0, i).reduce((sum, { label }, k) => sum + (rowsOf(label) + rowsOf(stops[k + 1].label)) / 2, 0),
+    );
+
+const top = rows[burst];
+
+/** How close to its corner the way down turns. The names of the last stops before the burst are below it. */
+const BEND = 12;
+
+/** A place on the way down: from 0 at the burst to 1 in the field, and how many rows of the map it is above the ground. */
+const fallenTo = (across: number) => ({ across, row: top * (1 - across ** BEND) });
+
+const acrossAt = (row: number) => (1 - row / top) ** (1 / BEND);
+
+const places = stops.map((_, i) =>
+    i <= burst ? { across: 0, row: rows[i] } : fallenTo(acrossAt((top / 2) * (stops.length - 1 - i))),
+);
+
+const climbs = rows.slice(1).flatMap((row, i) => [1 / 3, 2 / 3].map((part) => rows[i] + (row - rows[i]) * part));
+
+/** The rows between two dots of the way down, whether it leads across or down there. */
+const DOTTED = 0.42;
+
+const falls: typeof places = [];
+
+for (let i = 1; i <= 400; i++) {
+    const place = fallenTo(i / 400);
+    const last = falls.at(-1) ?? { across: 0, row: top };
+
+    if (Math.hypot((place.across - last.across) * top, place.row - last.row) >= DOTTED) falls.push(place);
+}
 ---
 
-{/* Every place on the page, with a bar as long as the balloon was high there. */}
-<nav id="flight-plan" popover aria-label="Flight plan" data-lenis-prevent>
-    <ul>
-        {stops.map(({ id, label }) => (
-            <li>
-                <a href={`#${id}`} data-plan-stop={id}>
-                    <span class="bar" aria-hidden="true" />
-                    <span class="relative">{label}</span>
-                </a>
-            </li>
-        ))}
-    </ul>
+{/* The whole flight as one picture: up from Passau on the left, and down to the field on the right. */}
+<nav
+    id="flight-plan"
+    popover
+    aria-label="Flight plan"
+    data-lenis-prevent
+    class="map pixel shaded"
+    style={`--top: ${top}`}
+>
+    <div class="sheet">
+        <img src={land.src} width={land.width} height={land.height} alt="" loading="lazy" class="map-land pixels" />
+        <span aria-hidden="true">
+            {climbs.map((row) => (
+                <i class="dot" style={`--row: ${row.toFixed(2)}`} />
+            ))}
+            {falls.map(({ across, row }) => (
+                <i class="dot falls" style={`--across: ${across.toFixed(3)}; --row: ${Math.max(0, row).toFixed(2)}`} />
+            ))}
+        </span>
+        <ul>
+            {stops.map(({ id, label }, i) => (
+                <li
+                    class:list={['place', i >= burst && 'falls on-the-left', i === burst && 'burst']}
+                    style={`--across: ${places[i].across.toFixed(3)}; --row: ${places[i].row.toFixed(2)}`}
+                >
+                    <a href={`#${id}`} data-plan-stop={id}>
+                        <span class="name">{label}</span>
+                    </a>
+                </li>
+            ))}
+        </ul>
+    </div>
 </nav>
 
 <style>
-    nav {
-        inset: calc(var(--header) + 0.25rem) 0.75rem auto auto;
-        width: min(22rem, 100vw - 1.5rem);
-        max-height: calc(100dvh - var(--header) - 1rem);
+    .map {
+        --gap: 21;
+        --step: 6;
+        --ground: 20;
+        --size: var(--dot);
+        inset: calc(var(--header) + 0.5rem) 1rem auto auto;
+        width: min(340 * var(--size), 100vw - 1.5rem);
+        max-height: calc(100dvh - var(--header) - 1.25rem);
         margin: 0;
-        padding: 0.5rem 0;
+        padding: 0;
         overflow-y: auto;
         overscroll-behavior: contain;
-        border: 0;
-        background: var(--deep);
+        border: calc(2 * var(--size)) solid #f4e3bd;
+        background: #03040f;
         color: var(--fg);
-        box-shadow: 0 0 0 var(--cell) rgb(255 255 255 / 0.16);
+        box-shadow:
+            0 0 0 var(--size) #4a3216,
+            calc(-3 * var(--size)) calc(3 * var(--size)) 0 var(--size) rgb(8 14 60 / 0.4);
+    }
+
+    .sheet {
+        position: relative;
+        height: calc((var(--ground) + var(--top) * var(--gap) + 18) * var(--size));
+        overflow: clip;
+        background: url('../assets/land/map-sky.png') 0 100% / calc(8 * var(--size)) calc(360 * var(--size)) repeat-x;
+        image-rendering: pixelated;
+    }
+
+    .map-land {
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        width: calc(420 * var(--size));
+        max-width: none;
+        height: calc(44 * var(--size));
+        margin-left: calc(-210 * var(--size));
+    }
+
+    .dot,
+    .place {
+        --climbed: var(--row);
+        --from: calc((14 + var(--step) * var(--climbed)) * var(--size));
+        --to: calc(100% - 14 * var(--size));
+        position: absolute;
+        bottom: round((var(--ground) + var(--gap) * var(--row)) * var(--size), var(--size));
+        left: round(var(--from) + (var(--to) - var(--from)) * var(--across, 0), var(--size));
+    }
+
+    .falls {
+        --climbed: var(--top);
+    }
+
+    .dot {
+        width: calc(2 * var(--size));
+        height: calc(2 * var(--size));
+        margin: calc(-1 * var(--size));
+        background: rgb(255 255 255 / 0.75);
     }
 
     a {
-        position: relative;
+        position: absolute;
+        bottom: calc(var(--gap) * var(--size) / -2);
+        left: calc(-6 * var(--size));
         display: flex;
         align-items: center;
-        min-height: 2.75rem;
-        padding-inline: 1rem;
+        width: max-content;
+        max-width: calc(192 * var(--size));
+        min-height: calc(var(--gap) * var(--size));
+        padding-left: calc(14 * var(--size));
+        line-height: calc(13 * var(--size));
+    }
+
+    .on-the-left a {
+        right: calc(-6 * var(--size));
+        left: auto;
+        padding-right: calc(14 * var(--size));
+        padding-left: 0;
+    }
+
+    /* The pin of a stop */
+    a::before {
+        content: '';
+        position: absolute;
+        bottom: calc((var(--gap) / 2 - 3.5) * var(--size));
+        left: calc(2.5 * var(--size));
+        width: calc(7 * var(--size));
+        height: calc(7 * var(--size));
+        border: calc(2 * var(--size)) solid #0a1234;
+        background: #fff;
+        box-shadow: 0 0 0 var(--size) #fff;
+    }
+
+    .on-the-left a::before {
+        right: calc(2.5 * var(--size));
+        left: auto;
+    }
+
+    .name {
+        border: solid transparent;
+        border-width: 0 calc(3 * var(--size));
+    }
+
+    /* Here the balloon hangs in place of the pin, or the parachute, and the name is on a board that points at it. */
+    a[aria-current] .name {
+        --end: calc(3 * var(--size));
+        --tip: calc(9 * var(--size));
+        margin-left: calc(-1 * var(--size));
+        padding-block: calc(1 * var(--size));
+        border-width: 0 var(--end) 0 var(--tip);
+        border-image: url('../assets/pixel/sign-back.svg') 0 3 0 9 fill / 0 var(--end) 0 var(--tip);
+        color: #2c1c08;
+        text-shadow: none;
+    }
+
+    .on-the-left a[aria-current] .name {
+        margin-right: calc(-1 * var(--size));
+        margin-left: 0;
+        border-width: 0 var(--tip) 0 var(--end);
+        border-image: url('../assets/pixel/sign.svg') 0 9 0 3 fill / 0 var(--tip) 0 var(--end);
+    }
+
+    a[aria-current]::before {
+        bottom: calc((var(--gap) / 2 - 4) * var(--size));
+        left: calc(1.5 * var(--size));
+        width: calc(9 * var(--size));
+        height: calc(12 * var(--size));
+        border: 0;
+        background: url('../assets/pixel/balloon.svg') 0 100% / 100% auto no-repeat;
+        box-shadow: none;
+    }
+
+    .on-the-left a[aria-current]::before {
+        right: calc(1.5 * var(--size));
+        left: auto;
+        background-image: url('../assets/pixel/parachute.svg');
+    }
+
+    .burst a[aria-current]::before {
+        background-image: url('../assets/pixel/burst.svg');
     }
 
     a:focus-visible {
-        outline-offset: -4px;
+        outline-offset: calc(-1 * var(--size));
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        a:hover .name {
+            color: #ffcf40;
+        }
     }
 
     @media (scripting: none), (prefers-reduced-motion: reduce) {
-        li:has([data-plan-stop='tagline']) {
+        .place:has([data-plan-stop='tagline']) {
             display: none;
         }
     }
 
-    .bar {
-        position: absolute;
-        inset: 0 0 0 auto;
-        width: calc(var(--share, 0) * 100%);
-        background: repeating-conic-gradient(#2b67e4 0 25%, #1d54d2 0 50%) 0 0 / calc(2 * var(--cell))
-            calc(2 * var(--cell));
-        opacity: 0.55;
-    }
-
-    a[aria-current] {
-        font-weight: 700;
-    }
-
-    a[aria-current] .bar {
-        background: #b0431c;
-        opacity: 1;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        a:hover .bar {
-            opacity: 1;
+    @media (max-width: 40rem) {
+        .map {
+            --gap: 33;
+            --step: 4;
+            --size: 1.3333px;
+            right: 0.75rem;
         }
     }
 
     @media (prefers-reduced-motion: no-preference) {
-        nav:popover-open {
-            transition: translate 260ms var(--ease-out-strong);
+        .map:popover-open {
+            transition: translate 260ms steps(8);
         }
 
         @starting-style {
-            nav:popover-open {
+            .map:popover-open {
                 translate: 0 -0.75rem;
             }
         }
@@ -105,34 +276,22 @@ const stops = [
 </style>
 
 <script>
-    import { flight, readingAtScroll } from '../lib/flight';
     import { stopAt, stopsOnPage } from '../lib/stops';
 
     const plan = document.querySelector<HTMLElement>('#flight-plan');
 
-    const rows = new Map(
-        [...(plan?.querySelectorAll<HTMLAnchorElement>('[data-plan-stop]') ?? [])].map((row) => [
-            row.dataset.planStop,
-            row,
-        ]),
-    );
+    const links = [...(plan?.querySelectorAll<HTMLAnchorElement>('[data-plan-stop]') ?? [])];
 
     // Measured on opening, when the page has its final height.
     plan?.addEventListener('beforetoggle', (e) => {
         if (e.newState !== 'open') return;
 
         const stops = stopsOnPage();
-        const current = stopAt(stops, window.scrollY);
+        const here = stops.at(stopAt(stops, window.scrollY))?.el.id;
 
-        for (const [i, { el, top }] of stops.entries()) {
-            const row = rows.get(el.id);
-
-            if (!row) continue;
-
-            row.style.setProperty('--share', String(readingAtScroll(top).altitude / flight.ceiling));
-
-            if (i === current) row.setAttribute('aria-current', 'true');
-            else row.removeAttribute('aria-current');
+        for (const link of links) {
+            if (link.dataset.planStop === here) link.setAttribute('aria-current', 'true');
+            else link.removeAttribute('aria-current');
         }
     });
 

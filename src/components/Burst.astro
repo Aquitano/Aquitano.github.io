@@ -10,9 +10,11 @@ import { clockOf, flight } from '../lib/flight';
     <div data-utc="12:34:36" class="mark" style="--at: 180svh; --still-at: 100svh"></div>
     <div class="burst-stage section-x">
         {/* The sentence from the start of the page, word for word. The balloon writes its second half. */}
-        <p class="display sentence">
+        <p class="pixel sentence">
             <span data-passes="in" data-quiet-sky class="claim">
-                <span data-claim>{taglineHalves.claim}</span>
+                <span data-claim class="shaded">
+                    {taglineHalves.claim}
+                </span>
             </span>
             <span data-proof data-quiet-sky class="proof">
                 {taglineHalves.proof}
@@ -23,10 +25,7 @@ import { clockOf, flight } from '../lib/flight';
 
 <style>
     .burst {
-        --size: min(11.4vw, 7.4svh);
         --top: calc(var(--header) + 3svh);
-        /* Four lines, with their break before the second half */
-        --width: 8em;
         position: relative;
         height: 205svh;
         scroll-margin-top: 0;
@@ -44,9 +43,11 @@ import { clockOf, flight } from '../lib/flight';
         padding-top: var(--top);
     }
 
+    /* Two cells of the balloon to a pixel of a letter, so that its scraps fit together. Its longest line is 97 long. */
     .sentence {
-        font-size: var(--size);
-        line-height: 1.12;
+        --size: min(2 * var(--cell), round(down, (100vw - 2.5rem) / 97, 0.25px));
+        --line: calc(14 * var(--size));
+        line-height: var(--line);
         text-wrap: wrap;
     }
 
@@ -54,7 +55,7 @@ import { clockOf, flight } from '../lib/flight';
     .proof {
         display: block;
         width: fit-content;
-        max-width: var(--width);
+        max-width: calc(97 * var(--size));
     }
 
     .claim > span {
@@ -63,9 +64,7 @@ import { clockOf, flight } from '../lib/flight';
 
     @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
         .burst {
-            --size: min(6.6vw, 12svh, 7rem);
             --top: calc(var(--header) + 13svh);
-            --width: 8.6em;
         }
     }
 
@@ -77,7 +76,7 @@ import { clockOf, flight } from '../lib/flight';
         }
 
         .proof {
-            margin-top: calc(2 * 1.12em);
+            margin-top: calc(2 * var(--line));
         }
     }
 

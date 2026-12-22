@@ -11,9 +11,9 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         return (
             <article id={id} data-stop={company} data-job class="stop section-x" style={`--screens: ${screens}`}>
                 <div data-passes data-quiet-sky class="stop-text">
-                    <h3 class="stop-title display">{company}</h3>
-                    <p class="stop-aside">{role}</p>
-                    <p class="stop-body">{context}</p>
+                    <h3 class="stop-title pixel shaded">{company}</h3>
+                    <p class="stop-aside pixel shaded">{role}</p>
+                    <p class="stop-body pixel shaded">{context}</p>
                 </div>
                 {number && (
                     <img

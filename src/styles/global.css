@@ -23,6 +23,9 @@
     /* One pixel of its small type. */
     --dot: 2px;
 
+    /* What the sign to the next stop takes at the bottom of the screen, where there is room for one. */
+    --sign-room: calc(26 * var(--cell));
+
     /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
     --shade-x: -1;
     --shade-y: 1;
@@ -38,6 +41,24 @@
 @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
     :root {
         --axis: 71%;
+    }
+}
+
+@media (max-width: 40rem) {
+    :root {
+        --dot: 1.5px;
+    }
+}
+
+@media (max-width: 40rem) and (max-height: 44rem), (max-height: 30rem) {
+    :root {
+        --dot: 1.3333px;
+    }
+}
+
+@media (max-height: 38rem) {
+    :root {
+        --sign-room: 0px;
     }
 }
 
@@ -226,53 +247,124 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         scroll-margin-top: calc(var(--header) + 1rem);
     }
 
+    /* Type on the pixel grid. The font has 56 / 3 of its own pixels to the em, and `--size` is how large one of them is.
+       It has one weight, and one thickened by the browser would leave the grid. */
+    .pixel {
+        --size: var(--dot);
+        font-family: var(--font-pixel);
+        font-size: calc(var(--size) * 56 / 3);
+        font-weight: 400;
+        font-synthesis: none;
+        letter-spacing: 0;
+        line-height: calc(var(--size) * 18);
+    }
+
+    .pixel:is(.link, .big-link),
+    .pixel :is(.link, .big-link) {
+        text-decoration-thickness: var(--size);
+        text-underline-offset: calc(2 * var(--size));
+    }
+
+    /* Solid letters stand in the light of the page like everything else. */
+    .shaded {
+        text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
+    }
+
+    /* The board of a hiking sign. Everything that shows the way is one of these: it points where a click leads. */
+    .sign {
+        --board: var(--cell);
+        --end: calc(3 * var(--board));
+        --tip: calc(9 * var(--board));
+        display: inline-block;
+        max-width: 100%;
+        height: calc(15 * var(--board));
+        overflow: hidden;
+        line-height: calc(15 * var(--board));
+        text-overflow: ellipsis;
+        border: solid transparent;
+        border-width: 0 var(--tip) 0 var(--end);
+        border-image: url('../assets/pixel/sign.svg') 0 9 0 3 fill / 0 var(--tip) 0 var(--end);
+        color: #2c1c08;
+        white-space: nowrap;
+        filter: drop-shadow(calc(-1 * var(--board)) var(--board) 0 rgb(8 14 60 / 0.4));
+    }
+
+    .sign-back {
+        border-width: 0 var(--end) 0 var(--tip);
+        border-image: url('../assets/pixel/sign-back.svg') 0 3 0 9 fill / 0 var(--end) 0 var(--tip);
+    }
+
+    /* A sign on its post, which stands in whatever `--stands-in` draws. */
+    .signpost {
+        --stands-in: url('../assets/pixel/puff.svg');
+        --stand-width: 34;
+        --stand-height: 9;
+        position: relative;
+        isolation: isolate;
+        display: block;
+        width: fit-content;
+        padding-bottom: calc(9 * var(--cell));
+    }
+
+    .signpost::before {
+        content: '';
+        position: absolute;
+        inset: calc(-2 * var(--cell)) auto calc(3 * var(--cell)) calc(13 * var(--cell));
+        z-index: -1;
+        width: calc(3 * var(--cell));
+        background: linear-gradient(90deg, #a8703c 67%, #6d4422 0);
+    }
+
+    .signpost::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: calc((14.5 - var(--stand-width) / 2) * var(--cell));
+        z-index: -1;
+        width: calc(var(--stand-width) * var(--cell));
+        height: calc(var(--stand-height) * var(--cell));
+        background: var(--stands-in) 0 0 / 100% 100%;
+    }
+
     /* A stop of the climb: a text on the left, and on a line to the right of it the balloon with a picture on its rope. */
     .stop {
-        --title: 2.25rem;
         position: relative;
         min-height: 100svh;
         scroll-margin-top: 0;
     }
 
-    /* A job weighs more than a project: larger type, a larger number and more of the page. */
-    .stop[data-job] {
-        --title: min(3.25rem, 15vw);
-    }
-
     .stop-text {
         z-index: 10;
-        max-width: 38rem;
+        max-width: calc(304 * var(--dot));
     }
 
+    /* Two of the pixels of the text below it, and less where the longest name would not fit into one line */
     .stop-title {
+        --size: min(2 * var(--dot), round(down, var(--column, 100vw - 2.5rem) / 117, 0.25px));
         width: fit-content;
-        font-size: var(--title);
+        line-height: calc(14 * var(--size));
+    }
+
+    /* A job weighs more than a project: larger type, a larger number and more of the page. */
+    .stop[data-job] .stop-title {
+        --size: calc(2 * var(--cell));
     }
 
     .stop-aside {
-        margin-top: 0.75rem;
+        margin-top: calc(6 * var(--dot));
         color: var(--muted);
-        font-size: 1rem;
-        line-height: 1.4;
     }
 
     .stop-body {
-        max-width: 29rem;
-        margin-top: 0.875rem;
-        font-size: 1.125rem;
-        line-height: 1.5;
-    }
-
-    .stop[data-job] .stop-body {
-        max-width: 32rem;
+        max-width: calc(300 * var(--dot));
+        margin-top: calc(6 * var(--dot));
     }
 
     .stop-links {
         display: flex;
         flex-wrap: wrap;
-        gap: 0.75rem 1.75rem;
-        margin-top: 1.25rem;
-        font-size: 1.125rem;
+        gap: calc(6 * var(--dot)) calc(14 * var(--dot));
+        margin-top: calc(10 * var(--dot));
     }
 
     @media (pointer: coarse) {
@@ -288,26 +380,15 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     @media (min-width: 1024px) {
         .stop {
-            --title: clamp(2.25rem, 4vw, 3.75rem);
-        }
-
-        .stop[data-job] {
-            --title: clamp(4rem, min(7vw, 13svh), 7rem);
+            --column: 42vw;
         }
 
         .stop-aside {
-            margin-top: 1rem;
-            font-size: 1.25rem;
+            margin-top: calc(8 * var(--dot));
         }
 
         .stop-body {
-            margin-top: 1.25rem;
-            font-size: 1.25rem;
-        }
-
-        .stop[data-job] .stop-body {
-            margin-top: 1.5rem;
-            font-size: 1.5rem;
+            margin-top: calc(10 * var(--dot));
         }
     }
 
@@ -350,7 +431,8 @@ html:not([data-sky]) body:not(:has([data-hero])) {
             left: var(--gutter);
             display: flex;
             flex-direction: column;
-            height: calc(100svh - var(--header) - 1.25rem);
+            /* What is below it is the room for the sign to the next stop. */
+            height: calc(100svh - var(--header) - 1.25rem - var(--sign-room));
             pointer-events: none;
         }
 
@@ -377,7 +459,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
                 display: block;
                 width: 42vw;
                 height: auto;
-                translate: 0 -50%;
+                translate: 0 round(-50%, 1px);
             }
 
             .stop-text::before {
@@ -406,20 +488,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         }
     }
 
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .stop,
-        .stop[data-job] {
-            --title: 2.25rem;
-        }
-
-        .stop-body,
-        .stop[data-job] .stop-body {
-            margin-top: 0.75rem;
-            font-size: 1.0625rem;
-            line-height: 1.4;
-        }
-    }
-
     /* On a phone the parachute comes down along the right edge, past the texts. */
     @media (max-width: 1023px) and (orientation: portrait) {
         .beside-descent {
@@ -429,29 +497,12 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     /* A small phone, or a larger one that shows its toolbars */
     @media (max-width: 1023px) and (orientation: portrait) and (max-height: 38rem) {
-        .stop {
-            --title: 1.875rem;
-        }
-
-        .stop[data-job] {
-            --title: 2.5rem;
-        }
-
-        .stop-aside {
-            margin-top: 0.5rem;
-        }
-
-        .stop-body,
-        .stop[data-job] .stop-body {
-            margin-top: 0.625rem;
-            font-size: 1rem;
-            line-height: 1.45;
+        .stop[data-job] .stop-title {
+            --size: 3px;
         }
 
         .stop-links {
             row-gap: 0.75rem;
-            margin-top: 1rem;
-            font-size: 1rem;
         }
     }
 
@@ -465,23 +516,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         font-weight: 700;
         letter-spacing: -0.04em;
         line-height: 1;
-    }
-
-    /* Type on the pixel grid. The font has 56 / 3 of its own pixels to the em, and `--size` is how large one of them is.
-       It has one weight, and one thickened by the browser would leave the grid. */
-    .pixel {
-        --size: var(--dot);
-        font-family: var(--font-pixel);
-        font-size: calc(var(--size) * 56 / 3);
-        font-weight: 400;
-        font-synthesis: none;
-        letter-spacing: 0;
-        line-height: calc(var(--size) * 18);
-    }
-
-    /* Solid letters stand in the light of the page like everything else. */
-    .shaded {
-        text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
     }
 
     /* The sky writes these headings in clouds, at the place and size they have here. */

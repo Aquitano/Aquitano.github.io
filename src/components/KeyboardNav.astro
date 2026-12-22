@@ -12,11 +12,11 @@ const SHORTCUTS = [
 <dialog
     data-kbd-dialog
     aria-label="Keyboard shortcuts"
-    class="kbd-dialog m-auto w-[min(23rem,calc(100vw-2rem))] bg-deep p-0 text-fg"
+    class="kbd-dialog pixel m-auto w-[min(calc(210*var(--dot)),calc(100vw-2rem))] bg-deep p-0 text-fg"
 >
     <div class="p-6 md:p-7">
         <div class="mb-5 flex items-center justify-between">
-            <p class="text-xl font-bold">Keyboard</p>
+            <p>Keyboard</p>
             <button
                 data-kbd-close
                 type="button"
@@ -60,7 +60,7 @@ const SHORTCUTS = [
     data-kbd-hint
     type="button"
     aria-label="Show keyboard shortcuts"
-    class="kbd-hint corner-pill fixed bottom-3 left-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 data-off:flex pointer-fine:md:flex"
+    class="kbd-hint pixel corner-pill fixed bottom-3 left-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 data-off:flex pointer-fine:md:flex"
 >
     <kbd class="kbd-cap">?</kbd>
     <span class="sr-only">Shortcuts</span>
@@ -69,20 +69,19 @@ const SHORTCUTS = [
 <style>
     .kbd-cap {
         display: inline-block;
-        min-width: 1.6rem;
+        min-width: calc(14 * var(--size));
         background: var(--fg);
-        padding: 0.2rem 0.5rem 0.25rem;
+        padding: 0 calc(4 * var(--size)) calc(2 * var(--size));
         color: var(--deep);
-        font-weight: 700;
-        font-size: 1rem;
-        line-height: 1.4;
+        font: inherit;
+        line-height: calc(15 * var(--size));
         text-align: center;
         /* A key, lit from above in whole pixels */
-        box-shadow: inset 0 -3px #93bdfb;
+        box-shadow: inset 0 calc(-2 * var(--size)) #93bdfb;
     }
 
     .kbd-switch {
-        min-width: 3rem;
+        min-width: calc(26 * var(--size));
         cursor: pointer;
     }
 

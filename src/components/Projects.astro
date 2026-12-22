@@ -33,17 +33,17 @@ const SCREENS = { own: 1.2, shared: 1 };
                 <div data-passes data-quiet-sky class:list={['stop-text', isShared && 'shared']}>
                     {projects.map(({ id, data: { title, subtitle, year, summary, links } }) => (
                         <Entry>
-                            <h3 class="stop-title display">
+                            <h3 class="stop-title pixel shaded">
                                 <a href={`/work/${id}`} class="big-link">
                                     {title}
                                 </a>
                             </h3>
-                            <p class="stop-aside">
+                            <p class="stop-aside pixel shaded">
                                 {subtitle}, {year}
                             </p>
-                            <p class="stop-body">{summary}</p>
-                            <div class="stop-links">
-                                <a href={`/work/${id}`} class="link touch-target font-bold">
+                            <p class="stop-body pixel shaded">{summary}</p>
+                            <div class="stop-links pixel shaded">
+                                <a href={`/work/${id}`} class="link touch-target">
                                     Case study<span class="sr-only">: {title}</span>
                                 </a>
                                 {links.map((link) => (
@@ -92,53 +92,44 @@ const SCREENS = { own: 1.2, shared: 1 };
     .shared {
         display: flex;
         flex-direction: column;
-        gap: 1.5rem;
+        gap: calc(12 * var(--dot));
     }
 
     .shared .stop-title {
-        font-size: 1.5rem;
-        letter-spacing: -0.02em;
+        --size: round(1.5 * var(--dot), 1px);
     }
 
     .shared .stop-aside {
-        margin-top: 0.25rem;
-        font-size: 1rem;
+        margin-top: 0;
     }
 
     .shared .stop-body {
-        max-width: 33rem;
-        margin-top: 0.5rem;
-        font-size: 1.125rem;
-        line-height: 1.45;
+        margin-top: calc(2 * var(--dot));
     }
 
     .shared .stop-links {
-        margin-top: 0.5rem;
-        font-size: 1rem;
+        margin-top: calc(4 * var(--dot));
     }
 
-    @media (min-width: 1024px) and (min-height: 45rem) {
+    /* The list hangs in one place, so it has to fit on the screen: in smaller type on a large one, and without the
+       summaries on a small one. The case studies say the rest. */
+    @media (min-width: 1800px) and (max-height: 80rem) {
         .shared {
-            gap: 2.25rem;
-        }
-
-        .shared .stop-title {
-            font-size: 1.875rem;
+            --dot: 2px;
         }
     }
 
-    /* The list hangs in one place, so it has to fit on the screen. The case studies say the rest. */
-    @media (scripting: enabled) and (max-width: 1023px), (scripting: enabled) and (max-height: 38rem) {
-        .shared {
-            gap: 1.125rem;
-        }
-
+    @media (scripting: enabled) and (max-width: 1023px), (scripting: enabled) and (max-height: 50rem) {
         .shared .stop-body {
             display: none;
         }
     }
 
-    @media (scripting: enabled) and (max-height: 38rem) {
+    @media (scripting: enabled) and (max-height: 30rem) {
+        .shared {
+            gap: calc(6 * var(--dot));
+        }
+
         .shared .stop-aside {
             display: none;
         }
