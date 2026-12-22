@@ -18,20 +18,41 @@
 
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { courseAt, measureCourse, riseAt } from '../lib/course';
+    import { courseAt, coursePlaces, measureCourse, riseAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
+    import { isWide } from '../lib/layout';
     import { forgetBoxes, textBoxes } from '../lib/quiet';
-    import { createSky, skyColor } from '../lib/sky';
-    import { WORDS_EDGE, drawWords } from '../lib/skyWords';
-    import { measureHeadings, sunlight } from '../lib/sun';
+    import { createSky, skyColor, type Spelling } from '../lib/sky';
+    import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
+    import { hangBefore, sunlight } from '../lib/sun';
+
+    type Heading = { el: HTMLElement; words: Word[] };
 
     const FRAMES_PER_SECOND = 12;
+
+    /** The stretch of the view's rise in which the name comes apart, and the one in which the tagline grows in its place. */
+    const PARTS = { from: 0.02, to: 0.5 };
+
+    const GROWS = { from: 0.12, to: 0.94 };
 
     /** The stretch of the course in which the balloon leaves the sentence behind. */
     const LEAVES = { from: 1.14, to: 1.74 };
 
-    /** How much the wind frays the letters while the view rises past them. They stay readable. */
-    const FRAYS = 0.14;
+    /**
+     * The clouds that drift past on the right, each on the way to a stop. `at` is the place of their middle on the screen's
+     * width, `size` their share of it, and `late` how long after the others they come. On the way down they come from below.
+     */
+    const CLOUDS = [
+        { to: 'cloudflare', at: 0.91, size: 0.19, late: 0 },
+        { to: 'cloudflare', at: 0.96, size: 0.62, late: 0.12 },
+        { to: 'itestra', at: 0.97, size: 0.44, late: 0.05 },
+        { to: 'check24', at: 0.9, size: 0.26, late: 0.12 },
+        { to: 'stack', at: 0.93, size: 0.5, late: 0.16 },
+        { to: 'contact', at: 0.98, size: 0.34, late: 0 },
+    ];
+
+    /** The share of the way between two stops that a cloud takes to cross the screen. */
+    const PASSES = { from: 0.08, takes: 0.68 };
 
     const root = document.documentElement;
 
@@ -46,7 +67,7 @@
         forgetReading();
     };
 
-    const tint = (km: number) => root.style.setProperty('--sky', skyColor(km, { dusk: 0, night: 0 }));
+    const tint = (color: string) => root.style.setProperty('--sky', color);
 
     measure();
 
@@ -56,25 +77,50 @@
 
     if (!canvas || !sky) {
         root.dataset.sky = 'off';
-        gsap.ticker.add(() => tint(currentReading().altitude / 1000));
+        gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, { dusk: 0, night: 0 }, 0)));
     } else {
         const apex = document.querySelector<HTMLElement>('[data-apex]');
         const still = prefersReducedMotion();
-        const { clamp, mapRange, pipe } = gsap.utils;
-        const grainFor = pipe(mapRange(0, 90, 0, 1), clamp(0.3, 1.2));
+        const { clamp, interpolate } = gsap.utils;
         const clamp01 = clamp(0, 1);
+        const smooth = gsap.parseEase('sine.inOut');
         const sinks = gsap.parseEase('power1.in');
+        const shareOf = ({ from, to }: typeof PARTS, at: number) => clamp01((at - from) / (to - from));
 
-        const words = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
+        const headings: Heading[] = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
             el,
-            image: document.createElement('canvas'),
-            grain: 1,
+            words: [],
         }));
 
-        /** The first two hang in the sky while the page climbs, one a screen above the other. */
-        const hanging = still ? [] : words.filter(({ el }) => el.matches('[data-hangs]'));
+        const headingOf = (id: string) => headings.find(({ el }) => el.dataset.skyWords === id);
 
-        const intro = { scatter: still || !words.length || window.scrollY > window.innerHeight ? 0 : 0.9 };
+        const clouds = still || !apex ? [] : CLOUDS.map((way, i) => ({ way, picture: drawCloud(7 + i * 31, 200) }));
+
+        /** The clouds on the screen right now. They sink past faster than everything else, because they are close. */
+        const passing = (): Spelling[] => {
+            const course = courseAt(window.scrollY);
+            const falls = currentReading().time >= flight.burst;
+
+            return clouds.flatMap(({ way: { to, at, size, late }, picture }) => {
+                const stop = coursePlaces().findIndex(({ el }) => el.id === to);
+                const share = (course - stop + 1 - PASSES.from - late) / PASSES.takes;
+
+                if (stop < 0 || share <= 0 || share >= 1) return [];
+
+                const columns = canvas.width;
+                const scale = (columns * size * (isWide() ? 1 : 1.5)) / picture.width;
+                const tall = (picture.height + WORDS_EDGE) * scale;
+                const y = interpolate(-tall, rows + WORDS_EDGE * scale, falls ? 1 - share : share);
+
+                return [{ word: picture, x: columns * at - (picture.width * scale) / 2, y, scale, scatter: 0.1 }];
+            });
+        };
+
+        const name = headingOf('name');
+        const tagline = headingOf('tagline');
+        const sentence = headingOf('sentence');
+
+        const intro = { scatter: still || !headings.length || window.scrollY > window.innerHeight ? 0 : 0.9 };
         let cell = 3;
         let rows = 1;
         let shown = '';
@@ -82,71 +128,88 @@
         const resize = () => {
             cell = parseFloat(getComputedStyle(root).getPropertyValue('--cell'));
             rows = Math.ceil(canvas.clientHeight / cell);
-            sky.resize(Math.ceil(canvas.clientWidth / cell), rows);
+            const header = document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64;
+            sky.resize(Math.ceil(canvas.clientWidth / cell), rows, header / cell);
             shown = '';
         };
 
         const write = () => {
-            for (const word of words) {
-                word.image = drawWords(word.el, cell);
-                word.grain = grainFor(parseFloat(getComputedStyle(word.el).fontSize) / cell);
-            }
-
-            measureHeadings(hanging.map(({ el }) => el));
+            for (const heading of headings) heading.words = drawWords(heading.el, cell);
 
             shown = '';
         };
 
-        const spell = ({ el, image, grain }: (typeof words)[number], sunk = 0) => {
+        const spell = ({ el, words }: Heading, scatter: number, sunk = 0) => {
             const { left, top } = el.getBoundingClientRect();
 
-            return { image, grain, x: left / cell - WORDS_EDGE, y: (top + sunk) / cell - WORDS_EDGE };
+            return words.map((word) => ({
+                word,
+                x: left / cell + word.x,
+                y: (top + sunk) / cell + word.y,
+                scale: 1,
+                scatter,
+            }));
         };
 
-        /** The headings the clouds spell right now, and how far the wind has taken them apart. */
-        const spelled = () => {
-            const course = courseAt(window.scrollY);
+        /**
+         * Each word of the small tagline `grown` of the way to its place in the large one. The lines move apart first, and
+         * then the words grow and slide along them, so that no word has to pass through another. A phone breaks the large
+         * lines at other words, and there they come apart to get past each other.
+         */
+        const spellTagline = (small: Heading, large: Heading, grown: number, scatter: number, sunk: number) => {
+            const from = small.el.getBoundingClientRect();
+            const to = large.el.getBoundingClientRect();
+            const parted = smooth(clamp01(grown / 0.62));
+            const slid = smooth(clamp01((grown - 0.3) / 0.7));
+            const torn = isWide() ? 0 : Math.sin(grown * Math.PI) * 0.62;
 
-            if (hanging.length === 2 && course < LEAVES.to) {
-                const [name, sentence] = hanging;
-                const rise = riseAt(course);
-                const left = clamp01((course - LEAVES.from) / (LEAVES.to - LEAVES.from));
-                const screen = window.innerHeight;
-                // It waits just above the screen. The name sinks a whole screen, so the two drift apart a little.
-                const above = sentence.el.getBoundingClientRect().bottom + cell * WORDS_EDGE;
+            return large.words.map((word, i) => {
+                const start = small.words[i] ?? word;
 
                 return {
-                    words: [
-                        spell(name, rise * screen),
-                        spell(sentence, (rise - 1) * above + sinks(left) * screen * 0.9),
-                    ],
-                    scatter: Math.max(intro.scatter, Math.sin(rise * Math.PI) * FRAYS, left ** 1.4),
+                    word,
+                    x: interpolate(from.left / cell + start.x, to.left / cell + word.x, slid),
+                    y: interpolate(from.top / cell + start.y, to.top / cell + word.y, parted) + sunk / cell,
+                    scale: interpolate(start.size / word.size, 1, slid),
+                    scatter: Math.max(scatter, torn),
                 };
+            });
+        };
+
+        /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
+        const spelled = (): Spelling[][] => {
+            const course = courseAt(window.scrollY);
+
+            if (!still && name && tagline && sentence && course < LEAVES.to) {
+                const rise = riseAt(course);
+                const left = shareOf(LEAVES, course);
+                const screen = window.innerHeight;
+
+                return [
+                    spell(name, Math.max(intro.scatter, shareOf(PARTS, rise)), rise * screen * 0.08),
+                    spellTagline(
+                        tagline,
+                        sentence,
+                        shareOf(GROWS, rise),
+                        Math.max(intro.scatter, left ** 1.4),
+                        sinks(left) * screen * 0.9,
+                    ),
+                ];
             }
 
-            const visible = words.filter(({ el }) => {
-                if (hanging.some((word) => word.el === el)) return false;
+            return headings.flatMap((heading) => {
+                if (!still && [name, tagline, sentence].includes(heading)) return [];
 
-                const { top, bottom } = el.getBoundingClientRect();
+                const { top, bottom, height } = heading.el.getBoundingClientRect();
 
-                return bottom > 0 && top < window.innerHeight;
+                if (bottom <= 0 || top >= window.innerHeight) return [];
+
+                const middle = (top + height / 2) / window.innerHeight;
+                // Further down the page the words blow together as they come up and apart again before the header.
+                const blown = apex ? 0.95 * Math.max(clamp01((middle - 0.62) / 0.4), clamp01((0.2 - middle) / 0.3)) : 0;
+
+                return [spell(heading, still ? 0 : Math.max(intro.scatter, blown))];
             });
-
-            if (!visible.length) return { words: [], scatter: 1 };
-
-            const { top, height } = visible[0].el.getBoundingClientRect();
-            const middle = (top + height / 2) / window.innerHeight;
-
-            // Further down the page the words blow together as they come up and apart again before the header.
-            const blown = apex ? 0.95 * Math.max(clamp01((middle - 0.62) / 0.4), clamp01((0.2 - middle) / 0.3)) : 0;
-
-            return {
-                words: visible
-                    .slice(0, 2)
-                    .map((word) => spell(word))
-                    .toReversed(),
-                scatter: still ? 0 : Math.max(intro.scatter, blown),
-            };
         };
 
         /** The Earth's edge comes up as the balloon nears its ceiling, and leaves with the text beside the burst. */
@@ -165,17 +228,32 @@
             return rows * (highest - (1 - clamp01((km - 36.5) / (ceiling - 36.5))) * 0.75);
         };
 
+        let lastSeconds = 0;
+
         const paint = (seconds: number) => {
             const { altitude, time } = currentReading();
             const km = altitude / 1000;
-            const { x, y, strength, behind, dusk, night } = sunlight();
+            const spellings = spelled();
+
+            hangBefore(
+                spellings.flat().map(({ word, x: left, y: top, scale, scatter }) => ({
+                    x: left * cell,
+                    y: top * cell,
+                    width: word.width * scale * cell,
+                    height: word.height * scale * cell,
+                    holds: 1 - scatter,
+                })),
+                Math.min(0.1, seconds - lastSeconds),
+            );
+            lastSeconds = seconds;
+
+            const { x, y, strength, behind, dusk, night, moon } = sunlight();
 
             const state = {
                 seconds: still ? 20 : 20 + Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
                 km,
                 rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
                 horizon: horizonAt(km, time),
-                ...spelled(),
                 quiet: textBoxes().map((box) => ({
                     x: box.x / cell,
                     y: box.y / cell,
@@ -183,17 +261,19 @@
                     height: box.height / cell,
                 })),
                 sun: { x: Math.round(x / cell), y: Math.round(y / cell), strength, behind },
+                moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell), strength: moon.strength },
                 dusk,
                 night,
             };
 
-            const key = JSON.stringify(state);
+            const near = passing();
+            const key = JSON.stringify([state, [...near, ...spellings.flat()].map(({ word: _, ...place }) => place)]);
 
             if (key === shown) return;
 
             shown = key;
-            sky.render(state);
-            tint(km);
+            sky.render({ ...state, headings: spellings, passing: near });
+            tint(skyColor(km, { dusk, night }, behind * strength));
         };
 
         resize();
@@ -208,9 +288,13 @@
 
         document.fonts.ready.then(write, () => {});
 
-        if (words.length) {
+        if (headings.length) {
             // Programmers' Day rewrites the surname while it plays.
-            new MutationObserver(write).observe(words[0].el, { childList: true, characterData: true, subtree: true });
+            new MutationObserver(write).observe(headings[0].el, {
+                childList: true,
+                characterData: true,
+                subtree: true,
+            });
 
             if (intro.scatter) gsap.to(intro, { scatter: 0, duration: 2.6, ease: 'power2.out', delay: 0.15 });
         }

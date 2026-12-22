@@ -31,11 +31,23 @@ const BELLY = 1.16;
 /** The envelope's height below its widest point, which is longer than the half above it. */
 export const envelopeDrop = (radius: number) => Math.round(radius * BELLY) + 2;
 
-const sprites = new Map<number, HTMLCanvasElement>();
+const sprites = new Map<string, HTMLCanvasElement>();
 
-/** The balloon at a radius in cells, lit by a sun to the upper right. */
-export function envelope(radius: number) {
-    const ready = sprites.get(radius);
+/** Where the light comes from when there is no sun to be seen. */
+export const UPPER_RIGHT = { x: 0.46, y: -0.6 };
+
+/** The light goes around the balloon in steps, so that only so many pictures of it have to be drawn. */
+const LIGHT_STEPS = 6;
+
+const MOST_SPRITES = 200;
+
+const inSteps = (share: number) => Math.round(share * LIGHT_STEPS) / LIGHT_STEPS;
+
+/** The balloon at a radius in cells. `from` points to the light, at most one unit away. */
+export function envelope(radius: number, from = UPPER_RIGHT) {
+    const lit = { x: inSteps(from.x), y: inSteps(from.y) };
+    const key = `${radius} ${lit.x} ${lit.y}`;
+    const ready = sprites.get(key);
 
     if (ready) return ready;
 
@@ -56,8 +68,8 @@ export function envelope(radius: number) {
         for (let x = -Math.round(half); x <= Math.round(half); x++) {
             const u = x / (radius + 0.5);
             const z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
-            const light = u * 0.46 - v * 0.6 + z * 0.62;
-            const glint = Math.hypot(u - 0.36, v + 0.46) < 0.13 ? 0.5 : 0;
+            const light = u * lit.x + v * lit.y + z * 0.62;
+            const glint = Math.hypot(u - lit.x * 0.78, v - lit.y * 0.78) < 0.13 ? 0.5 : 0;
             const [red, green, blue] = dither(LATEX_BYTES, 0.24 + light * 0.6 + glint, x, y);
             image.data.set([red, green, blue, 255], ((y + radius) * canvas.width + x + radius) * 4);
         }
@@ -69,7 +81,10 @@ export function envelope(radius: number) {
     ctx.fillRect(radius - 1, canvas.height - 3, 3, 1);
     ctx.fillRect(radius, canvas.height - 2, 1, 1);
     ctx.fillRect(radius - 1, canvas.height - 1, 3, 1);
-    sprites.set(radius, canvas);
+
+    if (sprites.size === MOST_SPRITES) sprites.clear();
+
+    sprites.set(key, canvas);
 
     return canvas;
 }
@@ -154,10 +169,24 @@ const LAUNCH_CREW = [
     { x: 18, aside: -42, rows: ['g.g.g', '.ggg.', '..g..', '..g..', '..g..', '..g..', '.g.g.', 'g...g'] },
 ];
 
-/** The people and the receiver around the launch site, or all of them to its left where the right is taken. */
-export const drawLaunchCrew = (paint: Paint, x: number, bottom: number, toTheLeft: boolean) => {
+const SHADE = 'rgb(6 30 44 / 0.4)';
+
+/**
+ * The people and the receiver around the launch site, or all of them to its left where the right is taken. The light is
+ * behind them, so their shadows fall towards the viewer and lean `lean` cells to the side with every row.
+ */
+export const drawLaunchCrew = (paint: Paint, x: number, bottom: number, toTheLeft: boolean, lean = 0) => {
     for (const { x: offset, aside, rows } of LAUNCH_CREW) {
-        drawSprite(paint, rows, Math.round(x) + (toTheLeft ? aside : offset), Math.round(bottom));
+        const left = Math.round(x) + (toTheLeft ? aside : offset);
+        const foot = Math.round(bottom);
+
+        for (let row = 1; row <= 5; row++) {
+            for (let i = row > 3 ? 1 : 0; i < rows[0].length - (row > 3 ? 1 : 0); i++) {
+                paint(left + i + Math.round(lean * row), foot + row, SHADE);
+            }
+        }
+
+        drawSprite(paint, rows, left, foot);
     }
 };
 

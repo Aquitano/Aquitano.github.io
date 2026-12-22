@@ -43,6 +43,13 @@ const CLEARANCE = 10;
 
 const clamp01 = gsap.utils.clamp(0, 1);
 
+/** The pixel a rope from above holds a picture by: the first one it meets in the filled column nearest the middle. */
+const hookOf = ({ pixels }: Art) => {
+    const middle = Math.min(...pixels.map(({ x }) => Math.abs(x)));
+
+    return pixels.find(({ x }) => Math.abs(x) === middle) ?? { x: 0, y: 0 };
+};
+
 export type Cast = {
     art: Art;
     act: Act;
@@ -68,6 +75,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         act,
         fits,
         fromStars,
+        hook: hookOf(art),
         loose: art.pixels.map(({ y }) => ({
             lag: fromStars ? Math.random() : (1 - y / art.height) * 0.55 + Math.random() * 0.45,
             reach: 0.55 + Math.random() * 0.75,
@@ -162,12 +170,27 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         },
         isActing: () => pictures.some((_, index) => isActing(index)),
         hasPlayed: (index: number) => pictures[index].played,
-        /** Where a picture is once it hangs in its frame. */
-        boxOf: (index: number, frame: Frame): Box => {
-            const size = sizeIn(frame, index);
-            const width = pictures[index].width * size;
+        /** The places for pictures that hang one below the other, as large as all of them fit into `room`. */
+        stack: (indices: number[], room: Frame, gap: number): Frame[] => {
+            const tall = indices.reduce((sum, index) => sum + pictures[index].height, 0);
+            const largest = (room.height - gap * (indices.length - 1)) / tall;
+            let { top } = room;
 
-            return { x: frame.x - width / 2, y: frame.top, width, height: pictures[index].height * size };
+            return indices.map((index) => {
+                const frame = { ...room, top, height: pictures[index].fits.height * largest };
+                top += pictures[index].height * sizeIn(frame, index) + gap;
+
+                return frame;
+            });
+        },
+        /** Where a picture is once it hangs in its frame, and where the rope holds it. */
+        placeOf: (index: number, frame: Frame) => {
+            const { hook, width: across, height: tall } = pictures[index];
+            const size = sizeIn(frame, index);
+            const width = across * size;
+            const box: Box = { x: frame.x - width / 2, y: frame.top, width, height: tall * size };
+
+            return { box, hook: { x: frame.x + (hook.x + 0.5) * size, y: frame.top + hook.y * size } };
         },
     };
 }

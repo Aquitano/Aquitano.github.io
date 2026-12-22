@@ -29,6 +29,20 @@ const tinted = ([red, green, blue]: Rgb, { ramp, keeps, dims, brightest }: Tint)
     return [channel(red, 0), channel(green, 1), channel(blue, 2)];
 };
 
+const mixed = (from: Rgb, to: Rgb, share: number): Rgb => [
+    from[0] + (to[0] - from[0]) * share,
+    from[1] + (to[1] - from[1]) * share,
+    from[2] + (to[2] - from[2]) * share,
+];
+
+/** One colour of the land in the light of the evening and the night, like the drawings that `createLand` paints. */
+export const landColor = (hex: string, { dusk, night }: { dusk: number; night: number }) => {
+    const own = toRgb(hex);
+    const evening = mixed(own, tinted(own, TINTS.dusk), dusk);
+
+    return `rgb(${mixed(evening, tinted(own, TINTS.night), night).map(Math.round).join(' ')})`;
+};
+
 type Sheet = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 
 /** A canvas that lies over a drawing, pixel for pixel. */
@@ -133,6 +147,77 @@ export async function createLand(image: HTMLImageElement) {
                 const [red, green, blue] = LIT[Math.min(LIT.length - 1, y - top)];
                 windows.ctx.fillStyle = `rgb(${red} ${green} ${blue})`;
                 windows.ctx.fillRect(x, y, 1, 1);
+            }
+        }
+    };
+}
+
+/** Blue enough to be the river in src/assets/land/land-near.png, or one of the reflections on it, which are above the bank. */
+const isWater = (red: number, green: number, blue: number) => blue > green && blue > red + 40;
+
+type Shine = {
+    /** Where the light is, in CSS pixels from the left of the screen. */
+    x: number;
+    /** How bright its path on the water is, from 0 to 1. */
+    strength: number;
+    colors: string[];
+    seconds: number;
+};
+
+/** Lays the path of the sun or the moon on the river. It glitters, and it gets wider towards the viewer. */
+export async function createShine(image: HTMLImageElement) {
+    await image.decode();
+    const sheet = sheetOver(image);
+
+    if (!sheet) return undefined;
+
+    const { canvas, ctx } = sheet;
+    const { width, height } = canvas;
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, width, height);
+    ctx.clearRect(0, 0, width, height);
+
+    /** The last row of water in each column. */
+    const depth = Array.from({ length: width }, (_, x) => {
+        let deepest = 0;
+
+        for (let y = 0; y < height; y++) {
+            const i = (y * width + x) * 4;
+
+            if (isWater(data[i], data[i + 1], data[i + 2])) deepest = y;
+        }
+
+        return deepest;
+    });
+
+    return ({ x, strength, colors, seconds }: Shine) => {
+        ctx.clearRect(0, 0, width, height);
+
+        if (strength < 0.02) return;
+
+        const { left, width: across } = canvas.getBoundingClientRect();
+        const middle = ((x - left) / across) * width;
+        const beat = Math.floor(seconds * 7);
+
+        for (let row = 0; row < height; row++) {
+            const half = 7 + row * 1.5;
+
+            for (let column = Math.floor(middle - half * 2); column < middle + half * 2; column++) {
+                if (row > (depth[column] ?? -1)) continue;
+
+                // Each glint is a dash of three cells that lights up for a beat and then lets another one shine.
+                const dash = Math.floor((column + (row % 3)) / 3);
+
+                const chance =
+                    Math.abs(Math.sin(dash * 127.1 + row * 311.7 + Math.floor((beat + dash) / 2) * 74.7) * 43758.5453) %
+                    1;
+
+                const off = Math.abs(column - middle) / half;
+
+                if (chance > strength * Math.exp(-off * off * 1.5)) continue;
+
+                ctx.fillStyle = colors[Math.min(colors.length - 1, Math.floor(off * colors.length * 0.7))];
+                ctx.fillRect(column, row, 1, 1);
             }
         }
     };

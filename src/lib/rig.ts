@@ -25,7 +25,7 @@ export function flightPath({ axis, columns, rows, header, wide }: Screen, burstS
     const onMeadow = rows - 7 - PROBE_HEIGHT - LAUNCH.rope - envelopeDrop(LAUNCH.radius);
     const rig: Rig = { x: axis, y: onMeadow, ...LAUNCH };
     const path = gsap.timeline({ paused: true, defaults: { duration: MOVES.to - MOVES.from, ease: 'sine.inOut' } });
-    const small = Math.round(gsap.utils.clamp(8, wide ? 16 : 11, rows * (wide ? 0.054 : 0.042)));
+    const small = Math.round(gsap.utils.clamp(8, 16, rows * (wide ? 0.054 : 0.042)));
     const grown = Math.round(small * (wide ? 1.55 : 1.3));
     const ceiling = header + (wide ? 6 : 1);
     const giant = Math.round(Math.min(rows * (wide ? 0.235 : 0.18), columns * (wide ? 0.15 : 0.36)));

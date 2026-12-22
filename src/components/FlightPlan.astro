@@ -61,6 +61,12 @@ const stops = [
         outline-offset: -4px;
     }
 
+    @media (scripting: none), (prefers-reduced-motion: reduce) {
+        li:has([data-plan-stop='tagline']) {
+            display: none;
+        }
+    }
+
     .bar {
         position: absolute;
         inset: 0 0 0 auto;

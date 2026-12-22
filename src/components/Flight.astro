@@ -99,6 +99,7 @@
     import { isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { MOVES, PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
+    import { lightFrom, sunlight } from '../lib/sun';
     import { maxScroll } from '../lib/stops';
 
     type Point = { x: number; y: number };
@@ -107,7 +108,7 @@
     type Load = { stop: HTMLElement; images: HTMLImageElement[]; isJob: boolean; textAt: number };
 
     /** A picture in its place. */
-    type Hung = { index: number; box: Box; href: string | undefined };
+    type Hung = { index: number; box: Box; hook: Point; href: string | undefined };
 
     /** The pictures of one stop, and how much of the way to their places is behind them. */
     type Shown = { share: number; hung: Hung[] };
@@ -136,7 +137,7 @@
     /** The line that the parachute comes down on, right of the texts, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.84);
 
-    /** How much lower than the first the pictures of a stop with several hang: in cells, or on a phone in CSS pixels. */
+    /** How much lower than the first the pictures of a stop with several are on a phone, in CSS pixels. */
     const STAGGERS = [0, 34, 12];
 
     /** Cells per second that the crew runs, and where each of them stops beside the probe. */
@@ -175,12 +176,13 @@
         const hang = createPendulum();
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
-        const pointer = { x: -1, y: -1 };
+        const pointer = { x: -1, y: -1, moved: false };
         const crew = Array.from({ length: CREW_SIZE }, () => NaN);
         const claimText = document.createRange();
         claimText.selectNodeContents(claim);
 
         const artImages = [...document.querySelectorAll<HTMLImageElement>('[data-cargo-art]')];
+        const indexOf = (image: HTMLImageElement) => artImages.indexOf(image);
 
         const loads: Load[] = [...document.querySelectorAll<HTMLElement>('[data-stop]:has([data-cargo-art])')].map(
             (stop) => ({
@@ -253,9 +255,28 @@
         const paintBehind = (x: number, y: number, color: string) => fillBehind(x, y, 1, 1, color);
 
         const drawBalloon = ({ x, y, radius }: Omit<Rig, 'rope'>, knot: Point) => {
+            const lit = envelope(radius, lightFrom({ x: x * cell, y: y * cell }));
             drawLine(paint, x, y + envelopeDrop(radius), knot.x, knot.y, '#e8eeff');
-            ctx.drawImage(envelope(radius), Math.round(x - radius), Math.round(y - radius));
+            ctx.drawImage(lit, Math.round(x - radius), Math.round(y - radius));
         };
+
+        /** Everything that has been drawn takes on the colour of the evening and of the night. */
+        const dim = () => {
+            const { dusk, night } = sunlight();
+            ctx.globalCompositeOperation = 'source-atop';
+            fill(0, 0, canvas.width, canvas.height, `rgb(126 47 127 / ${(dusk * 0.2).toFixed(2)})`);
+            fill(0, 0, canvas.width, canvas.height, `rgb(10 18 52 / ${(night * 0.42).toFixed(2)})`);
+            ctx.globalCompositeOperation = 'source-over';
+        };
+
+        const launchCrew = (x: number, ground: number) =>
+            drawLaunchCrew(
+                paint,
+                Math.round(x),
+                ground,
+                !isWide(),
+                lightFrom({ x: x * cell, y: ground * cell }).x * -1.6,
+            );
 
         const drawParachute = ({ x, y }: Point, probe: Point, open: number) => {
             for (const side of [-12, -5, 5, 12]) drawLine(paint, x + side * open, y, probe.x, probe.y, '#aebbe0');
@@ -325,46 +346,55 @@
             return Math.sign(passed) * moved;
         };
 
-        /** The bar that a stop's load hangs from, below where the probe is when nothing moves it. */
-        const barBelow = ({ x, y }: Point): Point => ({ x, y: y + PROBE_HEIGHT + (isWide() ? 10 : 5) });
+        /** Where the rope below the probe ends when nothing moves it. */
+        const ropeEnd = ({ x, y }: Point): Point => ({ x, y: y + PROBE_HEIGHT + (isWide() ? 7 : 4) });
 
-        /** The places for a stop's pictures: side by side below the bar, and above the text where that is below them. */
-        const framesBelow = (bar: Point, { images, isJob, textAt }: Load): Frame[] => {
-            const top = (bar.y + 3) * cell;
-            const across = columns * cell * (isWide() ? (isJob ? 0.42 : 0.36) : 0.86);
-            const floor = isWide() ? rows * cell * 0.95 : textAt - cell * 6;
-            const width = across / images.length;
+        /**
+         * The places for a stop's pictures. One hangs at the end of the rope, and several hang one below the other. On a
+         * phone they are side by side above the text.
+         */
+        const framesBelow = (hangers: Cargo, end: Point, { images, isJob, textAt }: Load): Frame[] => {
+            const top = end.y * cell;
+            const across = columns * cell * (isWide() ? (isJob ? 0.44 : 0.36) : 0.86);
+            const floor = isWide() ? rows * cell * (images.length > 1 ? 0.97 : 0.95) : textAt - cell * 6;
+            const count = images.length;
+
+            if (isWide()) {
+                const room = { x: end.x * cell, top, width: across, height: floor - top };
+
+                return count > 1 ? hangers.stack(images.map(indexOf), room, cell * 6) : [room];
+            }
 
             return images.map((_, i) => {
-                const lower = images.length > 1 ? STAGGERS[i % STAGGERS.length] * (isWide() ? cell : 1) : 0;
+                const lower = count > 1 ? STAGGERS[i % STAGGERS.length] : 0;
 
                 return {
-                    x: bar.x * cell + (i - (images.length - 1) / 2) * width,
+                    x: end.x * cell + (i - (count - 1) / 2) * (across / count),
                     top: top + lower,
-                    width: images.length > 1 ? width * 0.86 : width,
+                    width: (across / count) * (count > 1 ? 0.86 : 1),
                     height: floor - top - lower,
                 };
             });
         };
 
-        /** Two lines and a bar, which is as wide as what hangs from it, and a line down to each of several pictures. */
-        const drawBar = ({ x, y }: Point, bar: Point, share: number, hung: Hung[]) => {
-            const from = Math.min(...hung.map(({ box }) => box.x)) / cell;
-            const to = Math.max(...hung.map(({ box }) => box.x + box.width)) / cell;
-            const half = Math.round(((to - from) / 2) * share);
+        /** One rope straight down, which goes on from picture to picture where they hang below each other. */
+        const drawRope = ({ x, y }: Point, share: number, hung: Hung[]) => {
+            if (hung.length > 1 && !isWide()) return;
 
-            if (half < 2) return;
+            let from = { x, y: y + PROBE_HEIGHT };
 
-            const knot = y + PROBE_HEIGHT;
-            drawLine(paint, x, knot, bar.x - half, bar.y, '#aebbe0');
-            drawLine(paint, x, knot, bar.x + half, bar.y, '#aebbe0');
-            fill(bar.x - half, bar.y, half * 2 + 1, 1, '#ffffff');
+            for (const { hook, box } of hung) {
+                const to = { x: hook.x / cell, y: hook.y / cell - 1 };
+                drawLine(
+                    paint,
+                    from.x,
+                    from.y,
+                    interpolate(from.x, to.x, share),
+                    interpolate(from.y, to.y, share),
+                    '#e8eeff',
+                );
 
-            if (hung.length === 1 || share < 1) return;
-
-            for (const { box } of hung) {
-                const at = (box.x + box.width / 2) / cell;
-                drawLine(paint, at, bar.y, at, box.y / cell - 1, '#aebbe0');
+                from = { x: to.x, y: (box.y + box.height) / cell };
             }
         };
 
@@ -374,7 +404,7 @@
         const drawCargo = (course: number, rest: Point, probe: Point) => {
             if (!cargo) return;
 
-            const bar = barBelow({ x: rest.x + pull.x * GIVES, y: rest.y + pull.y * GIVES });
+            const end = ropeEnd({ x: rest.x + pull.x * GIVES, y: rest.y + pull.y * GIVES });
             let nearest: Shown = { share: 0, hung: [] };
 
             for (const load of loads) {
@@ -388,27 +418,32 @@
                 const share = clamp01(1 - Math.abs(away) * 2.2);
                 const hung: Hung[] = [];
 
-                for (const [i, frame] of framesBelow(bar, load).entries()) {
+                for (const [i, frame] of framesBelow(cargo, end, load).entries()) {
                     if (frame.height < LOWEST_FRAME) continue;
 
-                    const index = artImages.indexOf(load.images[i]);
+                    const index = indexOf(load.images[i]);
                     cargo.draw(index, away, frame, covers);
-                    hung.push({ index, box: cargo.boxOf(index, frame), href: load.images[i].dataset.cargoHref });
+                    hung.push({ index, ...cargo.placeOf(index, frame), href: load.images[i].dataset.cargoHref });
                 }
 
                 if (share > nearest.share) nearest = { share, hung };
             }
 
-            if (nearest.hung.length) drawBar(probe, bar, smooth(nearest.share), nearest.hung);
+            if (nearest.hung.length) drawRope(probe, smooth(nearest.share), nearest.hung);
 
             const settled = nearest.share === 1 ? nearest.hung : [];
             const pointed = settled.find(({ box }) => isInside(box, pointer.x, pointer.y));
 
             for (const { index } of settled) if (!cargo.hasPlayed(index)) cargo.play(index);
 
-            if (pointed && pointed.index !== under) cargo.play(pointed.index);
+            // Only the visitor's hand starts it again, not a picture that scrolls below a pointer at rest.
+            if (pointer.moved) {
+                if (pointed && pointed.index !== under) cargo.play(pointed.index);
 
-            under = pointed?.index ?? -1;
+                under = pointed?.index ?? -1;
+                pointer.moved = false;
+            }
+
             const linked = pointed ?? (settled.length === 1 ? settled[0] : undefined);
             spot.style.visibility = linked?.href ? 'visible' : 'hidden';
 
@@ -469,7 +504,7 @@
 
             drawFlyby(course, seconds);
 
-            if (course < 1 && ground < rows + 12) drawLaunchCrew(paint, Math.round(rig.x), ground, !isWide());
+            if (course < 1 && ground < rows + 12) launchCrew(rig.x, ground);
 
             if (breaking.progress() > 0) {
                 drawProof();
@@ -594,7 +629,7 @@
             const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
             const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
 
-            if (launch > -20) drawLaunchCrew(paint, Math.round(axisAt), launch, !isWide());
+            if (launch > -20) launchCrew(axisAt, launch);
 
             for (const [i, { el }] of coursePlaces().entries()) {
                 const away = el.getBoundingClientRect().top / cell;
@@ -623,17 +658,17 @@
 
                 if (cargo && load) {
                     // The size comes from where the stop rests, not from where the page has scrolled it.
-                    const bar = barBelow({ x: knot.x, y: knot.y - away });
+                    const end = ropeEnd({ x: knot.x, y: knot.y - away });
                     const hung: Hung[] = [];
 
-                    for (const [j, atRest] of framesBelow(bar, load).entries()) {
-                        const index = artImages.indexOf(load.images[j]);
+                    for (const [j, atRest] of framesBelow(cargo, end, load).entries()) {
+                        const index = indexOf(load.images[j]);
                         const frame = { ...atRest, top: atRest.top + away * cell };
                         cargo.draw(index, 0, frame);
-                        hung.push({ index, box: cargo.boxOf(index, frame), href: undefined });
+                        hung.push({ index, ...cargo.placeOf(index, frame), href: undefined });
                     }
 
-                    drawBar(knot, { ...bar, y: bar.y + away }, 1, hung);
+                    drawRope(knot, 1, hung);
                 }
 
                 drawBalloon(body, knot);
@@ -707,6 +742,8 @@
                 climb(course, seconds, delta);
             }
 
+            dim();
+
             const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
 
             if (size !== gripSize) grip.style.width = grip.style.height = `${(gripSize = size)}px`;
@@ -769,7 +806,8 @@
 
         window.addEventListener(
             'pointermove',
-            ({ clientX: x, clientY: y, pointerType }) => pointerType === 'mouse' && Object.assign(pointer, { x, y }),
+            ({ clientX: x, clientY: y, pointerType }) =>
+                pointerType === 'mouse' && Object.assign(pointer, { x, y, moved: true }),
             { passive: true },
         );
 
@@ -777,7 +815,7 @@
             const arts = await Promise.all(artImages.map(readArt));
 
             const largest = (images: HTMLImageElement[], side: 'width' | 'height') =>
-                Math.max(...images.map((image) => arts[artImages.indexOf(image)][side]));
+                Math.max(...images.map((image) => arts[indexOf(image)][side]));
 
             /** The pictures of the projects share one size of pixel, wherever as many of them hang side by side. */
             const fitting = (image: HTMLImageElement, own: Art) => {

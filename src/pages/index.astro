@@ -4,7 +4,6 @@ import Layout from '../layouts/Layout.astro';
 import Burst from '../components/Burst.astro';
 import Flight from '../components/Flight.astro';
 import FlightPlan from '../components/FlightPlan.astro';
-import FlightRail from '../components/FlightRail.astro';
 import Hero from '../components/Hero.astro';
 import HomeCloud from '../components/HomeCloud.astro';
 import Jobs from '../components/Jobs.astro';
@@ -23,7 +22,6 @@ const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.d
         <Burst />
         <HomeCloud />
     </main>
-    <FlightRail />
     <FlightPlan work={work} />
     <KeyboardNav />
 </Layout>

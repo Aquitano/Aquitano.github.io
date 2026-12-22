@@ -61,25 +61,26 @@ const doneIcon = pixelPath([
         </div>
     </div>
     <div data-landscape class="landscape">
-        <img
-            src={far.src}
-            width={far.width}
-            height={far.height}
-            alt=""
-            class="pixels land"
-            style={`--w: ${far.width}; --h: ${far.height}; top: calc(-6 * var(--cell))`}
-        />
-        <img
-            data-field
-            src={field.src}
-            width={field.width}
-            height={field.height}
-            alt=""
-            class="pixels land"
-            style={`--w: ${field.width}; --h: ${field.height}; bottom: 0`}
-        />
+        {/* As high up as it can be without a gap above the field */}
+        <div
+            class="land"
+            style={`--w: ${far.width}; --h: ${far.height}; bottom: min(100% - 84 * var(--cell), 96 * var(--cell))`}
+        >
+            <img data-lit src={far.src} width={far.width} height={far.height} alt="" class="land-sheet pixels" />
+        </div>
+        <div class="land" style={`--w: ${field.width}; --h: ${field.height}; bottom: 0`}>
+            <img
+                data-lit
+                data-field
+                src={field.src}
+                width={field.width}
+                height={field.height}
+                alt=""
+                class="land-sheet pixels"
+            />
+        </div>
     </div>
-    <div class="ground relative z-10">
+    <div data-ground class="ground relative z-10">
         <div class="section-x flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6 pt-7 pb-8">
             <ul class="flex flex-wrap gap-x-8 gap-y-5 text-lg">
                 {socials.map((social) => (
@@ -209,7 +210,7 @@ const doneIcon = pixelPath([
 
     /* The last colour of the field, so the picture runs on under the links. */
     .ground {
-        background: linear-gradient(#0f3140, #0a2434);
+        background: linear-gradient(var(--earth, #0f3140), var(--deep-earth, #0a2434));
     }
 </style>
 

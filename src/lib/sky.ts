@@ -1,5 +1,6 @@
-import { Mesh, Program, Renderer, Texture, Triangle } from 'ogl';
+import { Geometry, Mesh, Program, RenderTarget, Renderer, Texture, Triangle } from 'ogl';
 import type { Box } from './quiet';
+import { WORDS_EDGE, type Word } from './skyWords';
 
 /** From the stratosphere to a white cloud. The sky only ever uses these colours and dithers between neighbours. */
 export const RAMP = [
@@ -129,32 +130,19 @@ void main() {
 /** How many blocks of text can be on the screen at once. */
 const QUIET_BOXES = 4;
 
-const fragment = /* glsl */ `#version 300 es
+/** How many headings the clouds can spell at once. */
+const BLOCKS = 3;
+
+const common = /* glsl */ `#version 300 es
 precision highp float;
 
 #define QUIET_BOXES ${QUIET_BOXES}
+#define BLOCKS ${BLOCKS}
 
 uniform vec2 uCells;
 uniform float uTime;
-uniform vec3 uRamp[16];
-uniform vec2 uGradient;
-uniform float uCover;
+uniform float uHeader;
 uniform vec4 uQuiet[QUIET_BOXES];
-uniform float uWisps;
-uniform float uStars;
-uniform float uRise;
-uniform float uHorizon;
-uniform sampler2D uFrom;
-uniform sampler2D uTo;
-uniform vec4 uFromBox;
-uniform vec4 uToBox;
-uniform bvec2 uSpelled;
-uniform vec2 uGrains;
-uniform float uSeam;
-uniform float uScatter;
-uniform float uNight;
-uniform float uDusk;
-uniform vec4 uSun;
 
 out vec4 color;
 
@@ -194,64 +182,6 @@ float bayer(vec2 p) {
     return (float(v) + 0.5) / 64.0;
 }
 
-float written(sampler2D image, vec4 box, vec2 cell) {
-    vec2 uv = (cell - box.xy) / box.zw;
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
-    return texture(image, uv).a;
-}
-
-// Two headings at once, one above the other.
-float words(vec2 cell) {
-    float sum = 0.0;
-    if (uSpelled.x) sum += written(uFrom, uFromBox, cell);
-    if (uSpelled.y) sum += written(uTo, uToBox, cell);
-    return sum;
-}
-
-float softWords(vec2 cell, float grain) {
-    float sum = words(cell) * 2.0;
-    for (int i = 0; i < 6; i++) {
-        float a = float(i) * 1.0472;
-        sum += words(cell + vec2(cos(a), sin(a)) * 1.7 * grain);
-    }
-    return sum / 8.0;
-}
-
-// How close the letters are, from 0 to 1. White clouds make way for them, so that they always stand against blue.
-float besideWords(vec2 cell) {
-    float sum = 0.0;
-    for (int i = 0; i < 8; i++) {
-        float a = float(i) * 0.7854;
-        sum += words(cell + vec2(cos(a), sin(a)) * (i % 2 == 0 ? 7.0 : 14.0));
-    }
-    return min(1.0, sum / 3.0);
-}
-
-// Where the wind has carried the words: drifting noise, and more of it while they scatter.
-vec2 blown(vec2 cell, float grain) {
-    vec2 at = cell;
-    at.x += (fbm(vec2(cell.x * 0.035 - uTime * 0.06, cell.y * 0.05)) - 0.47) * (3.0 * grain + uScatter * 30.0);
-    at.y += (noise(cell * 0.06 + uTime * 0.05) - 0.5) * (1.6 * grain + uScatter * 12.0);
-    return at;
-}
-
-float puffs(vec2 cell, float grain) {
-    return fbm(cell * 0.085 / grain + vec2(-uTime * 0.09, 0.0)) - 0.47;
-}
-
-// How much of the last stretch towards the sun is behind letters.
-float shadow(vec2 cell, vec2 toSun, float away) {
-    float sum = 0.0;
-    float reach = min(away, 84.0);
-    for (int i = 0; i < 12; i++) sum += words(cell + toSun * reach * (float(i) + bayer(cell)) / 12.0);
-    return sum / 12.0;
-}
-
-float cumulus(vec2 cell) {
-    vec2 p = vec2(cell.x * 0.011 - uTime * 0.006, (cell.y - uRise) * 0.021);
-    return fbm(p + fbm(p * 1.7) * 0.35);
-}
-
 // Cells between here and the nearest text.
 float fromText(vec2 cell) {
     float nearest = 1000.0;
@@ -261,11 +191,131 @@ float fromText(vec2 cell) {
     return nearest;
 }
 
+// Whatever comes near the header thins out before it gets behind its text.
+float belowHeader(vec2 cell) {
+    return smoothstep(uHeader * 0.55, uHeader * 0.95, cell.y);
+}
+`;
+
+const wordVertex = /* glsl */ `#version 300 es
+in vec2 position;
+uniform vec2 uCells;
+uniform vec4 uPlace;
+uniform vec2 uSize;
+
+void main() {
+    vec2 cell = uPlace.xy + (position * uSize - ${WORDS_EDGE}.0) * uPlace.z;
+    gl_Position = vec4(cell.x / uCells.x * 2.0 - 1.0, 1.0 - cell.y / uCells.y * 2.0, 0.0, 1.0);
+}`;
+
+/**
+ * The first of two passes writes the words into a picture of their own: how much cloud there is (red), how thick it is
+ * (green) and the threshold for its dithering (blue). All of it is counted from the word's own corner, so that a word
+ * that moves takes its edges, bumps and dither pattern along, and the second pass only has to light it.
+ */
+const wordFragment = /* glsl */ `${common}
+uniform sampler2D uWord;
+// The word's corner in cells, its scale, and its font size in cells before scaling
+uniform vec4 uPlace;
+uniform vec2 uSize;
+uniform float uScatter;
+
+// Round heads of cloud with creases between them.
+float heads(vec2 p) {
+    vec2 i = floor(p);
+    float nearest = 1.0;
+    for (int y = -1; y <= 1; y++) {
+        for (int x = -1; x <= 1; x++) {
+            vec2 at = i + vec2(x, y);
+            vec2 away = at + 0.5 + 0.38 * sin(vec2(hash(at), hash(at + 5.3)) * 6.28 + uTime * 0.35) - p;
+            nearest = min(nearest, dot(away, away));
+        }
+    }
+    return 1.0 - nearest;
+}
+
+void main() {
+    vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
+    vec2 local = cell - uPlace.xy;
+    float size = uPlace.w;
+    float grain = clamp(size * uPlace.z / 90.0, 0.3, 1.2);
+    vec2 em = local / uPlace.z / size;
+    vec2 wind = vec2(fbm(vec2(em.x * 3.1 - uTime * 0.06, em.y * 4.5)) - 0.47, noise(em * 5.4 + uTime * 0.05) - 0.5);
+    vec2 at = local + wind * (vec2(3.0, 1.6) * grain + uScatter * vec2(30.0, 12.0));
+    vec2 uv = (at / uPlace.z + ${WORDS_EDGE}.0) / uSize;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
+
+    vec2 ink = texture(uWord, uv).rg;
+    vec2 bump = at / uPlace.z / size * 4.6;
+    float puff = heads(bump) * 0.66 + heads(bump * 2.3 + 9.0) * 0.34 - 0.74;
+    float torn = fbm(bump * 1.7 - vec2(uTime * 0.09, 0.0)) - 0.47;
+    // The noise eats less into small letters, which have less to give.
+    float body = ink.r + puff * 0.5 * min(1.0, grain + 0.3) + torn * uScatter * 1.9 - uScatter * 1.1;
+    float cover = clamp((body - 0.3) / 0.1, 0.0, 1.0);
+    // Whatever drifts thins out before it gets behind a text, along an edge as ragged as its own.
+    float beside = fromText(cell);
+    float thins = smoothstep(1.0, 14.0, beside + torn * 26.0) * smoothstep(1.0, 5.0, beside);
+    float open = mix(1.0, min(belowHeader(cell), thins), smoothstep(0.0, 0.05, uScatter));
+    if (cover == 0.0 || bayer(cell) > open) discard;
+
+    // A letter's stroke is as thick as it is wide, so the slope of its flanks is the same at every size.
+    float thick = min(1.0, size * uPlace.z / 90.0);
+    float height = (ink.g * 0.85 + puff * 0.55) * thick;
+    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(local) + 800.0), 1.0);
+}`;
+
+const fragment = /* glsl */ `${common}
+uniform vec3 uRamp[16];
+uniform vec2 uGradient;
+uniform float uCover;
+uniform float uWisps;
+uniform float uStars;
+uniform float uRise;
+uniform float uHorizon;
+uniform sampler2D uWords;
+uniform float uNight;
+uniform float uDusk;
+uniform vec4 uSun;
+uniform vec3 uMoon;
+uniform vec4 uBlocks[BLOCKS];
+uniform float uHolds[BLOCKS];
+
+vec4 words(vec2 cell) {
+    return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
+}
+
+// White clouds make way for the words, so that they always stand against blue.
+float besideWords(vec2 cell) {
+    float beside = 0.0;
+    for (int i = 0; i < BLOCKS; i++) {
+        float off = length(max(abs(cell - uBlocks[i].xy) - uBlocks[i].zw, 0.0));
+        beside = max(beside, uHolds[i] * (1.0 - smoothstep(0.0, 26.0, off)));
+    }
+    return beside;
+}
+
+// How much of the last stretch towards the sun is behind letters. Every cell looks at another part of the disk, which
+// makes the edges of the shadows soft.
+float shadow(vec2 cell, vec2 toSun, float away) {
+    vec2 aside = vec2(-toSun.y, toSun.x) * (bayer(cell.yx + 3.0) - 0.5) * uCells.x * 0.025;
+    vec2 ray = (uSun.xy + aside - cell) * min(1.0, 84.0 / max(away, 1.0));
+    float start = bayer(cell);
+    float sum = 0.0;
+    for (int i = 0; i < 12; i++) sum += words(cell + ray * (float(i) + start) / 12.0).r;
+    return sum / 12.0;
+}
+
+float cumulus(vec2 cell) {
+    vec2 p = vec2(cell.x * 0.011 - uTime * 0.006, (cell.y - uRise) * 0.021);
+    return fbm(p + fbm(p * 1.7) * 0.35);
+}
+
 void main() {
     // Cells count from the top left, like the page.
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
     float down = cell.y / uCells.y;
     float shade = mix(uGradient.x, uGradient.y, smoothstep(0.0, 1.0, pow(down, 1.35)));
+    float grid = bayer(cell);
     float clear = fromText(cell);
     float away = distance(cell, uSun.xy);
     vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(away, 1.0), uSun.z);
@@ -283,7 +333,7 @@ void main() {
 
     if (uSun.z > 0.0) {
         shade += uSun.z * 1.6 * exp(-away / 62.0);
-        shade -= near * (1.0 - uScatter) * shadow(cell, toSun, away) * 3.4;
+        shade -= near * shadow(cell, toSun, away) * 3.4;
     }
 
     if (uWisps > 0.0) {
@@ -297,7 +347,7 @@ void main() {
     if (uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, down) * step(uCover, 0.5);
         edge += 0.5 * (1.0 - smoothstep(4.0, 34.0, clear));
-        edge += 0.4 * besideWords(cell) * (1.0 - uScatter);
+        edge += 0.5 * besideWords(cell);
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
         float here = cumulus(cell);
@@ -324,40 +374,52 @@ void main() {
         shade = mix(air, shade, smoothstep(0.0, 0.4, uStars));
     }
 
-    if (uScatter < 1.0) {
-        float grain = cell.y < uSeam ? uGrains.y : uGrains.x;
-        vec2 at = blown(cell, grain);
-        float puff = puffs(at, grain);
-        // The noise eats less into small letters, which have less to give.
-        float body = softWords(at, grain) + puff * (0.62 * min(1.0, grain + 0.3) + uScatter * 1.5) - uScatter * 1.1;
-        // Loose pieces of the words dissolve before they drift behind other text or into the header.
-        body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(1.0, 9.0, clear));
-        body -= smoothstep(0.0, 0.05, uScatter) * (1.0 - smoothstep(13.0, 21.0, cell.y));
-        if (body > 0.4) {
-            cloud = 1.0;
-            vec2 sun = toSun * 5.1 * grain;
-            float slope = words(at - sun) - words(at + sun);
-            float relief = puff - puffs(at + sun * 0.7, grain);
-            // Close to the sun the lit edges burn out and the far sides fall into shade.
-            shade = 14.1 + slope * (2.6 + near * 2.2) + relief * 9.0 - near * 0.7;
-            shade = clamp(shade, 11.6 - near * 1.8, 15.0) - uNight * 2.4;
-        } else if (body > 0.3) {
-            float rim = (body - 0.3) * 9.0;
-            cloud = max(cloud, rim);
-            shade = mix(shade, 13.4, rim);
+    float toMoon = distance(cell, uMoon.xy);
+
+    if (uMoon.z > 0.0) {
+        float disk = clamp(uCells.x * 0.028, 9.0, 18.0);
+        shade += uMoon.z * 2.6 * exp(-max(0.0, toMoon - disk) / 22.0);
+
+        if (toMoon < disk) {
+            vec2 face = (cell - uMoon.xy) / disk;
+            // Three seas, and a shaded edge away from where the sun went down
+            float seas = max(max(0.34 - distance(face, vec2(-0.25, -0.3)), 0.26 - distance(face, vec2(0.3, 0.1))), 0.2 - distance(face, vec2(-0.15, 0.45)));
+            float full = 14.6 - smoothstep(0.0, 0.1, seas) * 1.7 - smoothstep(0.55, 1.0, distance(face, vec2(0.3, -0.3))) * 1.5;
+            shade = mix(shade, full, smoothstep(0.0, 0.25, uMoon.z));
+            cloud = 0.0;
         }
     }
 
+    vec4 letter = words(cell);
+
+    if (letter.r > 0.0) {
+        vec2 rise = vec2(
+            words(cell + vec2(2.0, 0.0)).g - words(cell - vec2(2.0, 0.0)).g,
+            words(cell + vec2(0.0, 2.0)).g - words(cell - vec2(0.0, 2.0)).g
+        );
+        // The light comes from in front as well, so its side fades out where the sun is right over a letter.
+        vec2 light = mix(vec2(0.51, -0.86), (uSun.xy - cell) / sqrt(away * away + 900.0), uSun.z);
+        light = mix(light, (uMoon.xy - cell) / sqrt(toMoon * toMoon + 900.0), uMoon.z);
+        float facing = -dot(rise, light) * 5.5;
+        // The underside stays a little darker wherever the sun is.
+        float under = max(0.0, -rise.y) * 1.8;
+        float lit = 13.9 + facing * (2.0 + near) - under - near * 0.4;
+        lit = clamp(lit, 11.2 - near * 1.4, 15.0) - uNight * 2.4;
+        shade = mix(shade, lit, letter.r);
+        cloud = max(cloud, letter.r);
+        grid = letter.b;
+    }
+
     float level = clamp(shade, 0.0, 14.999);
-    float upper = step(bayer(cell), fract(level));
+    float upper = step(grid, fract(level));
     vec3 rgb = uRamp[int(min(15.0, floor(level) + upper))];
 
     if (uSun.z > 0.0) {
-        float disk = clamp(uCells.x * 0.042, 10.0, 27.0);
+        float disk = clamp(uCells.x * 0.042, 14.0, 27.0);
         float off = away / disk;
         // How far the evening has come because the sun is behind a heading.
         float light = uSun.w;
-        float glow = floor(exp(-off * 0.65) * 10.0 + bayer(cell)) * 0.1;
+        float glow = floor(exp(-off * 0.65) * 10.0 + grid) * 0.1;
         vec3 amber = vec3(1.0, 0.66, 0.27);
         vec3 gold = vec3(1.0, 0.91, 0.60);
         vec3 pink = vec3(1.0, 0.54, 0.39);
@@ -368,8 +430,10 @@ void main() {
 
         if (off < 1.0) {
             float height = (cell.y - uSun.y) / disk;
-            air = mix(vec3(1.0, 1.0, 0.91), gold, step(bayer(cell), height + 0.5 + uDusk * 0.6));
-            air = mix(air, amber, step(bayer(cell), height - 0.35 + uDusk * 0.9));
+            vec3 face = mix(vec3(1.0, 1.0, 0.91), gold, step(bayer(cell), height + 0.5 + uDusk * 0.6));
+            face = mix(face, amber, step(bayer(cell), height - 0.35 + uDusk * 0.9));
+            // It dissolves in the air in front of a text or the header, which have to stay readable.
+            air = mix(air, face, step(bayer(cell), min(smoothstep(2.0, 12.0, clear), belowHeader(cell))));
         }
 
         // Tiny four-point glints travel with the light over the cloud tops.
@@ -380,8 +444,10 @@ void main() {
             air = mix(air, gold, light * (1.0 - smoothstep(1.2, 4.2, off)));
         }
 
-        vec3 lit = mix(vec3(0.74, 0.69, 0.96), vec3(1.0, 0.95, 0.84), smoothstep(11.5, 15.0, level));
-        lit = mix(lit, mix(pink, gold, smoothstep(11.8, 15.0, level)), min(1.0, glow * 2.8));
+        // Four steps from the shaded side to the lit one, dithered like the rest.
+        float step4 = floor(smoothstep(11.0, 15.0, level) * 4.0 + grid) / 4.0;
+        vec3 lit = mix(vec3(0.74, 0.69, 0.96), vec3(1.0, 0.95, 0.84), min(1.0, step4));
+        lit = mix(lit, mix(vec3(1.0, 0.72, 0.52), vec3(1.0, 0.94, 0.70), min(1.0, step4)), min(1.0, glow * 2.8));
         rgb = mix(rgb, mix(air, mix(rgb, lit, light), cloud), uSun.z);
     }
     color = vec4(rgb, 1.0);
@@ -389,11 +455,26 @@ void main() {
 
 const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
 
-/**
- * A heading that the clouds spell and where its picture is, in cells. `grain` is the size of the clouds' bumps, so that
- * small letters keep their shape. 1 suits letters 90 cells tall.
- */
-type Spelling = { image: HTMLCanvasElement; x: number; y: number; grain: number };
+/** A box as the shader reads it: its middle, and half of its width and height. */
+const centred = ({ x, y, width, height }: Box) => [x + width / 2, y + height / 2, width / 2, height / 2];
+
+/** A word that the clouds spell, where its corner is in cells, how large it is drawn and how far the wind has taken it apart. */
+export type Spelling = { word: Word; x: number; y: number; scale: number; scatter: number };
+
+/** The box around all words of a heading. */
+const blockAround = (words: Spelling[]): Box => {
+    if (!words.length) return NOWHERE;
+
+    const left = Math.min(...words.map(({ x }) => x));
+    const top = Math.min(...words.map(({ y }) => y));
+
+    return {
+        x: left,
+        y: top,
+        width: Math.max(...words.map(({ x, word, scale }) => x + word.width * scale)) - left,
+        height: Math.max(...words.map(({ y, word, scale }) => y + word.height * scale)) - top,
+    };
+};
 
 type SkyState = Light & {
     seconds: number;
@@ -402,131 +483,193 @@ type SkyState = Light & {
     rise: number;
     /** Height of the Earth's edge above the bottom of the screen, in cells. */
     horizon: number;
-    /** 0 holds the words together, 1 has blown them away. */
-    scatter: number;
-    /** At most two headings, the lower one first. */
-    words: Spelling[];
+    /** The words of each heading. */
+    headings: Spelling[][];
+    /** Clouds that drift past close by, made of the same stuff as the words. */
+    passing: Spelling[];
     /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
     quiet: Box[];
     /** The sun's place in cells. How much of it there is and how far it is behind a heading go from 0 to 1. */
     sun: { x: number; y: number; strength: number; behind: number };
+    moon: { x: number; y: number; strength: number };
 };
 
 export type Sky = {
-    resize: (columns: number, rows: number) => void;
+    /** All three in cells. The header lies over the top of the sky. */
+    resize: (columns: number, rows: number, header: number) => void;
     render: (state: SkyState) => void;
 };
 
-const boxOf = ({ image, x, y }: Spelling) => [x, y, image.width, image.height];
-
 /** Paints the sky, one canvas pixel per cell. Returns undefined without WebGL 2, where the page keeps its CSS gradient. */
 export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
-    if (!canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false })) return undefined;
+    const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
+
+    if (!context) return undefined;
 
     const renderer = new Renderer({ canvas, dpr: 1, depth: false, autoClear: false });
     const { gl } = renderer;
-    const textures = new Map<HTMLCanvasElement, Texture>();
-    const blank = new Texture(gl, { generateMipmaps: false, minFilter: gl.LINEAR, flipY: false });
+    const letters = new RenderTarget(gl, { width: 1, height: 1, depth: false, minFilter: gl.NEAREST });
+    const textures = new Map<Word, Texture>();
 
-    const textureOf = (image: HTMLCanvasElement) => {
-        const known = textures.get(image);
+    const textureOf = (word: Word) => {
+        const known = textures.get(word);
 
         if (known) return known;
 
-        const texture = new Texture(gl, { image, generateMipmaps: false, minFilter: gl.LINEAR, flipY: false });
-        textures.set(image, texture);
+        const texture = new Texture(gl, {
+            image: word.texels,
+            width: word.columns,
+            height: word.rows,
+            format: context.RG,
+            internalFormat: context.RG8,
+            unpackAlignment: 1,
+            generateMipmaps: false,
+            minFilter: gl.LINEAR,
+            flipY: false,
+        });
+
+        textures.set(word, texture);
 
         return texture;
     };
 
-    const uniforms = {
+    const shared = {
         uCells: { value: [1, 1] },
         uTime: { value: 0 },
+        uHeader: { value: 0 },
+        uQuiet: { value: [[0, 0, 0, 0]] },
+    };
+
+    const wordUniforms = {
+        ...shared,
+        uWord: { value: new Texture(gl) },
+        uPlace: { value: [0, 0, 1, 1] },
+        uSize: { value: [1, 1] },
+        uScatter: { value: 0 },
+    };
+
+    const uniforms = {
+        ...shared,
         uRamp: { value: DAY_RGB },
         uGradient: { value: [0, 0] },
         uCover: { value: 0 },
-        uQuiet: { value: [[0, 0, 0, 0]] },
         uWisps: { value: 0 },
         uStars: { value: 0 },
         uRise: { value: 0 },
         uHorizon: { value: -1000 },
-        uFrom: { value: blank },
-        uTo: { value: blank },
-        uFromBox: { value: [0, 0, 1, 1] },
-        uToBox: { value: [0, 0, 1, 1] },
-        uSpelled: { value: [0, 0] },
-        uGrains: { value: [1, 1] },
-        uSeam: { value: 0 },
-        uScatter: { value: 1 },
+        uWords: { value: letters.texture },
         uNight: { value: 0 },
         uDusk: { value: 0 },
         uSun: { value: [0, 0, 0, 0] },
+        uMoon: { value: [0, 0, 0] },
+        uBlocks: { value: [[0, 0, 0, 0]] },
+        uHolds: { value: [0] },
     };
+
+    const flat = { depthTest: false, depthWrite: false };
+
+    const wordProgram = new Program(gl, {
+        vertex: wordVertex,
+        fragment: wordFragment,
+        uniforms: wordUniforms,
+        transparent: true,
+        cullFace: false,
+        ...flat,
+    });
+
+    // Where two words overlap there is as much cloud as the thicker one has.
+    wordProgram.setBlendFunc(gl.ONE, gl.ONE);
+    wordProgram.setBlendEquation(context.MAX, context.MAX);
+
+    const quad = new Mesh(gl, {
+        mode: gl.TRIANGLE_STRIP,
+        geometry: new Geometry(gl, { position: { size: 2, data: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]) } }),
+        program: wordProgram,
+    });
 
     const mesh = new Mesh(gl, {
         geometry: new Triangle(gl),
-        program: new Program(gl, { vertex, fragment, uniforms, depthTest: false, depthWrite: false }),
+        program: new Program(gl, { vertex, fragment, uniforms, ...flat }),
     });
 
-    const resize = (columns: number, rows: number) => {
+    const resize = (columns: number, rows: number, header: number) => {
         renderer.setSize(columns, rows);
+        letters.setSize(columns, rows);
         // OGL sizes the element to its buffer; the stylesheet stretches it over the screen.
         canvas.style.removeProperty('width');
         canvas.style.removeProperty('height');
-        uniforms.uCells.value = [columns, rows];
+        shared.uCells.value = [columns, rows];
+        shared.uHeader.value = header;
     };
 
-    resize(1, 1);
+    resize(1, 1, 0);
+
+    /** Words that are out of sight or blown away cost nothing. */
+    const isSeen = ({ word, y, scale, scatter }: Spelling) =>
+        scatter < 1 && y - WORDS_EDGE * scale < shared.uCells.value[1] && y + (word.height + WORDS_EDGE) * scale > 0;
+
+    const writeLetters = (words: Spelling[]) => {
+        renderer.bindFramebuffer(letters);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+
+        for (const spelling of words) {
+            if (!isSeen(spelling)) continue;
+
+            const { word, x, y, scale, scatter } = spelling;
+            wordUniforms.uWord.value = textureOf(word);
+            wordUniforms.uPlace.value = [x, y, scale, word.size];
+            wordUniforms.uSize.value = [word.columns, word.rows];
+            wordUniforms.uScatter.value = scatter;
+            renderer.render({ scene: quad, target: letters, sort: false, frustumCull: false });
+        }
+    };
 
     return {
         resize,
-        render({ seconds, km, rise, horizon, scatter, words, quiet, dusk, night, sun }) {
+        render({ seconds, km, rise, horizon, headings, passing, quiet, dusk, night, sun, moon }) {
             const air = airAt(km);
-            const [from, to] = words;
+            const words = [...passing, ...headings.flat()];
 
-            // Every heading is drawn anew after a resize, and the pictures of the old size would pile up.
-            for (const [image, texture] of textures) {
-                if (words.some((word) => word.image === image)) continue;
+            // Every word is drawn anew after a resize, and the pictures of the old size would pile up.
+            for (const [word, texture] of textures) {
+                if (words.some((spelling) => spelling.word === word)) continue;
 
                 gl.deleteTexture(texture.texture);
-                textures.delete(image);
+                textures.delete(word);
             }
 
-            uniforms.uTime.value = seconds;
+            shared.uTime.value = seconds;
+            shared.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => centred(quiet[i] ?? NOWHERE));
+            writeLetters(words);
+
             uniforms.uRamp.value = rampAt(dusk);
             uniforms.uGradient.value = [topAt(air, { dusk, night }), air.bottom * (1 - night * 0.62)];
             uniforms.uCover.value = air.cover * (1 - night);
-            uniforms.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => {
-                const { x, y, width: across, height: tall } = quiet[i] ?? NOWHERE;
-
-                return [x + across / 2, y + tall / 2, across / 2, tall / 2];
-            });
             uniforms.uWisps.value = air.wisps;
             uniforms.uStars.value = Math.max(air.stars, night);
             uniforms.uRise.value = rise;
             uniforms.uHorizon.value = horizon;
-            uniforms.uSpelled.value = [from ? 1 : 0, to ? 1 : 0];
-
-            if (from) {
-                uniforms.uFrom.value = textureOf(from.image);
-                uniforms.uFromBox.value = boxOf(from);
-            }
-
-            if (to) {
-                uniforms.uTo.value = textureOf(to.image);
-                uniforms.uToBox.value = boxOf(to);
-            }
-
-            uniforms.uGrains.value = [from?.grain ?? 1, to?.grain ?? 1];
-            uniforms.uSeam.value = to ? (to.y + to.image.height + from.y) / 2 : -1000;
-            uniforms.uScatter.value = scatter;
             uniforms.uNight.value = night;
             uniforms.uDusk.value = dusk;
             uniforms.uSun.value = [sun.x, sun.y, sun.strength, sun.behind];
+            uniforms.uMoon.value = [moon.x, moon.y, moon.strength];
+            uniforms.uBlocks.value = Array.from({ length: BLOCKS }, (_, i) => centred(blockAround(headings[i] ?? [])));
+            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) => 1 - (headings[i]?.[0]?.scatter ?? 1));
             renderer.render({ scene: mesh });
         },
     };
 }
 
-/** The ramp colour at the top of the screen, which the header paints itself with. */
-export const skyColor = (km: number, light: Light) => RAMP[Math.max(0, Math.round(topAt(airAt(km), light)))];
+/** The evening at the top of the screen in the shader above, where the sun is behind a heading. */
+const EVENING = { deep: [0.06, 0.1, 0.36], bright: [0.48, 0.34, 0.78] };
+
+/** The colour at the top of the screen, which the header paints itself with. */
+export const skyColor = (km: number, light: Light, behind: number) => {
+    const level = topAt(airAt(km), light);
+    const step = Math.max(0, Math.round(level));
+    const share = Math.min(1, Math.max(0, (level - 5.5) / 4.5));
+    const evening = blend([EVENING.deep], [EVENING.bright], share * share * (3 - 2 * share));
+    const [color] = blend([rampAt(light.dusk)[step]], evening, behind * (1 - light.dusk));
+
+    return `rgb(${color.map((channel) => Math.round(channel * 255)).join(' ')})`;
+};

@@ -33,7 +33,8 @@
     }
 }
 
-@media (max-height: 34rem) and (max-width: 1900px) {
+/* A phone or a low window shows more of the picture in smaller pixels, and the clouds have room for more words. */
+@media (max-width: 40rem), (max-height: 44rem) and (max-width: 1900px) {
     :root {
         --cell: 2px;
     }
@@ -182,13 +183,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     @media (min-width: 768px) {
         .section-x {
             --gutter: 3rem;
-        }
-    }
-
-    /* Room for the flight rail. */
-    @media (min-width: 1280px) and (pointer: fine) {
-        body:has([data-rail]) .section-x {
-            padding-right: max(6.5rem, calc((100% - 92rem) / 2));
         }
     }
 

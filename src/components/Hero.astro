@@ -2,7 +2,7 @@
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
-import { cue, tagline } from '../lib/data';
+import { cue, taglineHalves } from '../lib/data';
 
 const LAYERS = [
     { image: far, bottom: 40, drop: 0.96 },
@@ -13,13 +13,23 @@ const LAYERS = [
 
 <section id="top" data-hero data-section="Launch" data-stop="Launch" data-utc="08:54" class="hero">
     <div data-hero-stage class="hero-stage">
-        <div class="section-x relative z-10 pt-[calc(var(--header)+1svh)]">
-            <h1 data-sky-words data-hangs class="hero-name display">
+        <div class="hero-words relative z-10">
+            <h1 data-sky-words="name" class="hero-name display">
                 <span class="hero-word">Thomas</span>{' '}
                 <span data-hero-surname class="hero-word">
                     Breindl
                 </span>
             </h1>
+            <p data-sky-words="tagline" class="hero-tagline display">
+                <span class="hero-half">
+                    {taglineHalves.claim}
+                    <i data-sun-rests class="sun-rests" />
+                </span>{' '}
+                <span class="hero-half">
+                    {taglineHalves.proof}
+                    <i data-sun-rests class="sun-rests" />
+                </span>
+            </p>
             {/* Where a season can put a line of its own */}
             <p data-hero-status class="hero-status"></p>
         </div>
@@ -32,7 +42,7 @@ const LAYERS = [
                     style={`--w: ${image.width}; --h: ${image.height}; bottom: calc(${bottom} * var(--cell))`}
                 >
                     <img
-                        data-lit={image === far ? 'hills' : 'town'}
+                        data-lit
                         src={image.src}
                         width={image.width}
                         height={image.height}
@@ -49,9 +59,10 @@ const LAYERS = [
         {cue}
     </a>
 </section>
+{/* The same words again: here is where the clouds of the tagline grow to on the way up. */}
 <section id="tagline" data-section="About" data-stop="What I do" data-utc="08:59" class="tagline section-x">
-    <p data-sky-words data-hangs class="sentence display">
-        {tagline}
+    <p data-sky-words="sentence" aria-hidden="true" class="sentence display">
+        <span class="block">{taglineHalves.claim}</span> <span class="block">{taglineHalves.proof}</span>
     </p>
 </section>
 
@@ -63,10 +74,6 @@ const LAYERS = [
         scroll-margin-top: 0;
     }
 
-    .hero {
-        height: 110svh;
-    }
-
     .hero-stage {
         position: absolute;
         inset: 0;
@@ -74,17 +81,48 @@ const LAYERS = [
         overflow: clip;
     }
 
-    /* The name fills the sky between the header and the hills. */
+    /* One block of cloud from edge to edge between the header and the hills. The widths are those of the longest lines,
+       in the size of the name and of the tagline. */
+    .hero-words {
+        --edge: 1.25rem;
+        --wide: calc(100vw - 2 * var(--edge));
+        --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
+        --name: min(var(--wide) / 3.75, var(--sky-height) / 3.9);
+        --tagline: min(var(--wide) / 8.4, var(--name) * 0.46);
+        padding: calc(var(--header) + 0.5svh) var(--edge) 0;
+    }
+
     .hero-name {
-        --sky-height: calc(100svh - var(--header) - 112 * var(--cell));
         margin-left: -0.05em;
-        font-size: max(4rem, min(25.6vw, var(--sky-height) / 1.66));
-        letter-spacing: -0.015em;
+        font-size: var(--name);
+        letter-spacing: -0.02em;
         line-height: 0.86;
     }
 
     .hero-word {
         display: block;
+    }
+
+    .hero-tagline {
+        width: 8.6em;
+        margin-top: 0.45em;
+        font-size: var(--tagline);
+        letter-spacing: -0.02em;
+        line-height: 0.98;
+        text-wrap: wrap;
+    }
+
+    /* The gap at the end of a line where the sun stands: after the last line on a phone, after the first on a wide screen */
+    .sun-rests {
+        display: inline-block;
+        width: 2.1em;
+        height: 1em;
+        vertical-align: middle;
+        translate: 0 -0.05em;
+    }
+
+    .hero-half:first-child .sun-rests {
+        display: none;
     }
 
     .hero-status {
@@ -110,39 +148,19 @@ const LAYERS = [
         text-wrap: wrap;
     }
 
-    @media (min-width: 900px) {
-        .hero-name {
-            font-size: max(4rem, min(21vw, var(--sky-height) / 1.66));
-        }
-
-        .sentence {
-            width: 9.4em;
-            /* Four lines that end above the balloon */
-            font-size: min(9.6vw, (63svh - var(--header)) / 3.76);
+    @media (min-width: 768px) {
+        .hero-words {
+            --edge: 3rem;
         }
     }
 
-    /* On a low and wide screen the name is larger on one line. */
-    @media (min-width: 900px) and (min-aspect-ratio: 19 / 10) {
-        .hero-name {
-            font-size: min(13vw, var(--sky-height) * 0.92);
-            line-height: 1;
-            white-space: nowrap;
-        }
-
-        .hero-word {
-            display: inline;
-        }
-    }
-
-    /* A phone held sideways: the town sinks behind the river until the sky has room for the name. */
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .hero-stage .land {
-            translate: 0 4.75rem;
+    @media (min-width: 900px), (orientation: landscape) {
+        .hero-words {
+            --name: min(var(--wide) / 7.32, var(--sky-height) / 1.98);
+            --tagline: calc(var(--name) * 7.32 / 15.36);
         }
 
         .hero-name {
-            font-size: 12.5vw;
             line-height: 0.95;
             white-space: nowrap;
         }
@@ -151,8 +169,47 @@ const LAYERS = [
             display: inline;
         }
 
+        .hero-tagline {
+            width: auto;
+            margin-top: 0.1em;
+            white-space: nowrap;
+        }
+
+        .hero-half {
+            display: block;
+        }
+
+        .hero-half .sun-rests {
+            display: none;
+        }
+
+        .hero-half:first-child .sun-rests {
+            display: inline-block;
+            width: 1.6em;
+            translate: 0 -0.2em;
+        }
+    }
+
+    @media (min-width: 900px) {
         .sentence {
-            width: 9.4em;
+            width: 9.6em;
+            /* Four lines that end above the balloon */
+            font-size: min((100vw - 6rem) / 9.6, (63svh - var(--header)) / 3.76);
+        }
+    }
+
+    /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .hero-stage .land {
+            translate: 0 4.75rem;
+        }
+
+        .hero-words {
+            --sky-height: calc(100svh - var(--header) - 118 * var(--cell) + 4.75rem);
+        }
+
+        .sentence {
+            width: 9.6em;
             font-size: 17svh;
         }
     }
@@ -203,10 +260,22 @@ const LAYERS = [
         }
     }
 
-    /* The canvas draws the letters as clouds. Until it does the name stays out of sight, so that plain type never
-       flashes first. If the script fails, the name comes back by itself. */
+    /* A still page has said it once already. The place stays, so that the links to it lead on to the first job. */
+    @media (scripting: none), (prefers-reduced-motion: reduce) {
+        .tagline {
+            height: 0;
+            padding: 0;
+        }
+
+        .sentence {
+            display: none;
+        }
+    }
+
+    /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
+       flashes first. If the script fails, they come back by themselves. */
     @media (scripting: enabled) {
-        :global(html:not([data-sky])) .hero-name {
+        :global(html:not([data-sky])) :is(.hero-name, .hero-tagline) {
             animation: wait-for-sky 3s step-end;
         }
 
@@ -226,15 +295,29 @@ const LAYERS = [
     import { courseAt, riseAt } from '../lib/course';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { sunlight } from '../lib/sun';
-    import { createLand } from '../lib/town';
+    import { createLand, createShine, landColor } from '../lib/town';
 
     /** How much of the dusk the town takes on when the sun goes behind the name. */
     const WARMS = 0.5;
 
+    /** The river glitters in the colours of the light on it, from the middle of its path to the edge. */
+    const SHINES = {
+        day: ['#ffffff', '#fff3c4', '#ffe48f'],
+        dusk: ['#fff7d8', '#ffc76a', '#ff8f5c'],
+        night: ['#ffffff', '#bbd6fe', '#6a9ff6'],
+    };
+
+    const SHINES_PER_SECOND = 12;
+
     const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
 
+    /** The colours below the field at the end of the page. */
+    const EARTH = { '--earth': '#0f3140', '--deep-earth': '#0a2434' };
+
     if (stage) {
-        const drawings = [...stage.querySelectorAll<HTMLImageElement>('[data-lit]')];
+        // The town here and the field at the end of the page are under the same sky.
+        const drawings = [...document.querySelectorAll<HTMLImageElement>('[data-lit]')];
+        const ground = document.querySelector<HTMLElement>('[data-ground]');
 
         const light = async () => {
             const lands = await Promise.all(drawings.map(createLand));
@@ -250,10 +333,42 @@ const LAYERS = [
                 shown = key;
 
                 for (const show of lands) show?.({ dusk, night });
+
+                for (const [name, color] of Object.entries(EARTH)) {
+                    ground?.style.setProperty(name, landColor(color, { dusk, night }));
+                }
             });
         };
 
         light().catch(() => {});
+
+        const river = stage.querySelector<HTMLImageElement>('[data-meadow] img');
+
+        const glitter = async () => {
+            const shine = river && (await createShine(river));
+            let drawn = '';
+
+            gsap.ticker.add((time) => {
+                const { x, strength, dusk, behind, night, moon } = sunlight();
+                const seconds = prefersReducedMotion() ? 0 : Math.floor(time * SHINES_PER_SECOND) / SHINES_PER_SECOND;
+                const evening = Math.max(dusk, behind * WARMS);
+                const byMoon = night > 0.5;
+                const key = `${seconds} ${x.toFixed()} ${stage.style.visibility}`;
+
+                if (key === drawn || stage.style.visibility) return;
+
+                drawn = key;
+                shine?.({
+                    x: byMoon ? moon.x : x,
+                    // Between the two there is a moment without a light on the water.
+                    strength: byMoon ? (night - 0.5) * 1.5 : strength * (0.4 + evening * 0.45) * (1 - night * 2),
+                    colors: byMoon ? SHINES.night : evening > 0.35 ? SHINES.dusk : SHINES.day,
+                    seconds,
+                });
+            });
+        };
+
+        glitter().catch(() => {});
 
         if (!prefersReducedMotion()) {
             const layers = [...stage.querySelectorAll<HTMLElement>('[data-land]')];
@@ -283,7 +398,7 @@ const LAYERS = [
                 gsap.timeline({
                     scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: '+=170%', scrub: true },
                 })
-                    .to('.hero-name', { opacity: 0, duration: 0.3 }, 0.2)
+                    .to('.hero-name, .hero-tagline', { opacity: 0, duration: 0.3 }, 0.2)
                     .from('.sentence', { opacity: 0, duration: 0.3 }, 0.5)
                     .to('.sentence', { opacity: 0, duration: 0.3 }, 1.3);
             }

@@ -55,15 +55,13 @@ type Waypoint = { y: number; time: number };
 
 let waypoints: Waypoint[] = [];
 
-let maxScroll = 1;
-
 /**
  * Pins the page to the flight. Every `[data-utc]` element says when the balloon passes it, and its line is
  * the moment the element's top edge reaches the middle of the screen.
  */
 export function measureFlight() {
     const half = window.innerHeight / 2;
-    maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
 
     waypoints = [...document.querySelectorAll<HTMLElement>('[data-utc]')].map((el) => ({
         y: Math.min(maxScroll, Math.max(0, el.getBoundingClientRect().top + window.scrollY - half)),
@@ -98,10 +96,6 @@ export function scrollAt(time: number) {
 
     return mix(from.y, to.y, (time - from.time) / (to.time - from.time));
 }
-
-/** Altitudes along the whole page at even scroll steps, for drawing the profile. */
-export const profile = (steps: number) =>
-    Array.from({ length: steps + 1 }, (_, i) => readingAtScroll((i / steps) * maxScroll).altitude);
 
 let cached: { scrollY: number; reading: Reading } | undefined;
 
