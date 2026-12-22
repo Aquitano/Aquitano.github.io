@@ -213,8 +213,8 @@ void main() {
 
 /**
  * The first of two passes writes the words into a picture of their own: how much cloud there is (red), how thick it is
- * (green), the threshold for its dithering (blue) and whether it has to be read (alpha). All of it is counted from the
- * word's own corner, so that a word that moves takes its edges, bumps and dither pattern along, and the second pass only
+ * (green), the threshold for its dithering (blue), and whether it has to be read, in the lower half of alpha, or in the
+ * upper half where it is a marked word. All of it is counted from the word's own corner, so that a word that moves takes its edges, bumps and dither pattern along, and the second pass only
  * has to light it.
  */
 const wordFragment = /* glsl */ `${common}
@@ -225,6 +225,7 @@ uniform vec2 uSize;
 uniform float uScatter;
 // 1 for a cloud that spells nothing
 uniform float uDrifts;
+uniform float uMarked;
 // The words that its remains keep off
 uniform vec4 uKept[${KEPT}];
 
@@ -288,7 +289,7 @@ void main() {
     float height = (ink.g * 0.85 + puff * 0.55) * thick;
     // The last of a word is only cloud again.
     float reads = 1.0 - max(uDrifts, smoothstep(0.2, 0.6, scatter)) * 0.5;
-    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(local) + 800.0), reads);
+    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(local) + 800.0), (reads + uMarked) * 0.5);
 }`;
 
 const fragment = /* glsl */ `${common}
@@ -436,8 +437,9 @@ void main() {
     }
 
     vec4 letter = words(cell);
+    float marked = step(0.625, letter.a);
     // Letters in front of the sun or the moon are dark, or they would be as bright as what is behind them.
-    float reads = step(0.65 + bayer(cell) * 0.2, letter.a);
+    float reads = step(0.65 + bayer(cell) * 0.2, letter.a * 2.0 - marked);
     float beforeSun = reads * letter.r * uSun.z * uDisk.y * (1.0 - smoothstep(0.92, 1.16, away / uDisk.x));
     float beforeMoon = reads * letter.r * uMoon.z * (1.0 - smoothstep(0.95, 1.4, toMoon / moonDisk));
 
@@ -452,7 +454,8 @@ void main() {
         float facing = -dot(rise, light) * 5.5;
         // The underside stays a little darker wherever the sun is.
         float under = max(0.0, -rise.y) * 1.8;
-        float lit = 13.9 + facing * (2.0 + near) - under - near * 0.4;
+        // The evening colours everything, so letters have to be lighter in it.
+        float lit = 13.9 + uDusk * 0.8 + facing * (2.0 + near) - under - near * 0.4;
         lit = clamp(lit, 11.2 - near * 1.4, 15.0) - uNight * 2.4;
         lit = mix(lit, 5.0 + facing, beforeMoon);
         shade = mix(shade, lit, letter.r);
@@ -514,6 +517,14 @@ void main() {
 
         rgb = mix(rgb, mix(air, lit, cloud), uSun.z);
     }
+
+    if (marked * letter.r > 0.0 && beforeSun <= grid) {
+        // A marked word has the sun on it, whatever the light on the others is.
+        float step4 = floor(smoothstep(10.5, 15.0, level) * 4.0 + grid) / 4.0;
+        vec3 sunlit = mix(vec3(1.0, 0.62, 0.27), vec3(1.0, 0.92, 0.60), min(1.0, step4));
+        rgb = mix(rgb, sunlit, letter.r);
+    }
+
     color = vec4(rgb, 1.0);
 }`;
 
@@ -639,6 +650,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uSize: { value: [1, 1] },
         uScatter: { value: 0 },
         uDrifts: { value: 0 },
+        uMarked: { value: 0 },
         uKept: { value: [[0, 0, 0, 0]] },
     };
 
@@ -716,6 +728,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uSize.value = [word.columns, word.rows];
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uDrifts.value = drifts ? 1 : 0;
+            wordUniforms.uMarked.value = word.marked ? 1 : 0;
             wordUniforms.uKept.value = Array.from({ length: KEPT }, (_, i) => centred(inkOf(keepsOff[i])));
             renderer.render({ scene: quad, target: letters, sort: false, frustumCull: false });
         }

@@ -3,19 +3,22 @@ export const WORDS_EDGE = 20;
 
 type Letter = { char: string; x: number; baseline: number; top: number };
 
+type Written = { letters: Letter[]; marked: boolean };
+
 /** Where the browser laid out each letter, in cells from the heading's corner, as one list for each word. */
-function lettersOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext2D) {
+function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext2D) {
     const box = heading.getBoundingClientRect();
     const range = document.createRange();
     const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
-    const words: Letter[][] = [];
+    const words: Written[] = [];
 
     while (texts.nextNode()) {
         const node = texts.currentNode;
 
         if (!(node instanceof Text) || node.parentElement?.closest('.sr-only')) continue;
 
-        let word: Letter[] | undefined;
+        const marked = node.parentElement?.closest('mark') !== null;
+        let word: Written | undefined;
 
         for (let i = 0; i < node.data.length; i++) {
             const char = node.data[i];
@@ -25,14 +28,14 @@ function lettersOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingConte
                 continue;
             }
 
-            if (!word) words.push((word = []));
+            if (!word) words.push((word = { letters: [], marked }));
 
             range.setStart(node, i);
             range.setEnd(node, i + 1);
             const { left, top, bottom } = range.getBoundingClientRect();
             const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText(char);
             const middle = ((top + bottom) / 2 - box.top) / cell;
-            word.push({
+            word.letters.push({
                 char,
                 x: (left - box.left) / cell,
                 baseline: middle + (ascent - descent) / 2,
@@ -86,11 +89,11 @@ export function drawLetters(heading: HTMLElement, cell: number) {
 
     if (!ctx) return canvas;
 
-    const words = lettersOf(heading, cell, ctx);
+    const words = wordsOf(heading, cell, ctx);
     const box = heading.getBoundingClientRect();
     resize(Math.ceil(box.width / cell) + WORDS_EDGE * 2, Math.ceil(box.height / cell) + WORDS_EDGE * 2);
 
-    for (const word of words) write(word, -WORDS_EDGE, -WORDS_EDGE);
+    for (const { letters } of words) write(letters, -WORDS_EDGE, -WORDS_EDGE);
 
     return canvas;
 }
@@ -141,6 +144,8 @@ export type Word = {
     height: number;
     /** The font size in cells. */
     size: number;
+    /** It catches the light of the sun more than the words around it. */
+    marked: boolean;
 };
 
 const inkOf = (ctx: CanvasRenderingContext2D, columns: number, rows: number) => {
@@ -157,7 +162,7 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
 
     const size = sizeIn(heading, cell);
 
-    return lettersOf(heading, cell, ctx).map((letters) => {
+    return wordsOf(heading, cell, ctx).map(({ letters, marked }) => {
         const { x, top: y } = letters[0];
         const last = letters[letters.length - 1];
         const width = last.x + ctx.measureText(last.char).width - x;
@@ -178,7 +183,7 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
             texels[i * 2 + 1] = (near[i] * 0.5 + wide[i] * 0.5) * 255;
         }
 
-        return { texels, columns, rows, x, y, width, height, size };
+        return { texels, columns, rows, x, y, width, height, size, marked };
     });
 }
 
@@ -273,5 +278,5 @@ export function drawCloud(seed: number, width: number): Word {
         texels[i * 2 + 1] = clamp01(0.25 + dome * 0.5 + cloud * 1.3 - base * 0.4) * 255;
     }
 
-    return { texels, columns, rows, x: 0, y: 0, width, height, size: 80 };
+    return { texels, columns, rows, x: 0, y: 0, width, height, size: 80, marked: false };
 }

@@ -2,7 +2,8 @@
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
-import { cue, taglineHalves } from '../lib/data';
+import Marked from './Marked.astro';
+import { cue, greeting, taglineHalves } from '../lib/data';
 
 const LAYERS = [
     { image: far, bottom: 40, drop: 0.96 },
@@ -14,22 +15,18 @@ const LAYERS = [
 <section id="top" data-hero data-section="Launch" data-stop="Launch" data-utc="08:54" class="hero">
     <div data-hero-stage class="hero-stage">
         <div class="hero-words relative z-10">
-            <h1 data-sky-words="name" class="hero-name display">
-                <span class="hero-word">Thomas</span>{' '}
-                <span data-hero-surname class="hero-word">
-                    Breindl
+            <h1 class="display statement">
+                <span data-sky-words="greeting" class="statement-part">
+                    <Marked text={greeting} />
+                </span>{' '}
+                <span data-sky-words="tagline" class="statement-part">
+                    <span class="hero-half">
+                        <Marked text={taglineHalves.claim} />
+                    </span>{' '}
+                    <span class="hero-half">{taglineHalves.proof}</span>
                 </span>
             </h1>
-            <p data-sky-words="tagline" class="hero-tagline display">
-                <span class="hero-half">
-                    {taglineHalves.claim}
-                    <i data-sun-rests class="sun-rests" />
-                </span>{' '}
-                <span class="hero-half">
-                    {taglineHalves.proof}
-                    <i data-sun-rests class="sun-rests" />
-                </span>
-            </p>
+            <i data-sun-rests class="sun-rests" />
             {/* Where a season can put a line of its own */}
             <p data-hero-status class="hero-status"></p>
         </div>
@@ -63,8 +60,7 @@ const LAYERS = [
 <section id="tagline" data-section="About" data-stop="What I do" data-utc="08:59" class="tagline section-x">
     <p data-sky-words="sentence" aria-hidden="true" class="sentence display">
         <span class="block">
-            {taglineHalves.claim}
-            <i data-sun-goes class="sun-rests" />
+            <Marked text={taglineHalves.claim} />
         </span>{' '}
         <span class="block">{taglineHalves.proof}</span>
     </p>
@@ -85,51 +81,37 @@ const LAYERS = [
         overflow: clip;
     }
 
-    /* One block of cloud from edge to edge between the header and the hills. The widths are those of the longest lines,
-       in the size of the name and of the tagline. */
+    /* One statement in one size, from edge to edge between the header and the hills. On a phone it breaks at the same
+       words as it does further up, so that there it only has to move. */
     .hero-words {
         --edge: 1.25rem;
         --wide: calc(100vw - 2 * var(--edge));
         --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
-        --name: min(var(--wide) / 3.75, var(--sky-height) / 4.5);
-        --tagline: min(var(--name) * 0.46, (var(--sky-height) - 1.72 * var(--name)) / 6.35);
-        padding: calc(var(--header) + 0.5svh) var(--edge) 0;
+        --leading: 1.13;
+        --lines: 6;
+        --type: min(var(--wide) / 7.15, var(--sky-height) / 7.6);
+        --sun: clamp(14 * var(--cell), 4.2vw, 27 * var(--cell));
+        padding: calc(var(--header) + 1svh) var(--edge) 0;
+        font-size: var(--type);
     }
 
-    .hero-name {
-        margin-left: 0.01em;
-        font-size: var(--name);
+    .statement {
+        width: 7.2em;
         letter-spacing: -0.02em;
-        line-height: 0.86;
-    }
-
-    .hero-word {
-        display: block;
-    }
-
-    /* On a phone it breaks at the same words as the large sentence, so that it only has to grow. */
-    .hero-tagline {
-        width: 6.3em;
-        margin-top: 0.45em;
-        margin-left: -0.03em;
-        font-size: var(--tagline);
-        letter-spacing: -0.02em;
-        line-height: 0.98;
+        line-height: var(--leading);
         text-wrap: wrap;
     }
 
-    /* The gap at the end of a line where the sun stands: after the last line on a phone, after the first on a wide screen */
-    .sun-rests {
-        display: inline-block;
-        width: 2.1em;
-        height: 1em;
-        vertical-align: middle;
-        translate: 2.6em 0.3em;
+    .statement-part {
+        display: block;
     }
 
-    .hero-half:first-child .sun-rests,
-    .sentence .sun-rests {
-        display: none;
+    /* The sun rests below the last line, halfway down to the hills or half behind them, and never behind a word. */
+    .sun-rests {
+        --below: calc(var(--sky-height) - (var(--lines) * var(--leading) + 0.4) * 1em);
+        position: absolute;
+        top: calc(100% + max(var(--sun) * 1.25, var(--below) / 2));
+        left: 78vw;
     }
 
     .hero-status {
@@ -147,11 +129,9 @@ const LAYERS = [
     }
 
     .sentence {
-        /* Wide enough for "keep working" and nothing longer */
-        width: 6.3em;
-        margin-left: -0.03em;
+        width: 7.2em;
         /* It ends well above the balloon, which waits below it. */
-        font-size: min((100vw - 2.5rem) / 6.2, (57svh - var(--header) - 2rem) / 6.23);
+        font-size: min((100vw - 2.5rem) / 7.15, (57svh - var(--header) - 2rem) / 5.23);
         letter-spacing: -0.02em;
         line-height: 1;
         text-wrap: wrap;
@@ -165,22 +145,13 @@ const LAYERS = [
 
     @media (min-width: 900px), (orientation: landscape) {
         .hero-words {
-            --name: min(var(--wide) / 7.32, var(--sky-height) / 1.98);
-            --tagline: calc(var(--name) * 7.32 / 15.36);
+            --leading: 1.19;
+            --lines: 3;
+            --type: min(var(--wide) / 15.36, var(--sky-height) / 3.8);
         }
 
-        .hero-name {
-            line-height: 0.95;
-            white-space: nowrap;
-        }
-
-        .hero-word {
-            display: inline;
-        }
-
-        .hero-tagline {
+        .statement {
             width: auto;
-            margin-top: 0.1em;
             white-space: nowrap;
         }
 
@@ -188,14 +159,8 @@ const LAYERS = [
             display: block;
         }
 
-        .hero-half .sun-rests {
-            display: none;
-        }
-
-        .hero-half:first-child .sun-rests {
-            display: inline-block;
-            width: 1.6em;
-            translate: 0 -0.2em;
+        .sun-rests {
+            left: 84vw;
         }
     }
 
@@ -208,13 +173,8 @@ const LAYERS = [
         .sentence {
             /* Five lines that end left of the balloon's way up */
             width: 7.6em;
+            margin-left: -0.03em;
             font-size: min((71vw - 3rem - 24 * var(--cell)) / 7.1, (97svh - var(--header) - 1.5rem) / 5);
-        }
-
-        .sentence .sun-rests {
-            display: inline-block;
-            width: 1.4em;
-            translate: 0 -0.05em;
         }
     }
 
@@ -259,7 +219,7 @@ const LAYERS = [
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        /* The town sinks away below the balloon while the page scrolls, and the sentence hangs where the name was.
+        /* The town sinks away below the balloon while the page scrolls, and the sentence hangs where the greeting was.
            Without WebGL there are no clouds to turn into each other, and both texts scroll. */
         :global(html:not([data-sky='off'])) .hero-stage,
         :global(html:not([data-sky='off'])) .sentence {
@@ -299,7 +259,7 @@ const LAYERS = [
     /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
        flashes first. If the script fails, they come back by themselves. */
     @media (scripting: enabled) {
-        :global(html:not([data-sky])) :is(.hero-name, .hero-tagline) {
+        :global(html:not([data-sky])) .statement {
             animation: wait-for-sky 3s step-end;
         }
 
@@ -321,7 +281,7 @@ const LAYERS = [
     import { sunlight } from '../lib/sun';
     import { createLand, createShine, landColor } from '../lib/town';
 
-    /** How much of the dusk the town takes on when the sun goes behind the name. */
+    /** How much of the dusk the town takes on when the sun goes behind the words. */
     const WARMS = 0.5;
 
     /** The river glitters in the colours of the light on it, from the middle of its path to the edge. */
@@ -422,7 +382,7 @@ const LAYERS = [
                 gsap.timeline({
                     scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: '+=170%', scrub: true },
                 })
-                    .to('.hero-name, .hero-tagline', { opacity: 0, duration: 0.3 }, 0.2)
+                    .to('.statement', { opacity: 0, duration: 0.3 }, 0.2)
                     .from('.sentence', { opacity: 0, duration: 0.3 }, 0.5)
                     .to('.sentence', { opacity: 0, duration: 0.3 }, 1.3);
             }

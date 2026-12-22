@@ -99,6 +99,7 @@
     import { carried, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
+    import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { maxScroll } from '../lib/stops';
 
@@ -150,6 +151,9 @@
     /** What hangs below the balloon follows it later, and `slack` cells behind it at most. */
     const TOWED = { pull: 46, drag: 8.5, lags: 0.35, slack: 15 };
 
+    /** The share of the way to the first stop in which the wind takes the lines under the marked words. */
+    const BLOWS_AWAY = 0.14;
+
     /** The line that the parachute comes down on, right of the texts, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.84);
 
@@ -198,6 +202,15 @@
         /** The same for what hangs below it. */
         const towed = { x: 0, y: 0, vx: 0, vy: 0 };
         const crew = Array.from({ length: CREW_SIZE }, () => NaN);
+
+        const skywriter =
+            document.documentElement.dataset.sky === 'off'
+                ? undefined
+                : createSkywriter(
+                      [...document.querySelectorAll<HTMLElement>('[data-hero] mark')],
+                      still || window.scrollY > window.innerHeight / 2,
+                  );
+
         const claimText = document.createRange();
         claimText.selectNodeContents(claim);
 
@@ -670,6 +683,7 @@
 
         /** Without motion the balloon stands beside every stop with its picture and scrolls along with it. */
         const stand = () => {
+            skywriter?.draw(paint, cell, columns, 0, 1);
             const last = coursePlaces().length - 1;
             const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
             const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
@@ -739,6 +753,7 @@
                 Math.abs(speed) > 20 ||
                 cargo?.isActing() ||
                 breaking.isActive() ||
+                skywriter?.isFlying(seconds) ||
                 seconds - partyAt < 4;
 
             const key = `${window.scrollY} ${lively ? seconds : time}`;
@@ -772,6 +787,8 @@
             const course = courseAt(window.scrollY);
             settle(delta);
             drawSpeed(speed, broken);
+
+            if (course < BLOWS_AWAY) skywriter?.draw(paint, cell, columns, seconds, 1 - course / BLOWS_AWAY);
 
             if (!broken && breaking.progress() > 0 && !breaking.reversed()) {
                 if (course < burstStop() - 0.6) breaking.pause().progress(0);

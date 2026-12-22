@@ -32,8 +32,8 @@
     const FRAMES_PER_SECOND = 12;
 
     /**
-     * The share of the tagline's way to its large size in which the name thins out into the air, and how many of its own
-     * font sizes it sinks.
+     * The share of the tagline's way to its large size in which the greeting thins out into the air, and how many of its
+     * own font sizes it sinks.
      */
     const THINS = { from: 0, to: 0.36 };
 
@@ -158,7 +158,7 @@
             });
         };
 
-        const name = headingOf('name');
+        const greeting = headingOf('greeting');
         const tagline = headingOf('tagline');
         const sentence = headingOf('sentence');
 
@@ -227,8 +227,8 @@
             });
         };
 
-        /** The name thins out above the tagline, which grows into its place. */
-        const spellName = (heading: Heading, keepsOff: Spelling[], grown: number): Spelling[] => {
+        /** The greeting thins out above the tagline, which grows into its place. */
+        const spellGreeting = (heading: Heading, keepsOff: Spelling[], grown: number): Spelling[] => {
             const thinned = shareOf(THINS, grown);
 
             return spell(heading, () => thinned).map((spelling) =>
@@ -240,16 +240,16 @@
         const spelled = (): Spelling[][] => {
             const course = courseAt(window.scrollY);
 
-            if (!still && name && tagline && sentence && course < LEAVES.to) {
+            if (!still && greeting && tagline && sentence && course < LEAVES.to) {
                 const grown = grownAt(course);
 
                 const words = spellTagline(tagline, sentence, grown, course);
 
-                return [spellName(name, words, grown), words];
+                return [spellGreeting(greeting, words, grown), words];
             }
 
             return headings.flatMap((heading) => {
-                if (!still && [name, tagline, sentence].includes(heading)) return [];
+                if (!still && [greeting, tagline, sentence].includes(heading)) return [];
 
                 const { top, bottom, height } = heading.el.getBoundingClientRect();
 
@@ -357,7 +357,7 @@
         document.fonts.ready.then(write, () => {});
 
         if (headings.length) {
-            // Programmers' Day rewrites the surname while it plays.
+            // Programmers' Day rewrites the name while it plays.
             new MutationObserver(write).observe(headings[0].el, {
                 childList: true,
                 characterData: true,

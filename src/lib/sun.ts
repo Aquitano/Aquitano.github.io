@@ -1,10 +1,9 @@
 import { UPPER_RIGHT } from './balloon';
-import { courseAt, coursePlaces, grownAt } from './course';
+import { courseAt, coursePlaces } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { isWide } from './layout';
 import { textBoxes, type Box } from './quiet';
-import { growTo } from './tagline';
 
 type Point = { x: number; y: number };
 
@@ -42,8 +41,11 @@ const FADES = { from: 1.7, to: 2.1 };
 
 const OUT_OF_SIGHT = -0.14;
 
-/** How much of a screen the sun sinks on a phone while the tagline grows across the whole width. */
-const SINKS = 0.17;
+/**
+ * How much of a screen a sun that nobody holds sinks with the hills, and by when, so that the words which leave the first
+ * line pass above it.
+ */
+const SINKS = { by: 0.19, until: 0.45 };
 
 /** How much further the sun goes down at night, so that it is gone where there is no town in front of it. */
 const DIPS = 0.3;
@@ -86,41 +88,17 @@ const root = document.documentElement;
 
 const hero = document.querySelector<HTMLElement>('[data-hero]');
 
-const places = [...document.querySelectorAll<HTMLElement>('[data-sun-rests]')];
+const restingPlace = document.querySelector<HTMLElement>('[data-sun-rests]');
 
 const still = prefersReducedMotion();
 
-/** Where the sun stands over the town when nobody holds it: in the gap at the end of a line of the tagline. */
+/** Where the sun stands over the town when nobody holds it: below the words, where Hero.astro leaves room for it. */
 const overTheTown = (): Point => {
-    const place = places.find((element) => element.getClientRects().length);
+    if (!restingPlace) return { x: window.innerWidth * 0.875, y: window.innerHeight * 0.25 };
 
-    if (!place) return { x: window.innerWidth * 0.875, y: window.innerHeight * 0.25 };
+    const { left, top } = restingPlace.getBoundingClientRect();
 
-    const { left, top, width, height } = place.getBoundingClientRect();
-
-    return { x: left + width / 2, y: top + height / 2 };
-};
-
-const gapAhead = document.querySelector<HTMLElement>('[data-sun-goes]');
-
-const small = document.querySelector<HTMLElement>('[data-sky-words="tagline"]');
-
-const large = document.querySelector<HTMLElement>('[data-sky-words="sentence"]');
-
-const sizeOf = (heading: HTMLElement) => parseFloat(getComputedStyle(heading).fontSize);
-
-/** How far that line has taken the sun along while the tagline grows. On a phone the sun stays below the sentence. */
-const takenAlong = (course: number): Point => {
-    const gap = gapAhead?.getBoundingClientRect();
-
-    if (!gap?.width || !small || !large) return { x: 0, y: 0 };
-
-    const from = overTheTown();
-    const corner = large.getBoundingClientRect();
-    const place = { x: gap.x + gap.width / 2 - corner.x, y: gap.y + gap.height / 2 - corner.y, size: sizeOf(large) };
-    const { x, y } = growTo({ ...from, size: sizeOf(small) }, corner, place, grownAt(course));
-
-    return { x: x - from.x, y: y - from.y };
+    return { x: left, y: top };
 };
 
 /** On the way down it keeps clear of the texts, and next to the address on a phone it is half out of the picture. */
@@ -202,21 +180,19 @@ const readLight = () => {
 
     const held = still ? 0 : (1 - gone) * (falls ? hold.share : 1);
     const rest = falls ? overTheField(course) : overTheTown();
-    const sunk = falls || isWide() || still ? 0 : window.innerHeight * SINKS * course;
+    const sunk = falls || still ? 0 : window.innerHeight * SINKS.by * eased(clamp01(course / SINKS.until));
     const low = at.y / window.innerHeight;
     const night = eased(between(DARKENS, low)) * held;
 
-    const along = falls || still ? { x: 0, y: 0 } : takenAlong(course);
-
     const own = {
-        x: interpolate(rest.x, at.x, held) + along.x * (1 - hold.share),
-        y: interpolate(rest.y, at.y, held) + along.y * (1 - hold.share) + sunk + night * window.innerHeight * DIPS,
+        x: interpolate(rest.x, at.x, held),
+        y: interpolate(rest.y, at.y, held) + sunk * (1 - hold.share) + night * window.innerHeight * DIPS,
     };
 
     const goal = { x: own.x, y: interpolate(own.y, window.innerHeight * OUT_OF_SIGHT, gone) };
     const sun = { x: goal.x + aside.x, y: goal.y + aside.y };
 
-    // The visitor's moon stands across from the sun. By itself it takes the gap in the tagline that the sun has left.
+    // The visitor's moon stands across from the sun. By itself it takes the place that the sun has left.
     const risen = {
         x: interpolate(rest.x, window.innerWidth - own.x, hold.share),
         y: interpolate(rest.y, window.innerHeight * interpolate(MOON.rises, MOON.stands, night), hold.share),
@@ -283,7 +259,7 @@ export function hangBefore(words: Veil[], seconds: number) {
 
     if (course < 0.05) evening.began = near;
 
-    // A sun that nobody holds goes along with the tagline, and the evening it has made lasts until that is gone.
+    // The evening that a sun nobody holds has made lasts until the words are gone.
     const lasts = evening.began * (1 - hold.share) * (1 - between(evening.ends, course));
     const hidden = Math.max(near, lasts);
     behind = still ? hidden : hidden + (behind - hidden) * Math.exp(-seconds / WARMS_IN);
@@ -304,48 +280,24 @@ export function hangBefore(words: Veil[], seconds: number) {
     known = undefined;
 }
 
-/**
- * Where the sun goes when it leaves its gap in the tagline: out to the side until it is clear of the lines below, then
- * down past them to the hills.
- */
-const aroundTheWords = () => {
-    const gap = overTheTown();
-    const words = document.createRange();
-    const tagline = document.querySelector('[data-sky-words="tagline"]');
-
-    if (tagline) words.selectNodeContents(tagline);
-
-    const below = [...words.getClientRects()].filter(({ top }) => top > gap.y);
-    const keeps = radius * 1.1;
-
-    return {
-        gap,
-        side: Math.max(gap.x, ...below.map(({ right }) => right + keeps)),
-        low: Math.max(window.innerHeight * SETS.to, gap.y + keeps * 2, ...below.map(({ bottom }) => bottom + keeps)),
-    };
-};
-
 /** Seconds of the sunrise that the page opens with. */
 const RISES_IN = 3.6;
 
-/** From behind the hills up to the gap in the tagline. */
+/** From behind the hills up to its place below the words. */
 const rise = (seconds: number) =>
     gsap
-        .timeline({ defaults: { ease: 'sine.inOut' } })
-        .set(at, { x: () => aroundTheWords().side - radius * 1.5, y: () => window.innerHeight })
-        .to(at, { x: () => aroundTheWords().side, duration: seconds * 0.4 }, 0)
-        .to(at, { y: () => aroundTheWords().gap.y, duration: seconds * 0.8, ease: 'sine.out' }, 0)
-        .to(at, { x: () => aroundTheWords().gap.x, duration: seconds * 0.4 }, seconds * 0.6);
+        .timeline({ defaults: { duration: seconds, ease: 'sine.out' } })
+        .set(at, { x: () => overTheTown().x - radius * 1.5, y: () => window.innerHeight })
+        .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
+        .to(at, { y: () => overTheTown().y }, 0);
 
 /** A whole day in under a minute, for as long as nobody takes the sun. */
 const passDays = () =>
     gsap
-        .timeline({ repeat: -1, repeatRefresh: true, delay: 5, defaults: { ease: 'sine.inOut' } })
-        .to(at, { x: () => aroundTheWords().side, duration: 6 })
-        .to(at, { y: () => aroundTheWords().low, duration: 9 }, 4)
-        .to(at, { x: () => window.innerWidth * 0.68, duration: 9 }, 12.4)
-        .to(at, { y: () => window.innerHeight, duration: 8, ease: 'sine.in' }, 13)
-        .add(rise(16), 26)
+        .timeline({ repeat: -1, repeatRefresh: true, delay: 5 })
+        .to(at, { x: () => window.innerWidth * 0.68, duration: 17, ease: 'sine.inOut' }, 0)
+        .to(at, { y: () => window.innerHeight, duration: 17, ease: 'sine.in' }, 0)
+        .add(rise(14), 22)
         .to({}, { duration: 6 });
 
 if (hero && !still) {

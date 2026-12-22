@@ -21,6 +21,12 @@ export const socials = [
     },
 ];
 
+/** The first words of the page, in one size with the sentence below. */
+export const greeting = "Hi, I'm Thomas.";
+
+/** The words of both that a plane underlines. */
+export const marked = ['Thomas', 'backend systems'];
+
 /** The two halves of the sentence at the start of the page. The burst writes the second one once more. */
 export const taglineHalves = { claim: 'I build backend systems that', proof: 'keep working when things break.' };
 

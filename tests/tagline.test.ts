@@ -52,14 +52,14 @@ const slides = (grown: number) => grown > 0.4 && grown < 0.66;
 
 const layouts = {
     'a wide screen': {
-        small: set([5, 5], 29, 84, 0.98),
+        small: set([5, 5], 29, 59, 1.19),
         corner: { x: 0, y: 30 },
         large: set([3, 2, 2, 2, 1], 43, 0, 1),
     },
     'a phone': {
-        small: set([2, 1, 2, 2, 2, 1], 21, 124, 0.98),
+        small: set([3, 2, 2, 2, 1], 24, 63, 1.13),
         corner: { x: 0, y: 45 },
-        large: set([2, 1, 2, 2, 2, 1], 28, 0, 1),
+        large: set([3, 2, 2, 2, 1], 24, 0, 1),
     },
 };
 
