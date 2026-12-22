@@ -1,0 +1,11 @@
+---
+interface Props {
+    /** How close the view is to the balloon here. At 1 its radius is that of the launch, grown by the thinner air. */
+    zoom: number;
+}
+
+const { zoom } = Astro.props;
+---
+
+{/* Marks where the balloon hangs at a stop. src/lib/course.ts reads it, and global.css places it. */}
+<span data-berth data-zoom={zoom} aria-hidden="true" class="berth"></span>

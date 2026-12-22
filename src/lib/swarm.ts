@@ -1,11 +1,13 @@
 import { isWide } from './layout';
+import { isInside, type Box } from './quiet';
 import type { Act } from './acts';
 
 export type Pixel = { x: number; y: number; color: string };
 
 export type Art = Pixel[];
 
-type Frame = { x: number; y: number; width: number; height: number };
+/** The middle of a picture's place on the canvas and the room it has there. */
+type Frame = Box;
 
 /** The coloured pixels of an image, measured from its centre. */
 export async function readArt(image: HTMLImageElement): Promise<Art> {
@@ -65,12 +67,18 @@ const extent = (art: Art, axis: 'x' | 'y') => art.reduce((most, pixel) => Math.m
 
 export type Cast = { art: Art; act: Act };
 
+type Staging = {
+    /** Where each picture belongs right now. Without it all of them share the one place that suits a page head. */
+    frameOf?: (index: number) => Frame | undefined;
+    /** Boxes that loose pixels do not fly through. */
+    keepClearOf?: () => Box[];
+};
+
 /**
  * One set of pixels that is a sky of stars between projects and gathers into each project's art as it comes up.
  * The returned `draw(1.5)` is halfway from the second art to the third, and `play(1)` has the second one do its act.
- * A `pinned` canvas stays on screen while the page scrolls past it.
  */
-export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { pinned = false } = {}) {
+export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { frameOf, keepClearOf }: Staging = {}) {
     const ctx = canvas.getContext('2d');
 
     if (!ctx || !cast.length) return undefined;
@@ -93,7 +101,6 @@ export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { pinned = 
     let scale = 1;
     let beside = true;
     let frame: Frame = { x: 0, y: 0, width: 1, height: 1 };
-    let sizes = casts.map(() => 1);
     let shown = '';
     let acting: { index: number; began: number } | undefined;
 
@@ -107,10 +114,16 @@ export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { pinned = 
         scale = Math.min(2, window.devicePixelRatio || 1);
         canvas.width = Math.round(width * scale);
         canvas.height = Math.round(height * scale);
-        sizes = casts.map((art) =>
-            Math.max(2, Math.floor(Math.min(frame.width / art.width, frame.height / art.height))),
-        );
         shown = '';
+    };
+
+    /** The largest whole number of screen pixels per pixel of a picture that fits its place. */
+    const sizeIn = ({ width, height }: Frame, index: number) => {
+        const art = casts.at(index);
+
+        if (index < 0 || !art) return 2;
+
+        return Math.max(2, Math.floor(Math.min(width / art.width, height / art.height) * scale) / scale);
     };
 
     const draw = (position: number) => {
@@ -127,14 +140,13 @@ export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { pinned = 
         const crossing = Math.min(1, Math.max(0, (position - index - LEAVE) / (ARRIVE - LEAVE)));
         const from = casts[index];
         const to = casts[index + 1];
-        const fromSize = sizes[index] ?? 2;
-        const toSize = sizes[index + 1] ?? 2;
         const width = canvas.width / scale;
         const height = canvas.height / scale;
-        // Under a pinned canvas on a phone the text would slide over the art, so there the art scrolls along with it.
-        const scrolls = pinned && !beside ? height : 0;
-        const fromY = frame.y - (position - index) * scrolls;
-        const toY = frame.y + (index + 1 - position) * scrolls;
+        const fromFrame = frameOf?.(index) ?? frame;
+        const toFrame = frameOf?.(index + 1) ?? frame;
+        const fromSize = sizeIn(fromFrame, index);
+        const toSize = sizeIn(toFrame, index + 1);
+        const texts = keepClearOf?.() ?? [];
         const act = acting && casts[acting.index].act;
         const inAct = (at: number, pixel: Pixel) => (act && acting?.index === at ? act(pixel, progress) : pixel);
         let color = '';
@@ -155,16 +167,19 @@ export function createSwarm(canvas: HTMLCanvasElement, cast: Cast[], { pinned = 
             // Pixels with no place in either drawing stay stars, and only the brighter ones are worth drawing.
             if (!start && !end && !particle.bright) continue;
 
-            // Beside the text, stars stay on the picture's side, so none of them ends up behind it.
-            const starX = (beside ? 0.48 + particle.starX * 0.52 : particle.starX) * width;
-            const starY = (beside ? particle.starY : particle.starY * 0.48) * height;
-            const x0 = start ? frame.x + start.x * fromSize : starX;
-            const y0 = start ? fromY + start.y * fromSize : starY;
-            const x1 = end ? frame.x + end.x * toSize : starX;
-            const y1 = end ? toY + end.y * toSize : starY;
+            // With one place for the art, stars stay on its side, so none of them ends up behind the text.
+            const starX = (beside && !frameOf ? 0.48 + particle.starX * 0.52 : particle.starX) * width;
+            const starY = (beside || frameOf ? particle.starY : particle.starY * 0.48) * height;
+            const x0 = start ? fromFrame.x + start.x * fromSize : starX;
+            const y0 = start ? fromFrame.y + start.y * fromSize : starY;
+            const x1 = end ? toFrame.x + end.x * toSize : starX;
+            const y1 = end ? toFrame.y + end.y * toSize : starY;
             const swell = Math.sin(eased * Math.PI);
             const x = x0 + (x1 - x0) * eased + swell * (starX - (x0 + x1) / 2) * 0.55;
             const y = y0 + (y1 - y0) * eased + swell * ((starY - (y0 + y1) / 2) * 0.55 + particle.bend * 90);
+
+            if (texts.some((text) => isInside(text, x, y, 10))) continue;
+
             const home = eased < 0.5 ? start : end;
             const homeSize = eased < 0.5 ? fromSize : toSize;
             const gathered = home ? 1 - swell : 0;

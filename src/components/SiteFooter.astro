@@ -4,41 +4,43 @@ import field from '../assets/land/land-field.png';
 import { site, socials } from '../lib/data';
 import { flight } from '../lib/flight';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
+import Berth from './Berth.astro';
 
 const onFlight = Astro.url.pathname === '/';
 ---
 
-<footer id="contact" data-section="Contact" data-stop="Contact" data-utc="12:55" class="relative overflow-clip">
-    <div data-quiet-sky class="section-x relative z-10 pt-[3svh]">
-        <h2 class="text-xl font-bold md:text-2xl">Got an interesting problem?</h2>
-        <a
-            href={`mailto:${site.email}`}
-            data-email-text
-            class="big-link display mt-4 block w-fit text-[clamp(1.45rem,6.6vw,6.5rem)] whitespace-nowrap"
-        >
-            {site.email}
-        </a>
-        <button
-            data-copy-email
-            data-email={site.email}
-            type="button"
-            aria-label={`Copy email address: ${site.email}`}
-            class="pressable link mt-5 min-h-11 cursor-pointer py-2 noscript:hidden"
-        >
-            <span data-copy-default aria-hidden="true">
-                Copy address
-            </span>
-            <span role="status" aria-live="polite">
-                <span data-copy-done class="hidden">
-                    Copied
+<footer id="contact" data-section="Contact" data-stop="Contact" data-utc="13:05" class="relative overflow-clip">
+    <div class="section-x relative z-10 pt-[3svh]">
+        <div data-quiet-sky class="w-fit">
+            <h2 class="text-xl font-bold md:text-2xl">Got an interesting problem?</h2>
+            <a
+                href={`mailto:${site.email}`}
+                data-email-text
+                class="email big-link display mt-4 block w-fit"
+                set:html={site.email.replace('@', '@<wbr>')}
+            />
+            <button
+                data-copy-email
+                data-email={site.email}
+                type="button"
+                aria-label={`Copy email address: ${site.email}`}
+                class="pressable link mt-5 min-h-11 cursor-pointer py-2 noscript:hidden"
+            >
+                <span data-copy-default aria-hidden="true">
+                    Copy address
                 </span>
-                <span data-copy-fail class="hidden">
-                    Select the address and copy it
+                <span role="status" aria-live="polite">
+                    <span data-copy-done class="hidden">
+                        Copied
+                    </span>
+                    <span data-copy-fail class="hidden">
+                        Select the address and copy it
+                    </span>
                 </span>
-            </span>
-        </button>
+            </button>
+        </div>
     </div>
-    <div class="landscape">
+    <div data-landscape class="landscape">
         <img
             src={far.src}
             width={far.width}
@@ -56,18 +58,21 @@ const onFlight = Astro.url.pathname === '/';
             class="pixels land"
             style={`--w: ${field.width}; --h: ${field.height}; bottom: 0`}
         />
-    </div>
-    <div class="ground relative z-10">
+        {onFlight && <Berth zoom={1} />}
         {onFlight && (
-            <div class="section-x flex flex-wrap items-center gap-x-8 gap-y-2 pt-1 text-lg noscript:hidden">
-                <p data-landing-report role="status" class="landing-report">
-                    Steer the probe to its crew with the mouse, a finger or the arrow keys.
+            <div data-landing-note class="landing-note">
+                <p data-landing-report role="status">
+                    <strong class="block text-xl">Bring the probe down to its crew.</strong>
+                    <span class="pointer-coarse:hidden">Move the mouse over the field, or use the arrow keys.</span>
+                    <span class="pointer-fine:hidden">Slide a finger over the field.</span>
                 </p>
                 <button data-landing-again type="button" class="again pressable">
                     Drop it again
                 </button>
             </div>
         )}
+    </div>
+    <div class="ground relative z-10">
         <div class="section-x flex flex-wrap items-baseline justify-between gap-x-10 gap-y-6 pt-7 pb-8">
             <ul class="flex flex-wrap gap-x-8 gap-y-5 text-lg">
                 {socials.map((social) => (
@@ -109,32 +114,88 @@ const onFlight = Astro.url.pathname === '/';
             <p class="section-x sources">
                 Job figures are from my CV, and the 77% was measured in tests, not in production. Commits were counted
                 on 21 December 2026. Altitude, temperature and pressure are from the probe's {flight.packets} packets of
-                8 July 2023, with the temperature averaged over 21 of them. The landscapes and the landing are drawings.
+                8 July 2023, with the temperature averaged over 21 of them. The landscapes, the crates, the airliner and
+                the landing are drawings.
             </p>
         )}
     </div>
 </footer>
 
 <style>
-    .landscape {
-        position: relative;
-        height: max(calc(112 * var(--cell)), 37svh);
-        touch-action: pan-y;
+    /* On narrow screens the address breaks at the @, which leaves the parachute its lane. */
+    .email {
+        max-width: calc(100vw - var(--gutter) - var(--lane));
+        font-size: min(8vw, 6.5rem);
+        line-height: 1.05;
     }
 
-    /* Room for the parachute between the address and the hills */
-    @media (max-width: 639px) and (orientation: portrait) {
-        .landscape {
-            height: 50svh;
+    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+        .email {
+            font-size: min(6vw, 6.5rem);
+            line-height: 1;
+            white-space: nowrap;
         }
     }
 
-    .landing-report {
-        flex: 0 1 auto;
-        font-weight: 700;
+    /* Tall enough for the parachute to wait between the address and the wheat */
+    .landscape {
+        position: relative;
+        height: max(calc(138 * var(--cell)), 44svh);
+        touch-action: pan-y;
+        user-select: none;
+    }
+
+    /* The canopy of the waiting parachute */
+    .landscape > :global(.berth) {
+        top: auto;
+        bottom: calc(132 * var(--cell));
+        left: 76%;
+        width: 20%;
+    }
+
+    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+        .landscape > :global(.berth) {
+            left: 80%;
+        }
+    }
+
+    .landing-note {
+        position: absolute;
+        right: calc(10% + 4.5rem);
+        bottom: calc(106 * var(--cell));
+        z-index: 10;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        width: max-content;
+        max-width: min(24rem, 86% - 4.75rem);
+        padding: 0.85rem 1.1rem 1rem;
+        background: var(--deep);
+        box-shadow: 0 var(--cell) 0 var(--cell) rgb(3 4 15 / 0.35);
+        transition:
+            opacity 250ms,
+            visibility 250ms;
+    }
+
+    .landing-note[data-away] {
+        opacity: 0;
+        visibility: hidden;
+    }
+
+    @media (max-width: 1023px) and (orientation: portrait) {
+        .landscape {
+            height: max(calc(156 * var(--cell)), 46svh);
+        }
+
+        .landing-note {
+            right: calc(14% + 3.75rem);
+            bottom: calc(96 * var(--cell));
+        }
     }
 
     .again {
+        display: none;
+        align-self: start;
         min-height: 2.75rem;
         padding: 0.4rem 1rem 0.55rem;
         background: var(--fg);
@@ -142,11 +203,16 @@ const onFlight = Astro.url.pathname === '/';
         font-weight: 700;
         cursor: pointer;
         box-shadow: inset 0 calc(-1 * var(--cell)) #93bdfb;
-        visibility: hidden;
     }
 
-    .again[data-ready] {
-        visibility: visible;
+    .landing-note[data-landed] .again {
+        display: block;
+    }
+
+    @media (prefers-reduced-motion: reduce), (scripting: none) {
+        .landing-note {
+            display: none;
+        }
     }
 
     .sources {

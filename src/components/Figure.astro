@@ -3,9 +3,10 @@ interface Props {
     /** The drawing in src/assets/figures/, without its extension. */
     name: string;
     fillSeconds?: number;
+    slowSeconds?: number;
 }
 
-const { name, fillSeconds } = Astro.props;
+const { name, fillSeconds, slowSeconds } = Astro.props;
 
 const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
 
@@ -20,6 +21,7 @@ if (!drawing) throw new Error(`No drawing for the figure ${name}`);
     data-figure={name}
     data-before={before?.src}
     data-fill-seconds={fillSeconds}
+    data-slow-seconds={slowSeconds}
     class="figure"
     style={`--w: ${drawing.width}; --h: ${drawing.height}`}
 >
@@ -35,7 +37,7 @@ if (!drawing) throw new Error(`No drawing for the figure ${name}`);
 
     img {
         /* As wide as the column, unless that would make the figure taller than half a screen. */
-        width: min(100vw - 2.5rem, 52rem, 46svh * var(--w) / var(--h));
+        width: min(var(--beside-lane), 52rem, 46svh * var(--w) / var(--h));
         max-width: none;
         height: auto;
     }
@@ -43,6 +45,8 @@ if (!drawing) throw new Error(`No drawing for the figure ${name}`);
     canvas {
         display: none;
         position: absolute;
+        /* Loose pixels pass behind the text above and below the figure. */
+        z-index: -1;
         max-width: none;
         pointer-events: none;
     }

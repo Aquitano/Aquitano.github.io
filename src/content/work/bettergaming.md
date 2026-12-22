@@ -3,7 +3,7 @@ title: BetterGaming
 subtitle: E-Commerce Platform
 year: '2021'
 description: 'An e-commerce platform for video games with Ajax-powered live search, sorting, and dynamic product data served by PHP and MySQL. User management built on hashed & salted passwords with client-side validation for secure registration and login.'
-summary: 'A game shop with live search, written in PHP and MySQL in 44 commits.'
+summary: 'A game shop with live search, written in PHP and MySQL.'
 tags:
     - PHP
     - MySQL

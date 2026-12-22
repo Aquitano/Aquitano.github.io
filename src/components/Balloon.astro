@@ -1,4 +1,10 @@
 <canvas data-balloon aria-hidden="true"></canvas>
+<button
+    data-grip
+    type="button"
+    class="grip"
+    aria-label="The balloon. Push it with the left and right arrow keys."
+></button>
 
 <style>
     canvas {
@@ -11,15 +17,39 @@
         image-rendering: pixelated;
         pointer-events: none;
     }
+
+    .grip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 9;
+        display: none;
+        cursor: grab;
+        border-radius: 50%;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .grip:active {
+        cursor: grabbing;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .grip {
+            display: block;
+        }
+    }
 </style>
 
 <script>
+    import { coursePlaces, courseAt, screenTop, sinkOf, type Place } from '../lib/course';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { currentReading, flight, readingAt } from '../lib/flight';
+    import { currentReading, flight, readingAt, readingAtScroll, scrollAt } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import {
-        HANDOVER,
         isCaught,
+        isRunning,
         landingReport,
         startLanding,
         stepLanding,
@@ -27,222 +57,411 @@
         type Steering,
     } from '../lib/landing';
     import {
+        CANOPY_RADIUS,
+        CRATE_SIZE,
+        PLANE_LENGTH,
         SHARD_SECONDS,
         drawCanopy,
+        drawConfetti,
+        drawCrate,
         drawCrew,
         drawFallenCanopy,
-        drawFlash,
+        drawLaunchCrew,
         drawLine,
+        drawPlane,
         drawProbe,
         drawShards,
         envelope,
         envelopeDrop,
         makeShards,
     } from '../lib/balloon';
+    import { createPendulum } from '../lib/pendulum';
+    import { figureBoxes, isInside, textBoxes, type Box } from '../lib/quiet';
+
+    /** The envelope, or the parachute after the burst: its middle and its size, in cells. */
+    type Body = { x: number; y: number; radius: number };
+
+    /** Its radius at launch, in cells. */
+    const RADIUS = 13;
 
     const ROPE = 24;
 
-    const GROUND_PRESSURE = readingAt(0).pressure;
+    /** The probe comes closer while the balloon swells to its full size. */
+    const SHORT_ROPE = 16;
+
+    const PROBE_HEIGHT = 6;
+
+    const CANOPY_LINES = 26;
+
+    const CANOPY_HEIGHT = 10;
+
+    /** Cells the balloon keeps between itself and a text, and over how many it starts to make way for one. */
+    const CLEARANCE = 4;
+
+    const MAKES_WAY = 30;
+
+    /** Seconds after the burst at which the parachute starts to open, how long it takes, and how long the fall. */
+    const CHUTE = { from: 0.4, opens: 0.35, falls: 1.1 };
+
+    const CARGO = { stop: 'itestra', crates: 10, dropped: 4, across: 2, dropsAfter: 0.9 };
+
+    const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
+
+    /** Share of the way to the next stop at which the scraps of the burst are left behind. */
+    const LEAVES_SCRAPS = 0.55;
 
     const FRAMES_PER_SECOND = 24;
 
-    /** Seconds after the burst at which the parachute starts to open, and how long it takes. */
-    const CHUTE = { from: 0.4, takes: 0.35 };
+    const GROUND_PRESSURE = readingAt(0).pressure;
 
-    /** How far from the balloon a passing pointer still moves the air around it, in cells. */
-    const DRAFT_REACH = 60;
+    /** On a narrow screen the probe swings less, so that it stays out of the text. */
+    const widestSwing = () => (isWide() ? 0.8 : 0.4);
+
+    const stopOf = (id: string) => coursePlaces().findIndex(({ el }) => el.id === id);
 
     const canvas = document.querySelector<HTMLCanvasElement>('[data-balloon]');
 
+    const grip = document.querySelector<HTMLButtonElement>('[data-grip]');
+
     const ctx = canvas?.getContext('2d');
-
-    const hero = document.querySelector<HTMLElement>('[data-hero]');
-
-    const heroStage = document.querySelector<HTMLElement>('[data-hero-stage]');
 
     const meadow = document.querySelector<HTMLElement>('[data-meadow]');
 
-    const about = document.querySelector<HTMLElement>('#about');
-
-    const projects = document.querySelector<HTMLElement>('[data-projects]');
-
     const apex = document.querySelector<HTMLElement>('[data-apex]');
 
-    const apexStage = document.querySelector<HTMLElement>('[data-apex-stage]');
-
-    const contact = document.querySelector<HTMLElement>('#contact');
+    const landscape = document.querySelector<HTMLElement>('[data-landscape]');
 
     const field = document.querySelector<HTMLElement>('[data-field]');
 
-    const report = document.querySelector<HTMLElement>('[data-landing-report]');
+    const note = document.querySelector<HTMLElement>('[data-landing-note]');
 
-    const again = document.querySelector<HTMLButtonElement>('[data-landing-again]');
+    const report = note?.querySelector<HTMLElement>('[data-landing-report]');
 
-    if (canvas && ctx && hero && heroStage && meadow && about && projects && apex && apexStage && contact && field) {
+    const again = note?.querySelector<HTMLButtonElement>('[data-landing-again]');
+
+    if (canvas && grip && ctx && meadow && apex && landscape && field && note && report && again) {
         const still = prefersReducedMotion();
-        const clamp01 = gsap.utils.clamp(0, 1);
+        const { clamp, interpolate } = gsap.utils;
+        const clamp01 = clamp(0, 1);
         const smooth = gsap.parseEase('sine.inOut');
         const shards = makeShards(170);
-        const pointer = { x: -1000, y: -1000 };
-        const draft = { x: 0, speed: 0 };
-        const centre = { x: -1000, y: -1000 };
+        const hang = createPendulum();
+        /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
+        const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         const steering: Steering = { push: 0 };
+        const instruction = [...report.childNodes];
+        let held: { x: number; y: number; pointer: number } | undefined;
         let cell = 3;
         let columns = 1;
         let rows = 1;
-        let wide = true;
         let burstAt: number | undefined;
         let mendedAt = -Infinity;
+        let flybyAt: number | undefined;
         let landing: Landing | undefined;
+        let landedAt = 0;
         let shown = '';
+        /** The texts and figures of this frame. Scenery asks for them once per pixel. */
+        let covers: Box[] = [];
+        let grabbed: Body = { x: 0, y: 0, radius: 0 };
 
         const resize = () => {
             const before = columns;
             cell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
             columns = canvas.width = Math.ceil(canvas.clientWidth / cell);
             rows = canvas.height = Math.ceil(canvas.clientHeight / cell);
-            wide = isWide();
             shown = '';
 
             // A phone resizes the page whenever its address bar moves, which should not end a landing.
             if (columns !== before) landing = undefined;
         };
 
-        const paint = (x: number, y: number, color: string) => {
+        const fill = (x: number, y: number, width: number, height: number, color: string) => {
             ctx.fillStyle = color;
-            ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+            ctx.fillRect(Math.round(x), Math.round(y), width, height);
+        };
+
+        const paint = (x: number, y: number, color: string) => fill(x, y, 1, 1, color);
+
+        const isCovered = (x: number, y: number) =>
+            covers.some((box) => isInside(box, (x + 0.5) * cell, (y + 0.5) * cell, cell * 2));
+
+        /** Draws scenery, which goes behind texts and figures by leaving out whatever would touch them. */
+        const fillBehind = (x: number, y: number, width: number, height: number, color: string) =>
+            isCovered(x + width / 2, y + height / 2) || fill(x, y, width, height, color);
+
+        const paintBehind = (x: number, y: number, color: string) => fillBehind(x, y, 1, 1, color);
+
+        const drawBalloon = ({ x, y, radius }: Body, probe: { x: number; y: number }) => {
+            const neck = y + envelopeDrop(radius);
+            drawLine(paint, x, neck, probe.x, probe.y, '#e8eeff');
+            drawProbe(paint, probe.x, probe.y + PROBE_HEIGHT - 1);
+            ctx.drawImage(envelope(radius), Math.round(x - radius), Math.round(y - radius));
+        };
+
+        const drawParachute = (x: number, y: number, probe: { x: number; y: number }, open = 1) => {
+            for (const side of [-12, -5, 5, 12]) {
+                drawLine(paint, x + side * open, y, probe.x, probe.y - PROBE_HEIGHT + 1, '#aebbe0');
+            }
+
+            drawCanopy(paint, Math.round(x), Math.round(y), open);
+            drawProbe(paint, probe.x, probe.y);
         };
 
         /** The balloon grows as the air around it thins: its radius follows the cube root of the recorded pressure. */
-        const radiusNow = () =>
-            Math.round((wide ? 13 : 10) * Math.cbrt(GROUND_PRESSURE / currentReading().pressure) * (wide ? 1 : 0.86));
+        const radiusAt = (pressure: number, zoom: number) => RADIUS * zoom * Math.cbrt(GROUND_PRESSURE / pressure);
 
-        const drawBalloon = (x: number, centreY: number, radius: number, seconds: number, rope = ROPE) => {
-            const top = x + draft.x;
-            const swing = (still ? 0 : Math.sin(seconds * 0.9) * 2.4) - draft.x * 0.45;
-            const neck = centreY + envelopeDrop(radius);
-            Object.assign(centre, { x: top, y: centreY });
-            drawLine(paint, top, neck, top + swing * 0.5, neck + rope * 0.5, '#e8eeff');
-            drawLine(paint, top + swing * 0.5, neck + rope * 0.5, top + swing, neck + rope, '#e8eeff');
-            drawProbe(paint, top + swing, neck + rope + 5);
-            ctx.drawImage(envelope(radius), Math.round(top - radius), Math.round(centreY - radius));
+        const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
+
+        /** Where the balloon hangs while the page rests at a stop, or the parachute on the way down. */
+        const restingAt = (index: number, falling: boolean, pressure = currentReading().pressure): Body => {
+            const place = coursePlaces()[index];
+            const { berth, top } = place;
+            const x = berth.x / cell;
+            // Below the last stop there is only the end of the page, which takes it along.
+            const at = index === coursePlaces().length - 1 ? Math.max(top, window.scrollY) : top;
+            const y = (screenTop(place, at) + berth.y) / cell;
+            const radius = Math.min(berth.room / cell, radiusAt(pressure, berth.zoom));
+
+            if (index === 0) return { x, y: rows - 7 - PROBE_HEIGHT - ROPE - envelopeDrop(Math.round(radius)), radius };
+
+            if (!falling) return { x, y, radius };
+
+            // The parachute opens where the probe hung below the balloon.
+            const hung = y + envelopeDrop(radius) + SHORT_ROPE - CANOPY_LINES;
+
+            return { x, y: index === burstStop() ? Math.min(hung, rows * 0.62) : y, radius: CANOPY_RADIUS };
         };
 
-        /** The probe under its parachute, which leans into the way it is going. */
-        const drawDescent = (x: number, probeY: number, seconds: number, { open = 1, lean = 0 } = {}) => {
-            const swing = lean + (still ? 0 : Math.sin(seconds * 1.15) * 3);
-            const canopyY = probeY - 26;
+        /** How much room a body takes up around its middle, together with what hangs below it. */
+        const roomFor = (radius: number, falling: boolean) =>
+            falling
+                ? { up: CANOPY_HEIGHT, down: CANOPY_LINES, side: CANOPY_RADIUS }
+                : { up: radius, down: envelopeDrop(radius) + ROPE + PROBE_HEIGHT, side: radius };
 
-            for (const side of [-12, -5, 5, 12]) {
-                drawLine(paint, x + swing + side * open, canopyY, x, probeY - 6, 'rgb(232 238 255 / 0.75)');
+        const blocksOf = (place: Place, falling: boolean) =>
+            place.blocks.flatMap(({ left, right, top, bottom, afterBurst }) => {
+                const at = screenTop(place, window.scrollY);
+
+                return afterBurst && !falling
+                    ? []
+                    : [
+                          {
+                              left: left / cell,
+                              right: right / cell,
+                              top: (at + top) / cell,
+                              bottom: (at + bottom) / cell,
+                          },
+                      ];
+            });
+
+        /** Changes sides through the gap between two texts, below the one that leaves and above the one that comes. */
+        const crossOver = (index: number, from: Body, to: Body, share: number, falling: boolean): Body => {
+            const leaving = blocksOf(coursePlaces()[index], falling);
+            const coming = blocksOf(coursePlaces()[index + 1], falling);
+            const gapTop = Math.max(...leaving.map(({ bottom }) => bottom));
+            const gapBottom = Math.min(...coming.map(({ top }) => top));
+            const across = smooth(clamp01((0.85 - (gapTop + gapBottom) / 2 / rows) / 0.7));
+            const grown = coursePlaces()[index + 1].held ? clamp01((share - 0.5) * 2) ** 2 : across;
+            const x = interpolate(from.x, to.x, across);
+            const y = interpolate(from.y, to.y, across);
+            const full = roomFor(interpolate(from.radius, to.radius, grown), falling);
+            const fits = Math.min(1, (gapBottom - gapTop - CLEARANCE * 2) / (full.up + full.down));
+            // It draws in a little to get through a gap that is smaller than itself.
+            const radius = full.side * interpolate(1, falling ? 1 : fits, clamp01(Math.min(across, 1 - across) * 5));
+            const { up, down, side } = roomFor(radius, falling);
+
+            /** How much the balloon has to mind a text it is getting close to from the side, from 0 to 1. */
+            const minds = (blocks: typeof leaving) => {
+                const left = Math.min(...blocks.map((block) => block.left));
+                const right = Math.max(...blocks.map((block) => block.right));
+                const distance = Math.max(left - x, x - right, 0) - side - CLEARANCE;
+
+                return smooth(clamp01(1 - distance / MAKES_WAY));
+            };
+
+            // At rest on either side it has a column of its own, however close the text is.
+            const left = clamp01(across * 10);
+            const arrived = clamp01((1 - across) * 10);
+            const lower = Math.max(0, gapTop + CLEARANCE + up - y) * minds(leaving) * left;
+            const higher = Math.max(0, y + lower + down + CLEARANCE - gapBottom) * minds(coming) * arrived;
+
+            return { x, y: y + lower - higher, radius };
+        };
+
+        /** On a narrow screen every text passes the balloon, which draws back into its lane until it has gone by. */
+        const makeWay = (index: number, body: Body, falling: boolean): Body => {
+            const { up, down } = roomFor(body.radius, falling);
+            const lane = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--lane')) / 100;
+            const inLane = Math.min(body.radius, (columns * lane) / 2 - 2);
+
+            const near = coursePlaces()
+                .slice(Math.max(1, index - 1), index + 2)
+                .flatMap((place) => blocksOf(place, falling))
+                .map(({ right, top, bottom }) => {
+                    const distance = Math.max(top - (body.y + down), body.y - up - bottom, 0);
+
+                    return { right, crowds: 1 - smooth(clamp01((distance - CLEARANCE) / MAKES_WAY)) };
+                });
+
+            const crowded = Math.max(0, ...near.map(({ crowds }) => crowds));
+            const radius = falling ? body.radius : interpolate(body.radius, inLane, crowded);
+
+            return {
+                x: Math.max(
+                    ...near.map(({ right, crowds }) => interpolate(body.x, right + radius + CLEARANCE - 1, crowds)),
+                    body.x,
+                ),
+                y: body.y,
+                radius,
+            };
+        };
+
+        /** Where the balloon is at a point of the flight. It depends on nothing but the scroll position. */
+        const bodyAt = (course: number, falling: boolean, pressure?: number): Body => {
+            const last = coursePlaces().length - 1;
+            const index = Math.min(last, Math.floor(course));
+            const from = restingAt(index, falling, pressure);
+            const to = restingAt(Math.min(last, index + 1), falling, pressure);
+            let share = course - index;
+
+            if (falling && index === burstStop()) {
+                const { top } = coursePlaces()[index + 1];
+                const began = scrollAt(flight.burst);
+                share = clamp01((window.scrollY - began) / Math.max(1, top - began));
             }
 
-            drawCanopy(paint, Math.round(x + swing), canopyY, open);
-            drawProbe(paint, x, probeY);
+            // Off the meadow it is up before the first text comes along.
+            const moved = smooth(index === 0 ? clamp01(share / 0.62) : share);
+            const between = interpolate(from, to, moved);
+
+            if (!isWide()) return makeWay(index, between, falling);
+
+            return Math.abs(to.x - from.x) > columns * 0.25 && index < last
+                ? crossOver(index, from, to, share, falling)
+                : between;
         };
 
-        const through = (el: HTMLElement) => {
-            const { top, height } = el.getBoundingClientRect();
+        type Crate = { hung: boolean; fellAt?: number; from: { x: number; y: number; scroll: number }; push: number };
 
-            return clamp01(-top / Math.max(1, height - window.innerHeight));
+        const crates: Crate[] = Array.from({ length: CARGO.crates }, (_, i) => ({
+            hung: false,
+            from: { x: 0, y: 0, scroll: 0 },
+            push: ((i * 7) % 5) - 2,
+        }));
+
+        let unloadAt = Infinity;
+
+        /** Ten crates for the code at itestra. Four of them go overboard with the lines the rewrite saved. */
+        const drawCargo = (course: number, body: Body, probe: { x: number; y: number }, seconds: number) => {
+            const passed = course - stopOf(CARGO.stop);
+
+            if (Math.abs(passed) > 0.95) return;
+
+            const lighter = seconds > unloadAt ? CARGO.dropped : 0;
+            const loaded = Math.floor(clamp01((passed + 0.2) / 0.14) * (CARGO.crates - lighter));
+            const count = passed > 0.09 ? 0 : loaded;
+            let let_go = 0;
+
+            for (const [i, crate] of crates.entries()) {
+                const row = Math.floor(i / CARGO.across);
+                const lean = ((probe.x - body.x) / ROPE) * (row + 1) * CRATE_SIZE.height * 0.6;
+                const x = probe.x + ((i % CARGO.across) - 1) * CRATE_SIZE.width + lean;
+                const y = probe.y + PROBE_HEIGHT + 1 + (row + 1) * CRATE_SIZE.height;
+
+                if (i < count) {
+                    Object.assign(crate, { hung: true, fellAt: undefined, from: { x, y, scroll: window.scrollY } });
+                    drawCrate(paint, x, y);
+
+                    continue;
+                }
+
+                if (crate.hung) {
+                    crate.hung = false;
+                    crate.fellAt = passed > -0.06 ? seconds + let_go++ * 0.09 : undefined;
+                }
+
+                if (crate.fellAt === undefined) continue;
+
+                const age = Math.max(0, seconds - crate.fellAt);
+
+                // The balloon climbs away from them, so scrolling on makes them fall faster.
+                const fallenTo =
+                    crate.from.y + age * age * 170 + Math.max(0, window.scrollY - crate.from.scroll) / cell;
+
+                if (fallenTo > rows + 10) crate.fellAt = undefined;
+                else drawCrate(paintBehind, crate.from.x + crate.push * age * 9, fallenTo);
+            }
+
+            // Lighter by four crates, it jumps. On its way out it lets go of the rest and has a text above it.
+            if (let_go === CARGO.dropped) pull.vy -= 36;
         };
 
-        /** How far the page has scrolled the climbing balloon off the screen, in cells. */
-        const climbedAway = () => {
-            if (still) return (heroStage.getBoundingClientRect().top / cell) * 1.2;
+        /** An airliner crosses at the height airliners fly at. */
+        const drawFlyby = (course: number, seconds: number) => {
+            const stop = stopOf(FLYBY.stop);
+            const passed = Math.abs(course - stop);
 
-            if (wide) return 0;
+            if (passed > 0.7) flybyAt = undefined;
+            else if (passed < 0.3) flybyAt ??= seconds;
 
-            return Math.min(0, (about.getBoundingClientRect().bottom - window.innerHeight * 0.85) / cell) * 1.2;
+            if (flybyAt === undefined) return;
+
+            const age = seconds - flybyAt;
+            const nose = (age / FLYBY.seconds) * (columns + PLANE_LENGTH);
+            const fade = 1 - clamp01((age - FLYBY.seconds) / FLYBY.fade);
+            const height = rows * ((isWide() ? 0.13 : 0.7) + sinkOf(stop, course, burstStop()) * 0.8);
+
+            if (fade > 0) drawPlane(paintBehind, nose, Math.round(height), columns, fade);
         };
 
-        /** Off the meadow and up. On wide screens it keeps the visitor company until the projects need the room, on
-            narrow ones until the figures do. */
-        const climb = (seconds: number) => {
-            const lift = still ? 0 : through(hero);
-            const rise = smooth(clamp01(lift / (wide ? 0.6 : 0.9)));
-            const x = Math.round(columns * (wide ? 0.86 : 0.8 - 0.3 * rise));
-            const ground = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
-            const radius = radiusNow();
-            const above = envelopeDrop(radius) + ROPE + 5;
-            const start = rows - 7;
-            const probe = start + (rows * (wide ? 0.66 : 0.31) - start) * rise;
-            const leaving = clamp01(1 - projects.getBoundingClientRect().top / window.innerHeight);
+        /** The balloon floats back to its place once nobody holds it. */
+        const settle = (seconds: number) => {
+            if (held) return;
 
-            if (ground < rows + 12 && lift < 1) drawCrew(paint, Math.round(columns * (wide ? 0.86 : 0.8)), ground);
+            const dt = Math.min(seconds, 0.04);
+            pull.vx += (-pull.x * 14 - pull.vx * 2.6) * dt;
+            pull.vy += (-pull.y * 14 - pull.vy * 2.6) * dt;
+            pull.x += pull.vx * dt;
+            pull.y += pull.vy * dt;
 
-            drawBalloon(
-                x,
-                probe + climbedAway() - above - smooth(leaving) * rows * 1.1,
-                radius,
-                lift > 0 ? seconds : seconds * 0.6,
+            if (Math.hypot(pull.x, pull.y) < 0.05 && Math.hypot(pull.vx, pull.vy) < 0.2) {
+                Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
+            }
+        };
+
+        const climb = (course: number, seconds: number, delta: number) => {
+            const pose = bodyAt(course, false);
+
+            const strain = clamp01(
+                (course - burstStop()) / Math.max(0.001, courseAt(scrollAt(flight.burst)) - burstStop()),
             );
-        };
 
-        const burst = (seconds: number) => {
-            const away = apexStage.getBoundingClientRect().top / cell;
-            const x = columns * (wide ? 0.74 : 0.5);
-            const middle = rows * (wide ? 0.42 : 0.56);
-            const centreY = middle + away * 0.8;
-            const whole = currentReading().time < flight.burst;
-            const stage = through(apex);
-
-            if (whole && burstAt !== undefined) {
+            if (burstAt !== undefined) {
                 burstAt = undefined;
                 mendedAt = seconds;
             }
 
-            if (!whole && burstAt === undefined) {
-                burstAt = seconds;
-                apex.dataset.burstThrough = String(stage);
-            }
+            // The last breath before it gives way: it swells beyond what the pressure alone would do.
+            const mended = 1 - (1 - clamp01((seconds - mendedAt) / 0.5)) ** 3;
+            const radius = Math.max(2, Math.round(pose.radius * mended * (1 + strain ** 3 * 0.12)));
+            const shake = strain > 0.6 ? Math.round(Math.sin(seconds * 70) * strain) : 0;
+            const sway = Math.sin(seconds * 0.7) * 1.3 * clamp01(course * 3);
+            const body = { x: pose.x + pull.x + sway + shake, y: pose.y + pull.y, radius };
+            const rope = interpolate(ROPE, SHORT_ROPE, clamp01((course - burstStop() + 0.5) * 2));
+            const probe = hang({ x: body.x, y: body.y + envelopeDrop(radius) }, rope, delta, widestSwing());
+            const ground = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
 
-            apex.toggleAttribute('data-burst', !whole);
+            if (course < 1 && ground < rows + 12) drawLaunchCrew(paint, Math.round(restingAt(0, false).x), ground);
 
-            // It swells on the last stretch and trembles before it gives way.
-            const tension = clamp01(stage / 0.3);
-            const radius = Math.round(radiusNow() * (1 + 0.16 * tension ** 2));
-
-            if (whole) {
-                const regrown = still ? 1 : 1 - (1 - clamp01((seconds - mendedAt) / 0.5)) ** 3;
-                const tremble = !still && tension > 0.72 ? Math.round(Math.sin(seconds * 70) * tension) : 0;
-                drawBalloon(x + tremble, centreY, Math.max(4, Math.round(radius * regrown)), seconds, 16);
-
-                return;
-            }
-
-            const age = still ? Infinity : seconds - (burstAt ?? seconds);
-            const open = clamp01((age - CHUTE.from) / CHUTE.takes);
-            const at = Number(apex.dataset.burstThrough ?? 0);
-            const share = smooth(clamp01((stage - at) / Math.max(0.01, 1 - at)));
-            const hangs = middle + envelopeDrop(radius) + 21;
-            // It drops until the canopy fills, then the scroll lowers it to where the descent takes over.
-            const dropped = 16 * clamp01(age / 0.7) ** 2;
-            const y = hangs + dropped + (rows * 0.5 - hangs - dropped) * share + (wide ? 0 : away);
-            drawDescent(x + (columns * (wide ? 0.9 : 0.5) - x) * share, y, seconds, { open });
-
-            if (age < SHARD_SECONDS) {
-                drawFlash(paint, { x, y: centreY, radius }, age);
-                drawShards(ctx, shards, { x, y: centreY, radius }, age);
-            }
+            drawFlyby(course, seconds);
+            drawBalloon(body, probe);
+            drawCargo(course, body, probe, seconds);
+            grabbed = body;
         };
 
-        const drawLanded = (landed: Landing, ground: number, seconds: number) => {
-            const { x, crew } = landed;
-            const caught = isCaught(landed);
-            const running = !caught && Math.abs(x - crew) > 17;
-
-            const hop = (i: number) => {
-                if (still || i === 3) return 0;
-
-                if (caught) return Math.round(Math.abs(Math.sin(seconds * 5 + i * 1.3)) * 3);
-
-                return running ? Math.round(Math.abs(Math.sin(seconds * 14 + i * 2))) : 0;
-            };
-
-            drawFallenCanopy(paint, Math.round(x), Math.round(ground));
-            drawProbe(paint, x, ground);
-            drawCrew(paint, crew, ground, hop);
+        const showNote = (away: boolean, landed: boolean) => {
+            note.toggleAttribute('data-away', away);
+            note.toggleAttribute('data-landed', landed);
         };
 
         const drawWind = ({ streaks, height }: Landing, ground: number) => {
@@ -250,135 +469,306 @@
                 const nearby = Math.abs(streak.height - height) < 26;
                 const color = nearby ? 'rgb(255 255 255 / 0.8)' : 'rgb(255 255 255 / 0.32)';
 
-                for (let i = 0; i < streak.length; i++) paint(streak.x + i, ground - streak.height, color);
+                fillBehind(streak.x, ground - streak.height, streak.length, 1, color);
             }
         };
 
-        const say = (text: string) => report?.replaceChildren(text);
+        const drawLanded = (landed: Landing, ground: number, seconds: number) => {
+            const { x, crew } = landed;
+            const caught = isCaught(landed);
+            const running = isRunning(landed);
+            const age = seconds - landedAt;
 
-        const instruction = report?.textContent ?? '';
+            drawFallenCanopy(paint, Math.round(x) + (caught ? 8 : 0), Math.round(ground));
 
-        const begin = () => {
-            landing = startLanding(columns, columns * (wide ? 0.9 : 0.86));
+            if (caught) drawConfetti(paint, crew, ground, still ? Infinity : age);
+
+            // The one in the middle holds a caught probe up. Whoever has run for it waves once they are there.
+            drawCrew(paint, crew, ground, (member) => ({
+                cheers: caught || (!running && member === 1),
+                hop: still
+                    ? 0
+                    : caught
+                      ? Math.round(Math.abs(Math.sin(age * 6 + member * 1.1)) * 7 * Math.max(0.3, 1 - age / 6))
+                      : running
+                        ? Math.round(Math.abs(Math.sin(seconds * 14 + member * 2)) * 2)
+                        : 0,
+            }));
+            const lifted = Math.round(Math.abs(Math.sin(age * 6 + 1.1)) * 7 * Math.max(0.3, 1 - age / 6));
+            drawProbe(paint, caught ? crew - 12 : x, caught ? ground - 17 - (still ? 0 : lifted) : ground);
+        };
+
+        const say = ({ title, text }: { title: string; text: string }) => {
+            const loud = document.createElement('strong');
+            loud.className = 'block text-xl';
+            loud.textContent = title;
+            report.replaceChildren(loud, text);
+        };
+
+        const reset = () => {
+            landing = undefined;
             steering.towards = undefined;
-            say(instruction);
-            again?.toggleAttribute('data-ready', false);
+            steering.push = 0;
+            report.replaceChildren(...instruction);
+            showNote(false, false);
         };
 
-        const land = (seconds: number, dt: number) => {
+        /** Whether the visitor can take the probe over: the wheat is on the screen and nobody has landed yet. */
+        const isWaiting = () => landing !== undefined && !landing.steered;
+
+        const takeOver = () => {
+            if (!landing || landing.steered) return;
+
+            landing.steered = true;
+            Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
+            showNote(true, false);
+        };
+
+        const fall = (course: number, seconds: number, delta: number) => {
+            burstAt ??= Math.abs(course - burstStop()) < 0.5 ? seconds : -Infinity;
+
+            if (course - burstStop() > LEAVES_SCRAPS) burstAt = -Infinity;
+
+            const age = seconds - burstAt;
             const ground = field.getBoundingClientRect().bottom / cell - 36;
-            const ready = rows - 8;
-            const arriving = clamp01(1 - (ground - ready) / (rows * 0.9));
+            const pose = bodyAt(course, true);
+            const atField = ground < rows - 4 && course > coursePlaces().length - 1.4;
 
-            if (landing && ground > rows + 50) landing = undefined;
+            if (landing && ground > rows + 60) reset();
 
-            if (!landing && ground <= ready) {
-                begin();
+            if (!landing && atField) landing = startLanding(columns, pose.x, ground - pose.y - CANOPY_LINES);
 
-                if (landing && still) {
-                    Object.assign(landing, { height: 0, missed: 0, x: columns * 0.7, crew: columns * 0.7 - 34 });
-                    again?.toggleAttribute('data-ready', true);
+            if (landing?.steered) {
+                const inTheAir = landing.missed === undefined;
+                stepLanding(landing, steering, columns, delta);
+                grabbed.radius = 0;
+
+                if (inTheAir && landing.missed !== undefined) {
+                    landedAt = seconds;
+                    say(landingReport(landing));
+                    showNote(false, true);
                 }
-            }
 
-            if (!landing) {
-                const from = wide ? rows * 0.5 : -8;
-                const x = columns * (wide ? 0.9 : 0.86);
-                drawDescent(x, from + (ground - HANDOVER - from) * arriving, seconds);
+                if (landing.missed !== undefined) {
+                    drawLanded(landing, ground, seconds);
 
-                return;
-            }
+                    return;
+                }
 
-            const inTheAir = landing.missed === undefined;
-            stepLanding(landing, steering, columns, dt);
-
-            if (inTheAir && landing.missed !== undefined) {
-                say(landingReport(landing));
-                again?.toggleAttribute('data-ready', true);
-            }
-
-            if (landing.missed !== undefined) {
-                drawLanded(landing, ground, seconds);
+                const probe = { x: landing.x, y: ground - landing.height };
+                drawWind(landing, ground);
+                drawCrew(paint, landing.crew, ground, () => ({ hop: 0, cheers: false }));
+                drawParachute(probe.x + landing.speed * 0.25, probe.y - CANOPY_LINES, probe);
 
                 return;
             }
 
-            drawWind(landing, ground);
-            drawCrew(paint, landing.crew, ground);
-            drawDescent(landing.x, ground - landing.height, seconds, { lean: landing.speed * 0.22 });
+            if (landing) {
+                stepLanding(landing, steering, columns, delta);
+                Object.assign(landing, { x: pose.x + pull.x, height: ground - pose.y - pull.y - CANOPY_LINES });
+                drawWind(landing, ground);
+                drawCrew(paint, landing.crew, ground, (member) => ({
+                    hop: 0,
+                    cheers: member === 0 && Math.sin(seconds * 3) > 0.2,
+                }));
+            }
+
+            // It drops until the canopy fills, and then the scroll takes over.
+            const start = restingAt(burstStop(), true);
+            const dropped = smooth(clamp01(age / CHUTE.falls));
+
+            const body = {
+                x: interpolate(start.x, pose.x, dropped) + pull.x + Math.sin(seconds * 0.9) * 1.6,
+                y: interpolate(start.y, pose.y, dropped) + pull.y,
+                radius: CANOPY_RADIUS,
+            };
+
+            const probe = hang(body, CANOPY_LINES, delta, widestSwing());
+
+            if (age < SHARD_SECONDS) {
+                const whole = restingAt(burstStop(), false);
+                const place = coursePlaces()[burstStop()];
+                const gone = (screenTop(place, window.scrollY) - screenTop(place, place.top)) / cell;
+                // The text about the burst fades in half a second later, and from then on the scraps go behind it.
+                drawShards(age < 0.6 ? fill : fillBehind, shards, { ...whole, y: whole.y + gone }, age);
+            }
+
+            drawParachute(body.x, body.y, probe, clamp01((age - CHUTE.from) / CHUTE.opens));
+            grabbed = body;
         };
 
-        /** Air pushed aside by the pointer rocks the balloon on its string, and the balloon swings back. */
-        const settle = (dt: number) => {
-            draft.speed += (-draft.x * 26 - draft.speed * 2.8) * dt;
-            draft.x += draft.speed * dt;
+        /** Without motion the balloon stands beside every stop and scrolls along with it. */
+        const stand = () => {
+            const ground = field.getBoundingClientRect().bottom / cell - 36;
+            const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
+            const last = coursePlaces().length - 1;
 
-            if (Math.abs(draft.x) < 0.05 && Math.abs(draft.speed) < 0.4) Object.assign(draft, { x: 0, speed: 0 });
+            if (launch > -20) drawLaunchCrew(paint, Math.round(restingAt(0, false).x), launch);
+
+            for (const [i, place] of coursePlaces().entries()) {
+                const away = (place.top - window.scrollY) / cell;
+
+                if (i === last || Math.abs(away) > rows * 1.2) continue;
+
+                const falling = i > burstStop();
+                const body = bodyAt(i, falling, readingAtScroll(place.top).pressure);
+                body.y += away;
+
+                if (falling) {
+                    drawParachute(body.x, body.y, { x: body.x, y: body.y + CANOPY_LINES });
+
+                    continue;
+                }
+
+                const radius = Math.round(body.radius);
+                drawBalloon({ ...body, radius }, { x: body.x, y: body.y + envelopeDrop(radius) + ROPE });
+            }
+
+            if (ground < rows + 60) {
+                const x = columns * 0.6;
+                drawLanded({ ...startLanding(columns, x, 0), crew: x, missed: 0 }, ground, 0);
+            }
         };
 
-        let last = 0;
+        let lastSeconds = 0;
+        let gripSize = 0;
 
-        const draw = (now: number) => {
-            const time = Math.floor(now * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
-            const dt = Math.min(0.1, time - last);
-            const { innerHeight, scrollY } = window;
-            const apexBox = apex.getBoundingClientRect();
-            const inBurst = apexBox.top < innerHeight && apexBox.bottom > innerHeight * (wide ? 1 : 0) - 1;
-            const falling = !inBurst && apexBox.bottom <= innerHeight;
-            const nearField = field.getBoundingClientRect().top < innerHeight * 1.6;
+        const draw = (seconds: number) => {
+            const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
 
-            const climbing = still
-                ? hero.getBoundingClientRect().bottom > 0
-                : wide
-                  ? projects.getBoundingClientRect().top > 0
-                  : about.getBoundingClientRect().bottom > 0;
+            const lively =
+                held ||
+                pull.x ||
+                pull.vx ||
+                pull.vy ||
+                landing?.steered ||
+                (burstAt !== undefined && seconds - burstAt < SHARD_SECONDS);
 
-            const active = climbing || inBurst || (falling && (wide || nearField));
-            const animated = active && (!still || (landing && landing.missed === undefined));
-            const key = `${scrollY} ${animated ? time : 0} ${landing?.missed ?? ''}`;
+            const key = `${window.scrollY} ${lively ? seconds : time}`;
 
-            if (key === shown) return;
+            if (key === shown || !coursePlaces().length) return;
 
-            last = time;
+            const delta = Math.min(0.1, seconds - lastSeconds);
+            const broken = currentReading().time >= flight.burst;
+            lastSeconds = seconds;
             shown = key;
-            settle(dt);
+            covers = [...textBoxes(), ...figureBoxes()];
             ctx.clearRect(0, 0, columns, rows);
+            apex.toggleAttribute('data-burst', broken);
 
-            const seconds = still && landing?.missed !== undefined ? 0 : time;
+            if (still) {
+                stand();
 
-            if (climbing) climb(still ? 0 : seconds);
-            else if (inBurst) burst(still ? 0 : seconds);
-            else if (falling && (wide || nearField)) land(seconds, dt);
+                return;
+            }
+
+            const course = courseAt(window.scrollY);
+            settle(delta);
+
+            if (broken) fall(course, seconds, delta);
+            else climb(course, seconds, delta);
+
+            const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
+
+            if (size !== gripSize) grip.style.width = grip.style.height = `${(gripSize = size)}px`;
+
+            grip.style.transform = `translate(${grabbed.x * cell - size / 2}px, ${grabbed.y * cell - size / 2}px)`;
+            grip.style.visibility = grabbed.radius ? 'visible' : 'hidden';
         };
 
-        const flying = () => landing !== undefined && landing.missed === undefined;
+        document.querySelector(`#${CARGO.stop}`)?.addEventListener('figureplay', () => {
+            unloadAt = gsap.ticker.time + CARGO.dropsAfter;
+        });
 
-        const steerTowards = ({ clientX }: PointerEvent) => (steering.towards = clientX / cell);
+        let lastMove = 0;
 
-        window.addEventListener(
+        grip.addEventListener('pointerdown', (e) => {
+            if (e.button) return;
+
+            grip.setPointerCapture(e.pointerId);
+            held = { x: e.clientX / cell - pull.x, y: e.clientY / cell - pull.y, pointer: e.pointerId };
+        });
+
+        grip.addEventListener('pointermove', (e) => {
+            if (!held || held.pointer !== e.pointerId) return;
+
+            const x = e.clientX / cell - held.x;
+            const y = e.clientY / cell - held.y;
+            // The throw it is let go with, averaged so that one late event does not fling it.
+            const moved = Math.max(8, e.timeStamp - lastMove) / 1000;
+            pull.vx = pull.vx * 0.6 + ((x - pull.x) / moved) * 0.4;
+            pull.vy = pull.vy * 0.6 + ((y - pull.y) / moved) * 0.4;
+            pull.x = x;
+            pull.y = y;
+            lastMove = e.timeStamp;
+        });
+
+        grip.addEventListener('lostpointercapture', (e) => {
+            held = undefined;
+
+            // Held still before letting go is not a throw.
+            if (e.timeStamp - lastMove > 90) Object.assign(pull, { vx: 0, vy: 0 });
+
+            const speed = Math.hypot(pull.vx, pull.vy);
+
+            if (speed > 260) Object.assign(pull, { vx: (pull.vx / speed) * 260, vy: (pull.vy / speed) * 260 });
+        });
+
+        grip.addEventListener('keydown', (e) => {
+            if (isWaiting() || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+
+            e.preventDefault();
+            pull.vx += e.key === 'ArrowLeft' ? -70 : 70;
+            pull.vy -= 12;
+        });
+
+        const mouse = { x: NaN, y: NaN };
+
+        landscape.addEventListener(
             'pointermove',
-            ({ clientX, clientY }) => {
-                const x = clientX / cell;
-                const y = clientY / cell;
-                const near = 1 - Math.hypot(x - centre.x, y - centre.y) / DRAFT_REACH;
+            ({ clientX, clientY, pointerType }) => {
+                if (pointerType !== 'mouse') return;
 
-                if (near > 0 && pointer.x > -1000 && !still) {
-                    draft.speed = gsap.utils.clamp(-60, 60, draft.speed + (x - pointer.x) * near * 2.2);
-                }
+                // A browser can send this while the page scrolls below a mouse that rests.
+                const moved = clientX !== mouse.x || clientY !== mouse.y;
+                const known = !Number.isNaN(mouse.x);
+                Object.assign(mouse, { x: clientX, y: clientY });
 
-                Object.assign(pointer, { x, y });
+                if (!moved) return;
+
+                steering.towards = clientX / cell;
+
+                if (known) takeOver();
             },
             { passive: true },
         );
 
-        contact.addEventListener('pointermove', steerTowards, { passive: true });
-        contact.addEventListener('pointerdown', steerTowards, { passive: true });
+        let touched: { x: number; y: number } | undefined;
 
-        for (const type of ['pointerup', 'pointercancel'] as const) {
-            window.addEventListener(type, (e) => {
-                if (e.pointerType !== 'mouse') steering.towards = undefined;
-            });
-        }
+        /** A finger that moves up or down scrolls the page. One that moves sideways or taps takes the probe over. */
+        const touch = ({ clientX, target }: PointerEvent) => {
+            if (target instanceof Element && target.closest('[data-landing-note]')) return;
+
+            steering.towards = clientX / cell;
+            takeOver();
+        };
+
+        landscape.addEventListener('pointerdown', ({ pointerType, clientX, clientY }) => {
+            if (pointerType !== 'mouse') touched = { x: clientX, y: clientY };
+        });
+        window.addEventListener(
+            'pointermove',
+            (e) => {
+                if (touched && (landing?.steered || Math.abs(e.clientX - touched.x) > 6)) touch(e);
+            },
+            { passive: true },
+        );
+        window.addEventListener('pointerup', (e) => {
+            if (touched) touch(e);
+
+            touched = undefined;
+        });
+        window.addEventListener('pointercancel', () => (touched = undefined));
 
         const DIRECTIONS = new Map([
             ['ArrowLeft', -1],
@@ -388,16 +778,20 @@
         window.addEventListener('keydown', (e) => {
             const push = DIRECTIONS.get(e.key);
 
-            if (!push || !flying() || e.metaKey || e.ctrlKey || e.altKey) return;
+            if (!push || !landing || landing.missed !== undefined || e.metaKey || e.ctrlKey || e.altKey) return;
 
             e.preventDefault();
             Object.assign(steering, { push, towards: undefined });
+            takeOver();
         });
         window.addEventListener('keyup', (e) => {
             if (DIRECTIONS.get(e.key) === steering.push) steering.push = 0;
         });
 
-        again?.addEventListener('click', begin);
+        again.addEventListener('click', () => {
+            reset();
+            shown = '';
+        });
 
         resize();
         window.addEventListener('resize', resize);

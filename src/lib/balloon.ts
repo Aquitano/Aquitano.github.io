@@ -1,5 +1,7 @@
 type Paint = (x: number, y: number, color: string) => void;
 
+type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
+
 const LATEX = ['#8f2a1f', '#c23d1c', '#f0581f', '#ff7f3f', '#ffad70', '#ffe0bf'];
 
 const CANOPY = { warm: ['#d9481f', '#ff7a3d', '#ffa368'], pale: ['#b9c4e6', '#e8eeff', '#ffffff'] };
@@ -11,13 +13,17 @@ const BAYER = [
     [15, 7, 13, 5],
 ];
 
-/** Picks from a ramp of colours, dithering between the two nearest. */
-const dither = (ramp: string[], value: number, x: number, y: number) => {
-    const level = Math.min(0.999, Math.max(0, value)) * (ramp.length - 1);
-    const threshold = (BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] + 0.5) / 16;
+/** The dither threshold of a pixel, from 0 to 1. */
+export const bayer = (x: number, y: number) => (BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] + 0.5) / 16;
 
-    return ramp[Math.floor(level) + (level % 1 > threshold ? 1 : 0)];
+/** Picks from a ramp of colours, dithering between the two nearest. */
+const dither = <Color>(ramp: Color[], value: number, x: number, y: number) => {
+    const level = Math.min(0.999, Math.max(0, value)) * (ramp.length - 1);
+
+    return ramp[Math.floor(level) + (level % 1 > bayer(x, y) ? 1 : 0)];
 };
+
+const LATEX_BYTES = LATEX.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
 
 const BELLY = 1.16;
 
@@ -39,6 +45,9 @@ export function envelope(radius: number) {
 
     if (!ctx) return canvas;
 
+    // The balloon swells by a cell at a time while the page scrolls, so each size has to be drawn within a frame.
+    const image = ctx.createImageData(canvas.width, canvas.height);
+
     for (let y = -radius; y <= radius * BELLY; y++) {
         const v = y < 0 ? y / (radius + 0.5) : y / (radius * BELLY);
         const half = Math.sqrt(Math.max(0, 1 - v * v)) * radius * (y > 0 ? 1 - 0.14 * v * v : 1);
@@ -48,10 +57,12 @@ export function envelope(radius: number) {
             const z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
             const light = u * 0.46 - v * 0.6 + z * 0.62;
             const glint = Math.hypot(u - 0.36, v + 0.46) < 0.13 ? 0.5 : 0;
-            ctx.fillStyle = dither(LATEX, 0.24 + light * 0.6 + glint, x, y);
-            ctx.fillRect(x + radius, y + radius, 1, 1);
+            const [red, green, blue] = dither(LATEX_BYTES, 0.24 + light * 0.6 + glint, x, y);
+            image.data.set([red, green, blue, 255], ((y + radius) * canvas.width + x + radius) * 4);
         }
     }
+
+    ctx.putImageData(image, 0, 0);
 
     ctx.fillStyle = LATEX[1];
     ctx.fillRect(radius - 1, canvas.height - 3, 3, 1);
@@ -62,7 +73,7 @@ export function envelope(radius: number) {
     return canvas;
 }
 
-const CANOPY_RADIUS = 13;
+export const CANOPY_RADIUS = 13;
 
 const GORES = 6;
 
@@ -111,6 +122,9 @@ const SPRITE_COLORS = new Map([
     ['y', '#ffd76a'],
     ['r', '#c8452f'],
     ['t', '#2f7d6c'],
+    ['c', '#f0c98a'],
+    ['l', '#c98f4e'],
+    ['k', '#8f5f32'],
 ]);
 
 const drawSprite = (paint: Paint, rows: string[], x: number, bottom: number) => {
@@ -132,73 +146,224 @@ export const drawProbe = (paint: Paint, x: number, bottom: number) =>
         Math.round(bottom),
     );
 
-const CREW = [
+const LAUNCH_CREW = [
     { x: -15, rows: ['.hh.', '.ss.', 'bbbb', 'bbbs', 'sbb.', '.dd.', '.dd.', '.d.d'] },
     { x: -23, rows: ['s..s', 'shhs', 'sssr', '.rr.', '.rr.', '.gg.', '.gg.', '.g.g'] },
     { x: 9, rows: ['.yy.', '.ss.', 'tttt', 'stts', '.tt.', '.dd.', '.dd.', '.d.d'] },
     { x: 18, rows: ['g.g.g', '.ggg.', '..g..', '..g..', '..g..', '..g..', '.g.g.', 'g...g'] },
 ];
 
-/** The people and the receiver standing around a place. `hop` lifts them off the ground one after the other, in cells. */
-export const drawCrew = (paint: Paint, x: number, bottom: number, hop?: (member: number) => number) => {
-    for (const [i, { x: offset, rows }] of CREW.entries()) {
-        drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom) - (hop?.(i) ?? 0));
-    }
+/** The people and the receiver around the launch site, on the far side of the river. */
+export const drawLaunchCrew = (paint: Paint, x: number, bottom: number) => {
+    for (const { x: offset, rows } of LAUNCH_CREW) drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom));
 };
 
-type Shard = { angle: number; reach: number; size: number; color: string };
+/** Someone waiting for the probe, and the same person with both arms up. `x` stands for the colour of the jacket. */
+const PERSON = {
+    waits: [
+        '...hhhh...',
+        '..hhhhhh..',
+        '..hssssh..',
+        '..sdssds..',
+        '..ssssss..',
+        '...ssss...',
+        '..xxxxxx..',
+        '.xxxxxxxx.',
+        '.xxxxxxxx.',
+        '.xxxxxxxx.',
+        '.s.xxxx.s.',
+        '...dddd...',
+        '...dddd...',
+        '...dddd...',
+        '...d..d...',
+        '...d..d...',
+        '..kk..kk..',
+    ],
+    cheers: [
+        's..hhhh..s',
+        's.hhhhhh.s',
+        'x.hssssh.x',
+        'x.sdssds.x',
+        'xxssssssxx',
+        '.xxssssxx.',
+        '..xxxxxx..',
+        '..xxxxxx..',
+        '..xxxxxx..',
+        '..xxxxxx..',
+        '...xxxx...',
+        '...dddd...',
+        '...dddd...',
+        '..dd..dd..',
+        '..d....d..',
+        '.kk....kk.',
+    ],
+};
+
+/** The antenna that has followed the probe all the way. */
+const RECEIVER = [
+    '.........w.w.',
+    '..w......w.w.',
+    '..w.w..w.w.w.',
+    '..w.w..w.w.w.',
+    'gggggggggggg.',
+    '..w.w..w.w.w.',
+    '..w.w.gw.w.w.',
+    '..w...g..w.w.',
+    '......g..w.w.',
+    '......g......',
+    '.....ggg.....',
+    '.....ggg.....',
+    '....g.g.g....',
+    '...g..g..g...',
+    '..g...g...g..',
+    '.g....g....g.',
+];
+
+const CREW = [
+    { x: -32, jacket: 'r' },
+    { x: -17, jacket: 'b' },
+    { x: 9, jacket: 't' },
+];
+
+/** What each of the crew is doing: how far off the ground they are, in cells, and whether their arms are up. */
+type Pose = (member: number) => { hop: number; cheers: boolean };
+
+/** The crew and its receiver standing around a place in the field. */
+export const drawCrew = (paint: Paint, x: number, bottom: number, poseOf: Pose) => {
+    for (const [i, { x: offset, jacket }] of CREW.entries()) {
+        const { hop, cheers } = poseOf(i);
+        const rows = (cheers ? PERSON.cheers : PERSON.waits).map((row) => row.replaceAll('x', jacket));
+        drawSprite(paint, rows, Math.round(x) + offset, Math.round(bottom) - hop);
+    }
+
+    drawSprite(paint, RECEIVER, Math.round(x) + 23, Math.round(bottom));
+};
+
+const CRATE = ['ccccccccc', 'ckllllclk', 'cllllcllk', 'clllcwllk', 'cllcwlllk', 'clcllllck', 'ckkkkkkkk'];
+
+export const CRATE_SIZE = { width: 10, height: 8 };
+
+/** One of the crates the probe carries past itestra. */
+export const drawCrate = (paint: Paint, x: number, bottom: number) =>
+    drawSprite(paint, CRATE, Math.round(x), Math.round(bottom));
+
+const PLANE = [
+    'oo........................',
+    'ooo.......................',
+    '.ooo......................',
+    '.wwwwwwwwwwwwwwwwwwwww....',
+    'wwwdwdwdwdwdwdwdwdwwddw...',
+    'gwwwwwwwwwwwwwwwwwwwwwwww.',
+    '.ggggwwwdddddgggggggggg...',
+    '.......dddd...............',
+    '......ddd.................',
+];
+
+export const PLANE_LENGTH = PLANE[0].length;
+
+/** An airliner on its way to the right, and the trail it leaves from where it came in. */
+export function drawPlane(paint: Paint, nose: number, y: number, columns: number, fade: number) {
+    const tail = Math.round(nose) - PLANE_LENGTH;
+
+    for (let x = 0; x < Math.min(tail, columns); x++) {
+        const age = (tail - x) / columns;
+        // It breaks into lumps and spreads as it gets older.
+        const lumps = (Math.sin(x * 0.19) + Math.sin(x * 0.071 + 2)) * age * 0.3;
+
+        for (const row of [-1, 0, 1, 2]) {
+            const core = row === 0 || row === 1;
+            const left = ((core ? 1 - age * 0.85 : age * 0.8 - age * age * 0.6) + lumps) * fade;
+
+            if (bayer(x, y + row) < left) paint(x, y - row, core ? '#ffffff' : '#bbd6fe');
+        }
+    }
+
+    drawSprite(paint, PLANE, tail, y + 3);
+}
+
+type Shard = { angle: number; reach: number; size: number; spin: number; color: string };
 
 export const makeShards = (count: number): Shard[] =>
     Array.from({ length: count }, () => ({
         angle: Math.random() * Math.PI * 2,
-        reach: 0.35 + Math.random() ** 0.6 * 1.9,
-        size: 1 + Math.floor(Math.random() ** 2 * 7),
+        reach: 0.3 + Math.random() ** 0.7 * 1.9,
+        size: 1 + Math.floor(Math.random() ** 2 * 9),
+        spin: 2 + Math.random() * 6,
         color: LATEX[1 + Math.floor(Math.random() * 5)],
     }));
 
-export const SHARD_SECONDS = 2.2;
+export const SHARD_SECONDS = 2.4;
 
-/** The torn envelope `age` seconds after the burst. */
+const FLASH_SECONDS = 0.09;
+
+const RING_SECONDS = 0.7;
+
+/** The burst `age` seconds in: a flash the size of the balloon, a ring of torn edge, then the scraps that fall. */
 export function drawShards(
-    ctx: CanvasRenderingContext2D,
+    fill: Fill,
     shards: Shard[],
-    centre: { x: number; y: number; radius: number },
+    { x, y, radius }: { x: number; y: number; radius: number },
     age: number,
 ) {
-    const spread = 1 - Math.exp(-age * 5);
+    if (age < FLASH_SECONDS) {
+        for (let row = -radius; row <= radius; row++) {
+            const half = Math.round(Math.sqrt(radius * radius - row * row) * 1.08);
+            fill(x - half, y + row, half * 2, 1, '#ffffff');
+        }
 
-    for (const { angle, reach, size, color } of shards) {
+        return;
+    }
+
+    const spread = 1 - Math.exp(-(age - FLASH_SECONDS) * 4.2);
+    const ring = radius * (1.05 + spread * 1.5);
+    const ringLeft = 1 - age / RING_SECONDS;
+    const steps = ringLeft > 0 ? Math.round(ring * 6) : 0;
+
+    for (let i = 0; i < steps; i++) {
+        if (bayer(i, i >> 2) > ringLeft) continue;
+
+        const angle = i / ring / 6;
+        const turn = angle * Math.PI * 2;
+        fill(x + Math.cos(turn) * ring, y + Math.sin(turn) * ring, 1, 1, i % 3 ? '#ffe0bf' : '#ffffff');
+    }
+
+    for (const { angle, reach, size, spin, color } of shards) {
         const left = size * (1 - age / SHARD_SECONDS);
 
         if (left <= 0) continue;
 
-        ctx.fillStyle = color;
-        ctx.fillRect(
-            Math.round(centre.x + Math.cos(angle) * reach * centre.radius * (0.55 + spread * 0.75)),
-            Math.round(centre.y + Math.sin(angle) * reach * centre.radius * (0.55 + spread * 0.75) + age * age * 26),
+        const out = reach * radius * (0.5 + spread * 0.95);
+
+        fill(
+            x + Math.cos(angle) * out,
+            y + Math.sin(angle) * out + age * age * 30,
             Math.ceil(left),
-            Math.ceil(left * 0.7),
+            Math.max(1, Math.ceil(left * Math.abs(Math.cos(age * spin)))),
+            color,
         );
     }
 }
 
-const FLASH_SECONDS = 0.55;
+const CONFETTI = ['#ff7a3d', '#ffffff', '#ffd76a', '#93bdfb', '#ffa368'];
 
-/** The first moment of the burst: the envelope as a white disc, then one ring of light that runs outwards. */
-export function drawFlash(paint: Paint, centre: { x: number; y: number; radius: number }, age: number) {
-    if (age > FLASH_SECONDS) return;
+const CONFETTI_SECONDS = 3.2;
 
-    const whole = age < 0.08;
-    const outer = centre.radius * (1.06 + (age / FLASH_SECONDS) * 1.9);
-    const inner = whole ? 0 : outer - 5 * (1 - age / FLASH_SECONDS);
+/** What the crew throws into the air when it catches the probe, `age` seconds after the catch. */
+export function drawConfetti(paint: Paint, x: number, ground: number, age: number) {
+    if (age > CONFETTI_SECONDS) return;
 
-    for (let y = -Math.ceil(outer); y <= outer; y++) {
-        for (let x = -Math.ceil(outer); x <= outer; x++) {
-            const distance = Math.hypot(x, y);
+    for (let i = 0; i < 110; i++) {
+        // Spread by the golden angle, so that every catch looks alike and no two pieces fly together.
+        const turn = (i * 0.618) % 1;
+        const lift = 46 + ((i * 7) % 40);
+        const height = 18 + lift * age - 26 * age * age;
 
-            if (distance > outer || distance < inner) continue;
+        if (height < 0) continue;
 
-            if (whole || (x + y) % 2 === 0) paint(centre.x + x, centre.y + y, whole ? '#ffffff' : '#ffe0bf');
-        }
+        const drift = (turn - 0.5) * 92 * (1 - Math.exp(-age * 1.6)) + Math.sin(age * 5 + i) * 2;
+        const color = CONFETTI[i % CONFETTI.length];
+        paint(x + drift, ground - height, color);
+
+        if (Math.sin(age * 9 + i) > 0) paint(x + drift + 1, ground - height, color);
     }
 }

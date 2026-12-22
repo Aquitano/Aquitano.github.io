@@ -3,6 +3,7 @@ import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
 import { site, tagline } from '../lib/data';
+import Berth from './Berth.astro';
 
 const LAYERS = [
     { image: far, bottom: 40, drop: 0.55 },
@@ -12,7 +13,7 @@ const LAYERS = [
 ---
 
 <section id="top" data-hero data-section="Launch" data-stop="Launch" data-utc="08:54" class="hero">
-    <div data-hero-stage class="hero-stage">
+    <div data-hero-stage data-pinned class="hero-stage">
         <div class="section-x relative z-10 pt-[calc(var(--header)+1svh)]">
             <h1 data-sky-words class="hero-name display">
                 <span class="hero-word">Thomas</span>{' '}
@@ -44,6 +45,7 @@ const LAYERS = [
         <a href="#about" data-hero-cue class="cue">
             Scroll to launch
         </a>
+        <Berth zoom={1} />
         {/* Where a season can stand something on the meadow */}
         <div data-hero-ledge class="absolute bottom-[calc(6*var(--cell))] left-1/4"></div>
     </div>
@@ -74,6 +76,11 @@ const LAYERS = [
         display: block;
     }
 
+    /* Above the crew on the meadow */
+    .hero-stage :global(.berth) {
+        left: 63%;
+    }
+
     .hero-copy {
         width: fit-content;
         margin-top: 1.25rem;
@@ -86,6 +93,12 @@ const LAYERS = [
         line-height: 1.08;
         letter-spacing: -0.03em;
         text-wrap: balance;
+    }
+
+    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+        .hero-stage :global(.berth) {
+            left: 75.5%;
+        }
     }
 
     @media (min-width: 900px) {
@@ -173,10 +186,6 @@ const LAYERS = [
         from {
             color: transparent;
         }
-    }
-
-    :global(html[data-sky='on']) .hero-name {
-        color: transparent;
     }
 
     @media (prefers-reduced-motion: reduce), (scripting: none) {

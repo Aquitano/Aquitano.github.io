@@ -20,8 +20,17 @@
     /* One pixel of the page's pixel art. */
     --cell: 3px;
 
+    /* The right edge of a narrow screen, which text leaves free for the balloon. */
+    --lane: 25vw;
+
     --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+    :root {
+        --lane: 0px;
+    }
 }
 
 @media (max-height: 34rem) and (max-width: 1900px) {
@@ -188,6 +197,66 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         scroll-margin-top: calc(var(--header) + 1rem);
     }
 
+    /* Figures may reach a little way into the lane, and the balloon moves aside for them. */
+    .section-x {
+        --beside-lane: calc(100vw - var(--gutter) - 0.88 * var(--lane));
+    }
+
+    .clear-of-lane {
+        max-width: calc(100vw - var(--gutter) - var(--lane));
+    }
+
+    /* Where the balloon hangs at a stop: its middle, and as wide as it may grow there. On narrow screens it comes out of
+       its lane into the free lower part of the screen. */
+    .berth {
+        position: absolute;
+        top: 77svh;
+        left: 50%;
+        width: 34%;
+        height: 0;
+        pointer-events: none;
+    }
+
+    /* Beside the figure, on the other side of the screen */
+    @media (min-width: 1024px) and (min-height: 30.01rem) {
+        .berth {
+            top: 42svh;
+            left: 71%;
+            width: 21%;
+        }
+
+        [data-side='right'] .berth {
+            left: 9%;
+        }
+    }
+
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .berth {
+            top: 42svh;
+            left: 68%;
+            width: 22%;
+        }
+    }
+
+    /* Which pixels of a figure a line of its legend is about */
+    .swatch {
+        display: inline-block;
+        width: 0.7rem;
+        height: 0.7rem;
+        margin-right: 0.35rem;
+        background: #fff;
+        box-shadow: inset 0 -2px #bbd6fe;
+    }
+
+    .swatch[data-look='changed'] {
+        background: var(--accent);
+        box-shadow: inset 0 -2px #d9481f;
+    }
+
+    .swatch[data-look='dim'] {
+        opacity: 0.45;
+    }
+
     .section-y {
         padding-block: calc(var(--section-gap) / 2);
         scroll-margin-top: calc(var(--header) + 1.5rem - var(--section-gap) / 2);
@@ -198,6 +267,11 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         font-weight: 700;
         letter-spacing: -0.04em;
         line-height: 1;
+    }
+
+    /* The sky writes these headings in clouds, at the place and size they have here. */
+    html[data-sky='on'] [data-sky-words] {
+        color: transparent;
     }
 
     /* Secondary facts beside a heading */

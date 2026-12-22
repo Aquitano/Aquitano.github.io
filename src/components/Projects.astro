@@ -2,12 +2,16 @@
 import type { CollectionEntry } from 'astro:content';
 import { pixelArtFor } from '../lib/pixelArt';
 import { opensNewTab } from '../lib/links';
+import Berth from './Berth.astro';
 
 interface Props {
     work: CollectionEntry<'work'>[];
 }
 
 const { work } = Astro.props;
+
+/** The view backs away from the balloon as it grows, so that it stays beside the text up to the burst. */
+const zoomAt = (stop: number) => 0.8 * 0.92 ** stop;
 
 const projects = work.map(({ id, data }) => {
     const { title, subtitle, year, summary, links } = data;
@@ -21,11 +25,17 @@ const projects = work.map(({ id, data }) => {
     <div data-projects class="swarm-host projects">
         <canvas data-projects-stage class="swarm sticky top-0" aria-hidden="true"></canvas>
         <div class="relative z-10">
-            {projects.map(({ id, art, title, subtitle, year, summary, links }) => (
-                <article id={`project-${id}`} data-project={id} data-stop={title} class="section-x project">
-                    {art && (
-                        // The title says the same, so this second way in stays out of the tab order.
-                        <a href={`/work/${id}`} data-project-link tabindex="-1" aria-hidden="true" class="art">
+            {projects.map(({ id, art, title, subtitle, year, summary, links }, i) => (
+                <article
+                    id={`project-${id}`}
+                    data-project={id}
+                    data-stop={title}
+                    data-side={i % 2 ? 'right' : 'left'}
+                    class="section-x project"
+                >
+                    {/* The title says the same, so this second way in stays out of the tab order. */}
+                    <a href={`/work/${id}`} data-project-link tabindex="-1" aria-hidden="true" class="art">
+                        {art && (
                             <img
                                 data-project-art
                                 src={art.src}
@@ -34,10 +44,10 @@ const projects = work.map(({ id, data }) => {
                                 alt=""
                                 class="pixels swarm-art"
                             />
-                        </a>
-                    )}
-                    <div data-quiet-sky class="max-w-xl lg:max-w-[min(32rem,40vw)] short:max-w-[42vw]">
-                        <h3 class="display text-[clamp(2.5rem,5.4vw,5rem)]">
+                        )}
+                    </a>
+                    <div data-quiet-sky class="project-text clear-of-lane">
+                        <h3 class="project-title display">
                             <a href={`/work/${id}`} class="big-link">
                                 {title}
                             </a>
@@ -45,8 +55,8 @@ const projects = work.map(({ id, data }) => {
                         <p class="mt-3 text-lg text-muted">
                             {subtitle}, {year}
                         </p>
-                        <p class="mt-5 text-lg leading-relaxed md:text-xl md:leading-relaxed">{summary}</p>
-                        <div class="mt-6 flex flex-wrap gap-x-7 gap-y-3 text-lg pointer-coarse:gap-y-5">
+                        <p class="mt-4 text-lg leading-relaxed lg:mt-5 lg:text-xl lg:leading-relaxed">{summary}</p>
+                        <div class="mt-5 flex flex-wrap gap-x-7 gap-y-3 text-lg lg:mt-6 pointer-coarse:gap-y-5">
                             <a href={`/work/${id}`} class="link touch-target font-bold">
                                 Case study<span class="sr-only">: {title}</span>
                             </a>
@@ -66,11 +76,12 @@ const projects = work.map(({ id, data }) => {
                             ))}
                         </div>
                     </div>
+                    <Berth zoom={zoomAt(i)} />
                 </article>
             ))}
         </div>
-        <nav aria-label="Projects" class="index section-x">
-            <ul class="flex items-end gap-1 bg-deep">
+        <nav aria-label="Projects" class="index">
+            <ul class="flex justify-around lg:gap-1">
                 {projects.map(({ id, art, title }) => (
                     <li>
                         <a href={`#project-${id}`} data-project-tab={id} title={title} class="tab">
@@ -96,43 +107,134 @@ const projects = work.map(({ id, data }) => {
 
     .project {
         position: relative;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
+        display: grid;
+        align-content: start;
+        gap: clamp(1.25rem, 3svh, 2rem);
         min-height: 100svh;
-        padding-block: 5rem 6rem;
+        padding-block: calc(var(--header) + 2svh) 5rem;
         scroll-margin-top: 0;
     }
 
-    .art {
+    .project-text {
         width: fit-content;
-        max-width: 100%;
     }
 
-    /* The canvas draws the picture on the right, and this is the part of the screen it draws it in. */
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-        .art {
-            position: absolute;
-            top: 15svh;
-            left: 53%;
-            width: 38%;
-            height: 70svh;
+    /* The longest name has to fit beside the lane. */
+    .project-title {
+        font-size: min(8.4vw, 4rem);
+    }
+
+    /* The part of the screen the canvas draws the picture in */
+    .art {
+        display: grid;
+        grid-template: 100% / 100%;
+        place-items: center;
+        width: var(--beside-lane);
+        height: 34svh;
+    }
+
+    .art .swarm-art {
+        width: 100%;
+        max-width: none;
+        height: 100%;
+        margin: 0;
+        object-position: center;
+    }
+
+    /* The picture on one side, the balloon on the other and the text in between. They change sides at every project. */
+    @media (min-width: 1024px) and (min-height: 30.01rem) {
+        .project {
+            grid-template-columns: 39fr 38fr 17fr;
+            gap: 0 3.5%;
+            align-content: center;
+            align-items: center;
+            padding-block: calc(var(--header) + 1rem) 5rem;
         }
 
-        .art img {
+        .project[data-side='right'] {
+            grid-template-columns: 17fr 38fr 39fr;
+        }
+
+        .project > * {
+            grid-row: 1;
+        }
+
+        .project .art {
             width: 100%;
-            height: 100%;
-            object-fit: contain;
+            height: 68svh;
+        }
+
+        .project[data-side='right'] .art {
+            grid-column: 3;
+        }
+
+        .project > .project-text {
+            grid-column: 2;
+        }
+
+        .project-title {
+            font-size: clamp(2.5rem, 4.1vw, 4rem);
+        }
+
+        .project > :global(.berth) {
+            position: static;
+            grid-column: 3;
+            width: 100%;
+            align-self: start;
+            margin-top: 20svh;
+        }
+
+        .project[data-side='right'] > :global(.berth) {
+            grid-column: 1;
         }
     }
 
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .project {
+            grid-template-columns: 46fr 12fr 36fr;
+            align-content: center;
+            align-items: center;
+            padding-block: 4.5rem 1rem;
+        }
+
+        .project > * {
+            grid-row: 1;
+        }
+
+        .project-title {
+            font-size: 2.25rem;
+        }
+
+        .project .art {
+            grid-column: 3;
+            width: 100%;
+            height: 62svh;
+        }
+
+        .project > :global(.berth) {
+            position: static;
+            grid-column: 2;
+            width: 100%;
+            align-self: start;
+            margin-top: 6svh;
+        }
+    }
+
+    /* On narrow screens it closes the bottom edge, so that nothing shows below it while the text scrolls past. */
     .index {
         position: sticky;
         bottom: 0;
         z-index: 20;
         align-self: end;
-        width: fit-content;
-        padding-bottom: 0.75rem;
+        padding-bottom: env(safe-area-inset-bottom);
+        background: var(--deep);
+    }
+
+    @media (min-width: 1024px) {
+        .index {
+            width: fit-content;
+            margin-left: max(3rem, calc((100% - 92rem) / 2));
+        }
     }
 
     .tab {
@@ -168,10 +270,6 @@ const projects = work.map(({ id, data }) => {
     }
 
     @media (max-height: 30rem) {
-        .project {
-            padding-block: 4.5rem 1rem;
-        }
-
         .index {
             display: none;
         }
@@ -181,6 +279,8 @@ const projects = work.map(({ id, data }) => {
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { actFor } from '../lib/acts';
+    import { isWide } from '../lib/layout';
+    import { isInside, textBoxes } from '../lib/quiet';
     import { createSwarm, readArt } from '../lib/swarm';
 
     const root = document.querySelector<HTMLElement>('[data-projects]');
@@ -239,12 +339,49 @@ const projects = work.map(({ id, data }) => {
             }),
         );
 
-        const swarm = createSwarm(surface, cast, { pinned: true });
+        /** Where a project's picture belongs on the screen. Beside the text it stays put, above it it scrolls along. */
+        const frameOf = (index: number) => {
+            const project = projects.at(index);
+            const art = index < 0 ? null : project?.querySelector('[data-project-link]');
+
+            if (!art || !project) return undefined;
+
+            const { x, y, width, height } = art.getBoundingClientRect();
+            const top = isWide() ? y - project.getBoundingClientRect().top : y - surface.getBoundingClientRect().top;
+
+            return { x: x + width / 2, y: top + height / 2, width, height };
+        };
+
+        const keepClearOf = () => {
+            const { top } = surface.getBoundingClientRect();
+
+            return textBoxes().map(({ x, y, width, height }) => ({ x, y: y - top, width, height }));
+        };
+
+        const swarm = createSwarm(surface, cast, { frameOf, keepClearOf });
 
         if (!swarm) return;
 
         // Touch has no hover, so each picture also does its act once when the page settles on it.
         const greeted = new Set<number>();
+        const pointer = { x: -1, y: -1 };
+        let pointed = -1;
+
+        const follow = ({ clientX, clientY, pointerType }: PointerEvent) =>
+            pointerType === 'mouse' && Object.assign(pointer, { x: clientX, y: clientY });
+
+        window.addEventListener('pointermove', follow, { passive: true });
+
+        /** The settled picture under the pointer, whether the pointer moved onto it or the page brought it there. */
+        const underPointer = (index: number) => {
+            const frame = frameOf(index);
+
+            if (!frame) return -1;
+
+            const { x, y, width, height } = frame;
+
+            return isInside({ x: x - width / 2, y: y - height / 2, width, height }, pointer.x, pointer.y) ? index : -1;
+        };
 
         gsap.ticker.add(() => {
             const { top, bottom } = surface.getBoundingClientRect();
@@ -253,19 +390,17 @@ const projects = work.map(({ id, data }) => {
 
             const at = position();
             const nearest = Math.round(at);
+            const settled = Math.abs(at - nearest) < 0.12;
+            const before = pointed;
+            pointed = settled ? underPointer(nearest) : -1;
 
-            if (Math.abs(at - nearest) < 0.12 && !greeted.has(nearest) && projects[nearest]) {
+            if ((pointed >= 0 && pointed !== before) || (settled && !greeted.has(nearest) && projects[nearest])) {
                 greeted.add(nearest);
                 swarm.play(nearest);
             }
 
             swarm.draw(at);
         });
-
-        for (const [i, project] of projects.entries()) {
-            const link = project.querySelector('[data-project-link]');
-            link?.addEventListener('pointerenter', () => swarm.play(i));
-        }
     };
 
     if (projects.length) {

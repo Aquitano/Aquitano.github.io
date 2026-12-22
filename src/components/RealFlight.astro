@@ -1,0 +1,35 @@
+---
+import Berth from './Berth.astro';
+---
+
+<section id="about" data-section="About" data-stop="The flight" data-utc="09:04" class="section-x flight">
+    <div data-quiet-sky class="clear-of-lane relative z-10 lg:max-w-[50vw]">
+        <h2 class="display text-[clamp(2.5rem,6vw,5.5rem)]">This is a real flight.</h2>
+        <p class="mt-6 max-w-[30rem] text-lg leading-relaxed md:text-xl md:leading-relaxed">
+            On 8 July 2023 this balloon carried a probe I helped build.{' '}
+            <span class="motion-reduce:hidden noscript:hidden">
+                The numbers at the top are its readings, and you can grab the balloon.
+            </span>
+            <span class="hidden motion-reduce:inline noscript:inline">The numbers at the top are its readings.</span>
+        </p>
+    </div>
+    <Berth zoom={2.2} />
+</section>
+
+<style>
+    .flight {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 100svh;
+        scroll-margin-top: 0;
+    }
+
+    /* The balloon hangs below the text here instead of beside it. */
+    @media (max-width: 1023px) and (orientation: portrait), (max-width: 1023px) and (min-height: 30.01rem) {
+        .flight {
+            align-items: flex-start;
+            padding-top: calc(var(--header) + 5svh);
+        }
+    }
+</style>

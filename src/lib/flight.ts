@@ -116,6 +116,18 @@ export function timeAt(scrollY: number) {
 
 export const readingAtScroll = (scrollY: number) => readingAt(timeAt(scrollY));
 
+/** The scroll position at which the page passes a moment of the flight. */
+export function scrollAt(time: number) {
+    const next = waypoints.findIndex((waypoint) => waypoint.time > time);
+
+    if (next <= 0) return (next === 0 ? waypoints[0] : waypoints.at(-1))?.y ?? 0;
+
+    const from = waypoints[next - 1];
+    const to = waypoints[next];
+
+    return mix(from.y, to.y, (time - from.time) / (to.time - from.time));
+}
+
 /** Altitudes along the whole page at even scroll steps, for drawing the profile. */
 export const profile = (steps: number) =>
     Array.from({ length: steps + 1 }, (_, i) => readingAtScroll((i / steps) * maxScroll).altitude);
@@ -132,3 +144,10 @@ export function currentReading() {
 }
 
 export const forgetReading = () => (cached = undefined);
+
+let pointed: number | undefined;
+
+/** Notes the packet a visitor is reading, by its time, so that the profile can show where on the flight it was sent. */
+export const pointAt = (time: number | undefined) => (pointed = time);
+
+export const pointedTime = () => pointed;

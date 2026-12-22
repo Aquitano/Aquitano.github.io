@@ -1,4 +1,5 @@
 import { Mesh, Program, Renderer, Texture, Triangle } from 'ogl';
+import type { Box } from './quiet';
 
 /** From the stratosphere to a white cloud. The sky only ever uses these colours and dithers between neighbours. */
 export const RAMP = [
@@ -185,9 +186,11 @@ void main() {
     }
 
     if (uWisps > 0.0) {
-        vec2 p = vec2(cell.x * 0.0065 - uTime * 0.004, (cell.y - uRise * 0.35) * 0.04 + cell.x * 0.003);
+        // Bands of high cloud, which sink past while the balloon climbs through them.
+        vec2 p = vec2(cell.x * 0.0052 - uTime * 0.004, (cell.y - uRise * 0.8) * 0.034 + cell.x * 0.003);
         float wisp = fbm(p + fbm(p * 2.0) * 0.6);
-        shade += smoothstep(0.52, 0.8, wisp) * 1.6 * uWisps * smoothstep(0.0, 24.0, clear);
+        float band = smoothstep(0.5, 0.74, wisp) * 1.7 + smoothstep(0.62, 0.8, wisp) * 2.6;
+        shade += band * uWisps * smoothstep(2.0, 40.0, clear) * smoothstep(20.0, 40.0, cell.y);
     }
 
     if (uCover > 0.0) {
@@ -201,7 +204,9 @@ void main() {
         shade = mix(shade, clamp(13.6 + lit * 16.0, 11.4, 15.0), body);
     }
 
-    if (uHorizon > 0.0) {
+    // The Earth's edge shows from as high up as the stars do.
+    if (uHorizon > -200.0 && uStars > 0.0) {
+        float air = shade;
         float reach = (cell.x - uCells.x * 0.5) / uCells.x;
         float line = uCells.y - uHorizon + reach * reach * uCells.y * 0.34;
         float above = line - cell.y;
@@ -210,16 +215,19 @@ void main() {
         } else {
             vec2 land = vec2(cell.x * 0.02, -above * 0.13);
             float veil = smoothstep(0.42, 0.75, fbm(land + fbm(land * 2.0)));
-            shade = 12.6 * exp(above / 60.0) + veil * 2.4 - 1.0;
+            // Far enough below the edge the view is inside the air again.
+            shade = mix(12.6 * exp(above / 60.0) + veil * 2.4 - 1.0, shade, smoothstep(30.0, 72.0, -above));
         }
+        shade = mix(air, shade, smoothstep(0.0, 0.4, uStars));
     }
 
     if (uScatter < 1.0) {
         vec2 at = blown(cell);
         float puff = puffs(at);
         float body = softWords(at) + puff * (0.62 + uScatter * 1.5) - uScatter * 1.1;
-        // Loose pieces of the words dissolve before they drift behind other text.
+        // Loose pieces of the words dissolve before they drift behind other text or into the header.
         body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(1.0, 9.0, clear));
+        body -= smoothstep(0.0, 0.12, uScatter) * (1.0 - smoothstep(13.0, 21.0, cell.y));
         if (body > 0.4) {
             vec2 sun = vec2(2.6, -4.4) * uGrain;
             float slope = words(at - sun) - words(at + sun);
@@ -235,8 +243,6 @@ void main() {
     color = vec4(uRamp[int(min(15.0, floor(level) + upper))], 1.0);
 }`;
 
-type Box = { x: number; y: number; width: number; height: number };
-
 const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
 
 export type SkyState = {
@@ -244,7 +250,7 @@ export type SkyState = {
     km: number;
     /** Cells the view has climbed; clouds move down by this much. */
     rise: number;
-    /** Height of the Earth's edge above the bottom of the screen, in cells. 0 hides it. */
+    /** Height of the Earth's edge above the bottom of the screen, in cells. */
     horizon: number;
     /** 0 holds the words together, 1 has blown them away. */
     scatter: number;
@@ -281,7 +287,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uWisps: { value: 0 },
         uStars: { value: 0 },
         uRise: { value: 0 },
-        uHorizon: { value: 0 },
+        uHorizon: { value: -1000 },
         uWords: { value: words },
         uWordsBox: { value: [0, 0, 1, 1] },
         uGrain: { value: 1 },

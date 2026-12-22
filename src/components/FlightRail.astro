@@ -1,6 +1,5 @@
 <div data-rail class="rail" aria-hidden="true">
     <div data-rail-labels class="labels"></div>
-    <p data-rail-tag class="tag"></p>
     <canvas data-rail-profile></canvas>
     <div data-rail-marker class="marker"></div>
 </div>
@@ -84,23 +83,15 @@
             0 6px #fff;
     }
 
-    .tag {
+    /* Points into the page while the marker stands for a packet instead of the scroll position */
+    .marker[data-pointed]::before {
+        content: '';
         position: absolute;
-        top: 0;
-        right: 5.25rem;
-        z-index: 1;
-        padding: 0.15rem 0.6rem 0.25rem;
+        top: -5px;
+        right: 8px;
+        width: 2.25rem;
+        height: 2px;
         background: var(--fg);
-        color: var(--deep);
-        font-weight: 700;
-        white-space: nowrap;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 200ms;
-    }
-
-    .rail[data-moving] .tag {
-        opacity: 1;
     }
 
     .labels {
@@ -127,10 +118,6 @@
         pointer-events: auto;
     }
 
-    .rail[data-open] .tag {
-        opacity: 0;
-    }
-
     .labels :global(a) {
         position: absolute;
         right: 4.75rem;
@@ -153,8 +140,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .labels,
-        .tag {
+        .labels {
             transition: none;
         }
     }
@@ -162,7 +148,7 @@
 
 <script>
     import { gsap } from '../lib/gsap';
-    import { flight, inKm, profile, readingAtScroll } from '../lib/flight';
+    import { flight, pointedTime, profile, scrollAt } from '../lib/flight';
     import { scrollToTarget } from '../lib/lenis';
     import { maxScroll, stopAt, stopsOnPage, type Stop } from '../lib/stops';
 
@@ -170,12 +156,6 @@
 
     /** Labels closer together than this would touch. */
     const LABEL_PITCH = 27;
-
-    const TAG_MS = 900;
-
-    /** Share of the screen passing per frame from which a visitor needs telling where they are. Slower than this the
-        page says so itself. */
-    const FAST = 0.035;
 
     /** A press that travels less than this is a click on a place, not a drag along the flight. */
     const DRAG_FROM = 5;
@@ -190,15 +170,11 @@
 
     const labels = rail?.querySelector<HTMLElement>('[data-rail-labels]');
 
-    const tag = rail?.querySelector<HTMLElement>('[data-rail-tag]');
-
-    if (rail && canvas && ctx && marker && labels && tag) {
+    if (rail && canvas && ctx && marker && labels) {
         let stops: Stop[] = [];
         let widths: number[] = [];
         let cell = 3;
-        let shown = -1;
-        let lastY = window.scrollY;
-        let resting: ReturnType<typeof setTimeout>;
+        let shown = '';
         let pressedAt: number | undefined;
         let dragging = false;
 
@@ -248,7 +224,7 @@
                     return link;
                 }),
             );
-            shown = -1;
+            shown = '';
         };
 
         const draw = (flown: number) => {
@@ -269,23 +245,22 @@
             }
         };
 
-        const say = (label: string, altitude: number, top: number) => {
-            tag.textContent = `${label}, ${inKm(altitude)}`;
-            tag.style.transform = `translateY(calc(${top}px - 50%))`;
-        };
-
         const sync = () => {
             const share = Math.min(1, window.scrollY / maxScroll());
+            const pointed = pointedTime();
+            const key = `${share} ${pointed ?? ''}`;
 
-            if (share === shown || !widths.length) return;
+            if (key === shown || !widths.length) return;
 
-            const fast = Math.abs(window.scrollY - lastY) > window.innerHeight * FAST;
-            lastY = window.scrollY;
+            shown = key;
             rail.toggleAttribute('data-under-way', window.scrollY > window.innerHeight * 0.4);
-            shown = share;
-            const row = Math.min(canvas.height - 1, Math.round(share * canvas.height));
-            draw(row);
+            draw(Math.min(canvas.height - 1, Math.round(share * canvas.height)));
+
+            // While a visitor reads a packet the marker shows where on the flight that packet was sent.
+            const marked = pointed === undefined ? share : scrollAt(pointed) / maxScroll();
+            const row = Math.min(canvas.height - 1, Math.round(marked * canvas.height));
             marker.style.transform = `translate(${(1 - widths[row]) * cell}px, ${row * cell}px)`;
+            marker.toggleAttribute('data-pointed', pointed !== undefined);
 
             const current = stopAt(stops, window.scrollY);
 
@@ -293,14 +268,6 @@
                 if (i === current) link.setAttribute('aria-current', 'true');
                 else link.removeAttribute('aria-current');
             }
-
-            say(stops[current].label, readingAtScroll(window.scrollY).altitude, row * cell);
-
-            if (!fast && pressedAt === undefined) return;
-
-            rail.toggleAttribute('data-moving', true);
-            clearTimeout(resting);
-            resting = setTimeout(() => rail.toggleAttribute('data-moving', false), TAG_MS);
         };
 
         const shareAt = (clientY: number) => {

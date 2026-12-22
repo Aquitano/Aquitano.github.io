@@ -10,11 +10,11 @@ const { work } = Astro.props;
 
 const stops = [
     { id: 'top', label: 'Launch' },
-    { id: 'about', label: 'About' },
+    { id: 'about', label: 'The flight' },
     ...jobs.map(({ id, company }) => ({ id, label: company })),
     ...work.map(({ id, data }) => ({ id: `project-${id}`, label: data.title })),
     { id: 'burst', label: 'Burst' },
-    { id: 'stack', label: 'Descent' },
+    { id: 'stack', label: 'My own cloud' },
     { id: 'contact', label: 'Contact' },
 ];
 ---

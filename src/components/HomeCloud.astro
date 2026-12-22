@@ -1,0 +1,60 @@
+---
+import Berth from './Berth.astro';
+---
+
+<section id="stack" data-section="Stack" data-stop="My own cloud" data-utc="12:58" class="section-x home">
+    <div class="clear-of-lane relative z-10">
+        <h2 data-sky-words class="cloud display">
+            <span class="cloud-word">My</span> <span class="cloud-word">own</span> <span class="cloud-word">cloud</span>
+        </h2>
+        <p data-quiet-sky class="mt-6 max-w-[33rem] text-lg leading-relaxed md:mt-8 md:text-xl md:leading-relaxed">
+            At home I run my own servers on NixOS and Proxmox, behind Traefik and WireGuard, and set them up with
+            Ansible.
+        </p>
+    </div>
+    <Berth zoom={1} />
+</section>
+
+<style>
+    .home {
+        position: relative;
+        display: flex;
+        align-items: center;
+        min-height: 100svh;
+        scroll-margin-top: 0;
+    }
+
+    .cloud {
+        width: min-content;
+        margin-left: -0.03em;
+        font-size: min(18vw, 34svh);
+        line-height: 0.86;
+        letter-spacing: -0.015em;
+        white-space: nowrap;
+    }
+
+    .cloud-word:last-child {
+        display: block;
+    }
+
+    @media (max-width: 1023px) and (orientation: portrait), (max-width: 1023px) and (min-height: 30.01rem) {
+        .home {
+            align-items: flex-start;
+            padding-top: calc(var(--header) + 5svh);
+        }
+
+        .cloud {
+            font-size: min(26vw, 17svh);
+        }
+
+        .cloud-word {
+            display: block;
+        }
+    }
+
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .cloud {
+            font-size: 28svh;
+        }
+    }
+</style>
