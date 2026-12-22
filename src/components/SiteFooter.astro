@@ -136,7 +136,7 @@ const doneIcon = pixelPath([
             </span>
             <span class="board pixel">Privacy</span>
         </a>
-        <a href="#main-content" class="tethered">
+        <a href="#main-content" data-tethered class="tethered">
             <span class="picture" style={`--w: ${balloon.width}; --h: ${balloon.height}`}>
                 <img
                     data-lit
@@ -505,6 +505,15 @@ const doneIcon = pixelPath([
         background: linear-gradient(0deg, #6d4422 calc(3 * var(--cell)), #e8eeff 0);
     }
 
+    /* Without its balloon the board falls to the ground. */
+    .tethered[data-loose] .sign {
+        translate: 0 calc(4 * var(--cell));
+    }
+
+    .tethered[data-loose]::before {
+        display: none;
+    }
+
     @media (hover: hover) and (pointer: fine) {
         .guide-link:hover .sign,
         .tethered:hover .sign,
@@ -617,6 +626,7 @@ const doneIcon = pixelPath([
     import { track } from '../lib/analytics';
     import { contact } from '../lib/data';
     import { copyText, EMAIL_COPIED } from '../lib/email';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
 
     const SHOWN_MS = 2400;
 
@@ -648,4 +658,27 @@ const doneIcon = pixelPath([
             }, SHOWN_MS);
         });
     }
+
+    const tethered = document.querySelector<HTMLElement>('[data-tethered]');
+
+    const balloon = tethered?.querySelector<HTMLElement>('.picture');
+
+    /** The balloon lets go and leaves through the top of the screen, while the page follows it up. */
+    const takeOff = () => {
+        if (!tethered || !balloon || prefersReducedMotion() || gsap.isTweening(balloon)) return;
+
+        const { left, top, height } = balloon.getBoundingClientRect();
+        tethered.toggleAttribute('data-loose', true);
+        gsap.set(balloon, { position: 'fixed', left, top });
+        gsap.timeline({
+            onComplete: () => {
+                gsap.set(balloon, { clearProps: 'all' });
+                tethered.removeAttribute('data-loose');
+            },
+        })
+            .to(balloon, { y: -top - height, duration: 1.7, ease: 'power1.in' })
+            .to(balloon, { x: -height / 5, duration: 0.85, ease: 'sine.inOut', repeat: 1, yoyo: true }, 0);
+    };
+
+    tethered?.addEventListener('click', takeOff);
 </script>
