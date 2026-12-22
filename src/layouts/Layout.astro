@@ -2,6 +2,7 @@
 import { SEO } from 'astro-seo';
 import b612Bold from '../assets/fonts/b612-latin-700-normal.woff2?url';
 import b612 from '../assets/fonts/b612-latin-400-normal.woff2?url';
+import jersey from '../assets/fonts/jersey-10-latin-400-normal.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -111,6 +112,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 
         <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />
         <link rel="preload" href={b612Bold} as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href={jersey} as="font" type="font/woff2" crossorigin />
 
         <meta name="generator" content={Astro.generator} />
         <meta name="theme-color" content="#1946bb" />
@@ -192,6 +194,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             import { initSmoothScroll } from '../lib/lenis';
 
             initSmoothScroll();
+        </script>
+        <script>
+            import { shadeLetters } from '../lib/shade';
+
+            shadeLetters();
         </script>
         <script>
             import { initAnalytics, trackLinkClicks, trackSectionViews } from '../lib/analytics';

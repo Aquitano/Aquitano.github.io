@@ -20,6 +20,14 @@
     /* One pixel of the page's pixel art. */
     --cell: 3px;
 
+    /* One pixel of its small type. */
+    --dot: 2px;
+
+    /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
+    --shade-x: -1;
+    --shade-y: 1;
+    --shade: rgb(8 14 60 / 0.62);
+
     /* The one line across the screen that the balloon keeps to, all the way up. */
     --axis: 50%;
 
@@ -43,12 +51,14 @@
 @media (min-width: 1800px) and (min-height: 1000px) {
     :root {
         --cell: 4px;
+        --dot: 3px;
     }
 }
 
 @media (min-width: 2800px) and (min-height: 1400px) {
     :root {
         --cell: 6px;
+        --dot: 4px;
     }
 }
 
@@ -63,6 +73,7 @@
 
     --font-sans: 'B612', system-ui, sans-serif;
     --font-mono: 'B612 Mono', ui-monospace, monospace;
+    --font-pixel: 'Jersey 10', 'B612', system-ui, sans-serif;
 
     --ease-out-strong: var(--ease-out-strong);
     --ease-in-out-strong: var(--ease-in-out-strong);
@@ -91,6 +102,15 @@
     font-display: swap;
     font-weight: 400;
     src: url('../assets/fonts/b612-mono-latin-400-normal.woff2') format('woff2');
+}
+
+/* Letters made of whole pixels, for everything on the page that is not a cloud. Fontsource's latin file, unchanged. */
+@font-face {
+    font-family: 'Jersey 10';
+    font-style: normal;
+    font-display: swap;
+    font-weight: 400;
+    src: url('../assets/fonts/jersey-10-latin-400-normal.woff2') format('woff2');
 }
 
 /* No-JS only. ScrollTrigger copies a computed smooth value inline onto <html> after every refresh,
@@ -445,6 +465,23 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         font-weight: 700;
         letter-spacing: -0.04em;
         line-height: 1;
+    }
+
+    /* Type on the pixel grid. The font has 56 / 3 of its own pixels to the em, and `--size` is how large one of them is.
+       It has one weight, and one thickened by the browser would leave the grid. */
+    .pixel {
+        --size: var(--dot);
+        font-family: var(--font-pixel);
+        font-size: calc(var(--size) * 56 / 3);
+        font-weight: 400;
+        font-synthesis: none;
+        letter-spacing: 0;
+        line-height: calc(var(--size) * 18);
+    }
+
+    /* Solid letters stand in the light of the page like everything else. */
+    .shaded {
+        text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
     }
 
     /* The sky writes these headings in clouds, at the place and size they have here. */
