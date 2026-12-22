@@ -1,6 +1,7 @@
 ---
 import far from '../assets/land/land-far.png';
 import field from '../assets/land/land-field.png';
+import hutShut from '../assets/land/hut-shut.png';
 import hut from '../assets/land/hut.png';
 import balloon from '../assets/pixel/balloon-large.png';
 import { contact, site, socials } from '../lib/data';
@@ -122,6 +123,16 @@ const doneIcon = pixelPath([
         <a href="/privacy" class="hut">
             <span class="picture" style={`--w: ${hut.width}; --h: ${hut.height}`}>
                 <img data-lit src={hut.src} width={hut.width} height={hut.height} alt="" class="land-sheet pixels" />
+                <span class="shutters">
+                    <img
+                        data-lit
+                        src={hutShut.src}
+                        width={hutShut.width}
+                        height={hutShut.height}
+                        alt=""
+                        class="land-sheet pixels"
+                    />
+                </span>
             </span>
             <span class="board pixel">Privacy</span>
         </a>
@@ -443,8 +454,21 @@ const doneIcon = pixelPath([
         position: relative;
     }
 
+    /* Whoever asks for privacy gets it. */
+    .shutters {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        visibility: hidden;
+    }
+
+    .hut:focus-visible .shutters {
+        visibility: visible;
+    }
+
     .board {
         position: absolute;
+        z-index: 1;
         top: calc(17 * var(--cell));
         left: 50%;
         padding-inline: calc(2 * var(--size));
@@ -486,6 +510,10 @@ const doneIcon = pixelPath([
         .tethered:hover .sign,
         .hut:hover .board {
             filter: brightness(1.12);
+        }
+
+        .hut:hover .shutters {
+            visibility: visible;
         }
     }
 
