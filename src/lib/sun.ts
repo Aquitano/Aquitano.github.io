@@ -4,6 +4,7 @@ import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { isWide } from './layout';
 import { textBoxes, type Box } from './quiet';
+import { maxScroll } from './stops';
 
 type Point = { x: number; y: number };
 
@@ -90,6 +91,8 @@ const hero = document.querySelector<HTMLElement>('[data-hero]');
 
 const restingPlace = document.querySelector<HTMLElement>('[data-sun-rests]');
 
+const lastPlace = document.querySelector<HTMLElement>('[data-sun-ends]');
+
 const still = prefersReducedMotion();
 
 /** Where the sun stands over the town when nobody holds it: below the words, where Hero.astro leaves room for it. */
@@ -101,13 +104,21 @@ const overTheTown = (): Point => {
     return { x: left, y: top };
 };
 
-/** On the way down it keeps clear of the texts, and next to the address on a phone it is half out of the picture. */
+/** On the way down it keeps clear of the texts, and at the end it comes to rest where SiteFooter.astro leaves room for it. */
 const overTheField = (course: number): Point => {
-    if (isWide()) return { x: window.innerWidth * 0.875, y: window.innerHeight * 0.25 };
+    const beside = isWide()
+        ? { x: window.innerWidth * 0.875, y: window.innerHeight * 0.25 }
+        : { x: window.innerWidth * 0.88, y: window.innerHeight * 0.17 };
 
-    const atTheEnd = clamp01((course - coursePlaces().length + 2) * 1.6);
+    if (!lastPlace) return beside;
 
-    return { x: window.innerWidth * interpolate(0.88, 1.03, atTheEnd), y: window.innerHeight * 0.17 };
+    const { left, top } = lastPlace.getBoundingClientRect();
+    const atTheEnd = eased(clamp01((course - coursePlaces().length + 2) * 1.6));
+
+    return {
+        x: interpolate(beside.x, left, atTheEnd),
+        y: interpolate(beside.y, top - maxScroll() + window.scrollY, atTheEnd),
+    };
 };
 
 const measureRadius = () => {
@@ -255,7 +266,9 @@ export function lightFrom({ x, y }: Point) {
 export function hangBefore(words: Veil[], seconds: number) {
     const light = sunlight();
     const course = courseAt(window.scrollY);
-    const near = covered(light, words);
+    const falls = currentReading().time >= flight.burst;
+    // The closing words rise past a sun that nobody holds, and one evening for that second would only flicker.
+    const near = covered(light, words) * (falls ? hold.share : 1);
 
     if (course < 0.05) evening.began = near;
 

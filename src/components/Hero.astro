@@ -303,8 +303,17 @@ const LAYERS = [
 
     const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
 
-    /** The colours below the field at the end of the page. */
-    const EARTH = { '--earth': '#0f3140', '--deep-earth': '#0a2434' };
+    /** The colours of what stands in the landscape at the end of the page without being part of its drawing. */
+    const STANDS = {
+        '--chalk': '#ffffff',
+        '--chalk-shade': '#9db4e6',
+        '--stone': '#b9c3d6',
+        '--stone-lit': '#e4eaf6',
+        '--stone-shade': '#7d88a8',
+    };
+
+    /** From here on it is dark enough for lamps. */
+    const LAMPS_ON = 0.45;
 
     if (stage) {
         // The town here and the field at the end of the page are under the same sky.
@@ -326,7 +335,10 @@ const LAYERS = [
 
                 for (const show of lands) show?.({ dusk, night });
 
-                for (const [name, color] of Object.entries(EARTH)) {
+                ground?.toggleAttribute('data-dark', night > LAMPS_ON);
+                ground?.style.setProperty('--daylight', (1 - dusk * 0.3 - night * 0.55).toFixed(2));
+
+                for (const [name, color] of Object.entries(STANDS)) {
                     ground?.style.setProperty(name, landColor(color, { dusk, night }));
                 }
             });
