@@ -14,8 +14,11 @@ const LAUNCH = { radius: 13, rope: 24 };
 /** The first stop with a picture below the balloon. */
 const FIRST_LOAD = 2;
 
-/** The share of the way between two stops in which things move. Around it the screen rests. */
-export const MOVES = { from: 0.24, to: 0.8 };
+/** The share of the way between two stops in which the balloon moves. Around it the screen rests. */
+const MOVES = { from: 0.24, to: 0.8 };
+
+/** The same for the short way to the first load. There it has to be past the text before that can be read. */
+const CATCHES = { from: -0.04, to: 0.42 };
 
 /**
  * The balloon's flight as a timeline that runs over the course, one second for each stop. It only ever goes up and down:
@@ -36,7 +39,9 @@ export function flightPath({ axis, columns, rows, header, wide }: Screen, burstS
 
     for (let i = 0; i < loads; i++) {
         const radius = Math.round(gsap.utils.interpolate(small, grown, i / Math.max(1, loads - 1)));
-        path.to(rig, { y: ceiling + radius, radius, rope: wide ? 9 : 5 }, FIRST_LOAD - 1 + i + MOVES.from);
+        const { from, to } = i ? MOVES : CATCHES;
+        const place = { y: ceiling + radius, radius, rope: wide ? 9 : 5 };
+        path.to(rig, { ...place, duration: to - from }, FIRST_LOAD - 1 + i + from);
     }
 
     path.to(rig, { y: rows * (wide ? 0.43 : 0.62), radius: giant, rope: 14 }, burstStop - 1 + MOVES.from);

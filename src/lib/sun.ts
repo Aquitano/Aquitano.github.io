@@ -3,7 +3,7 @@ import { courseAt, coursePlaces } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { isWide } from './layout';
-import type { Box } from './quiet';
+import { textBoxes, type Box } from './quiet';
 
 type Point = { x: number; y: number };
 
@@ -23,8 +23,16 @@ const SETS = { from: 0.34, to: 0.6 };
 
 const DARKENS = { from: 0.66, to: 0.92 };
 
+/** The radius of the sun as a share of the screen's width, and the least and the most of it in cells. */
+const DISK = { share: 0.042, least: 14, most: 27 };
+
 /** It never climbs into the header, whose links have to be read against the sky. */
 const HIGHEST = 0.14;
+
+/** How far from its own edge the sun keeps to texts, as a share of its radius, and the seconds it takes to step aside. */
+const KEEPS_OFF = 0.35;
+
+const STEPS_ASIDE = 0.28;
 
 /** Above the clouds there are texts to read. The sun goes up out of the picture before them and comes back after them. */
 const LEAVES = { from: 1.1, to: 1.7 };
@@ -98,6 +106,58 @@ const overTheField = (course: number): Point => {
     return { x: window.innerWidth * interpolate(0.88, 1.03, atTheEnd), y: window.innerHeight * 0.17 };
 };
 
+const measureRadius = () => {
+    const cell = parseFloat(getComputedStyle(root).getPropertyValue('--cell')) || 3;
+
+    return clamp(DISK.least * cell, DISK.most * cell, window.innerWidth * DISK.share);
+};
+
+let radius = measureRadius();
+
+window.addEventListener('resize', () => (radius = measureRadius()));
+
+const header = document.querySelector<HTMLElement>('[data-header]');
+
+const headerHeight = () => header?.offsetHeight ?? 64;
+
+/** The nearest place beside the texts and still on the screen for a sun that would be behind one of them. */
+const besideTexts = (sun: Point): Point => {
+    const reach = radius * (1 + KEEPS_OFF);
+
+    for (const { x, y, width, height } of textBoxes()) {
+        const box = { left: x - reach, right: x + width + reach, top: y - reach, bottom: y + height + reach };
+
+        if (sun.x <= box.left || sun.x >= box.right || sun.y <= box.top || sun.y >= box.bottom) continue;
+
+        const ways = [
+            { x: box.right, y: sun.y },
+            { x: sun.x, y: box.bottom },
+            { x: sun.x, y: box.top },
+            { x: box.left, y: sun.y },
+        ].filter((way) => way.x > 0 && way.x < window.innerWidth && way.y > headerHeight() + radius);
+
+        const away = (way: Point) => Math.hypot(way.x - sun.x, way.y - sun.y);
+
+        return ways.toSorted((a, b) => away(a) - away(b)).at(0) ?? sun;
+    }
+
+    return sun;
+};
+
+/** How far the sun has stepped aside for a text. */
+const aside = { x: 0, y: 0 };
+
+/** How much of the disk can show, from 0 to 1, before a text or the header would cut it. */
+const shownAt = (sun: Point) => {
+    const room = textBoxes().map(({ x, y, width, height }) =>
+        Math.hypot(Math.max(x - sun.x, 0, sun.x - x - width), Math.max(y - sun.y, 0, sun.y - y - height)),
+    );
+
+    const besideText = between({ from: 0.7, to: 1.15 }, Math.min(...room) / radius);
+
+    return Math.min(besideText, between({ from: 0.15, to: 0.95 }, (sun.y - headerHeight()) / radius));
+};
+
 const at = overTheTown();
 
 const season = { night: 0 };
@@ -125,24 +185,35 @@ const readLight = () => {
         y: interpolate(rest.y, at.y, held) + sunk + night * window.innerHeight * DIPS,
     };
 
-    const sun = { x: own.x, y: interpolate(own.y, window.innerHeight * OUT_OF_SIGHT, gone) };
-    const risen = { x: window.innerWidth - own.x, y: window.innerHeight * interpolate(MOON.rises, MOON.stands, night) };
+    const goal = { x: own.x, y: interpolate(own.y, window.innerHeight * OUT_OF_SIGHT, gone) };
+    const sun = { x: goal.x + aside.x, y: goal.y + aside.y };
+
+    // The visitor's moon stands across from the sun. By itself it takes the gap in the tagline that the sun has left.
+    const risen = {
+        x: interpolate(rest.x, window.innerWidth - own.x, hold.share),
+        y: interpolate(rest.y, window.innerHeight * interpolate(MOON.rises, MOON.stands, night), hold.share),
+    };
+
     const seen = falls ? clamp01((1 - gone) * 4) : 1 - between(FADES, course);
+
+    // Some seasons play at night, and then the pointer has the moon instead of the sun.
+    const moon = { x: interpolate(risen.x, sun.x, season.night), y: interpolate(risen.y, sun.y, season.night) };
 
     return {
         ...sun,
+        goal,
+        radius,
+        shown: shownAt(sun),
         strength: hero ? seen * (1 - season.night) : 0,
         behind: behind * (1 - gone),
         dusk: eased(between(SETS, low)) * (1 - Math.max(night, season.night) * 0.85) * held,
         night: Math.max(night, season.night),
-        // Some seasons play at night, and then the pointer has the moon instead of the sun.
-        moon: hero
-            ? {
-                  x: interpolate(risen.x, sun.x, season.night),
-                  y: interpolate(risen.y, sun.y, season.night),
-                  strength: Math.max(between({ from: DARK_ENOUGH, to: 1 }, night), season.night * seen),
-              }
-            : { x: 0, y: 0, strength: 0 },
+        moon: {
+            ...moon,
+            strength: hero
+                ? Math.max(between({ from: DARK_ENOUGH, to: 1 }, night), season.night * seen) * shownAt(moon)
+                : 0,
+        },
     };
 };
 
@@ -159,7 +230,7 @@ export function sunlight() {
 
 /** The direction in which the light is from a place in CSS pixels, at most one unit long: the sun, or the moon at night. */
 export function lightFrom({ x, y }: Point) {
-    const { strength, moon, ...sun } = sunlight();
+    const { strength, moon, x: sunX, y: sunY } = sunlight();
 
     const towards = (body: Point) => {
         const away = Math.hypot(body.x - x, body.y - y, window.innerWidth * 0.08);
@@ -167,7 +238,7 @@ export function lightFrom({ x, y }: Point) {
         return { x: ((body.x - x) / away) * 0.8, y: ((body.y - y) / away) * 0.8 };
     };
 
-    const bySun = towards(sun);
+    const bySun = towards({ x: sunX, y: sunY });
     const byMoon = towards(moon);
 
     const from = (axis: 'x' | 'y') =>
@@ -178,28 +249,69 @@ export function lightFrom({ x, y }: Point) {
 
 /** Takes note of the words that hang in the sky right now. Words fly past the sun, and the colour of the sky must not flicker. */
 export function hangBefore(words: Veil[], seconds: number) {
-    const goal = covered(sunlight(), words);
-    behind = still ? goal : goal + (behind - goal) * Math.exp(-seconds / WARMS_IN);
+    const light = sunlight();
+    const hidden = covered(light, words);
+    behind = still ? hidden : hidden + (behind - hidden) * Math.exp(-seconds / WARMS_IN);
 
-    if (Math.abs(goal - behind) < 0.002) behind = goal;
+    if (Math.abs(hidden - behind) < 0.002) behind = hidden;
+
+    const { goal } = light;
+    const place = besideTexts(goal);
+    const slow = still ? 0 : Math.exp(-seconds / STEPS_ASIDE);
+
+    for (const axis of ['x', 'y'] as const) {
+        const steps = place[axis] - goal[axis];
+        aside[axis] = steps + (aside[axis] - steps) * slow;
+
+        if (Math.abs(aside[axis] - steps) < 0.3) aside[axis] = steps;
+    }
 
     known = undefined;
 }
 
-/** A whole day in under a minute, for as long as nobody takes the sun. */
-const passDays = () => {
-    const { innerWidth: width, innerHeight: height } = window;
-    const { x, y } = overTheTown();
+/**
+ * Where the sun goes when it leaves its gap in the tagline: out to the side until it is clear of the lines below, then
+ * down past them to the hills.
+ */
+const aroundTheWords = () => {
+    const gap = overTheTown();
+    const words = document.createRange();
+    const tagline = document.querySelector('[data-sky-words="tagline"]');
 
-    return gsap
-        .timeline({ repeat: -1, delay: 5, defaults: { ease: 'sine.inOut' } })
-        .to(at, { x: width * 0.6, y: height * 0.57, duration: 13 })
-        .to(at, { x: width * 0.52, y: height, duration: 9, ease: 'sine.in' })
-        .set(at, { x: width * 0.14 }, '+=5')
-        .to(at, { y: height * 0.56, duration: 8, ease: 'sine.out' })
-        .to(at, { x, y, duration: 14 })
-        .to({}, { duration: 6 });
+    if (tagline) words.selectNodeContents(tagline);
+
+    const below = [...words.getClientRects()].filter(({ top }) => top > gap.y);
+    const keeps = radius * 1.1;
+
+    return {
+        gap,
+        side: Math.max(gap.x, ...below.map(({ right }) => right + keeps)),
+        low: Math.max(window.innerHeight * SETS.to, gap.y + keeps * 2, ...below.map(({ bottom }) => bottom + keeps)),
+    };
 };
+
+/** Seconds of the sunrise that the page opens with. */
+const RISES_IN = 3.6;
+
+/** From behind the hills up to the gap in the tagline. */
+const rise = (seconds: number) =>
+    gsap
+        .timeline({ defaults: { ease: 'sine.inOut' } })
+        .set(at, { x: () => aroundTheWords().side - radius * 1.5, y: () => window.innerHeight })
+        .to(at, { x: () => aroundTheWords().side, duration: seconds * 0.4 }, 0)
+        .to(at, { y: () => aroundTheWords().gap.y, duration: seconds * 0.8, ease: 'sine.out' }, 0)
+        .to(at, { x: () => aroundTheWords().gap.x, duration: seconds * 0.4 }, seconds * 0.6);
+
+/** A whole day in under a minute, for as long as nobody takes the sun. */
+const passDays = () =>
+    gsap
+        .timeline({ repeat: -1, repeatRefresh: true, delay: 5, defaults: { ease: 'sine.inOut' } })
+        .to(at, { x: () => aroundTheWords().side, duration: 6 })
+        .to(at, { y: () => aroundTheWords().low, duration: 9 }, 4)
+        .to(at, { x: () => window.innerWidth * 0.68, duration: 9 }, 12.4)
+        .to(at, { y: () => window.innerHeight, duration: 8, ease: 'sine.in' }, 13)
+        .add(rise(16), 26)
+        .to({}, { duration: 6 });
 
 if (hero && !still) {
     const follow = {
@@ -207,13 +319,9 @@ if (hero && !still) {
         y: gsap.quickTo(at, 'y', { duration: FOLLOWS, ease: 'power3.out' }),
     };
 
-    // The page opens with a sunrise.
-    const alone = gsap
-        .timeline()
-        .from(at, { y: window.innerHeight * 0.72, duration: 3.2, ease: 'power2.out' })
-        .add(passDays());
+    const alone = gsap.timeline().add(rise(RISES_IN)).add(passDays());
 
-    if (window.scrollY > window.innerHeight * 0.5) alone.time(3.2);
+    if (window.scrollY > window.innerHeight * 0.5) alone.time(RISES_IN);
 
     // The day stands still while the visitor is on the way.
     window.addEventListener('scroll', () => alone.paused(window.scrollY > window.innerHeight * 0.1), { passive: true });
@@ -229,7 +337,7 @@ if (hero && !still) {
         alone.kill();
         holdOn(1);
         follow.x(x, at.x);
-        follow.y(Math.max(y, window.innerHeight * HIGHEST), at.y);
+        follow.y(Math.max(y, window.innerHeight * HIGHEST, headerHeight() + radius), at.y);
     };
 
     window.addEventListener(

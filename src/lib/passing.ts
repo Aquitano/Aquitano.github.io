@@ -6,7 +6,7 @@ import { scrollToTarget } from './lenis';
 /** Where a text starts to move in and is gone again, as shares of the screen that its stop is away. */
 const REACH = 0.46;
 
-const RESTS = 0.2;
+const RESTS = 0.23;
 
 /** How far a line sinks on its way in and again on its way out, as a share of the screen. A phone has the picture there. */
 const SINKS = { wide: 0.2, narrow: 0.1 };

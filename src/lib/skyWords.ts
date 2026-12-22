@@ -189,6 +189,34 @@ const numbersFrom = (seed: number) => {
     return () => (state = (state * 16807) % 2147483647) / 2147483647;
 };
 
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+/** The noise that the clouds of the sky are made of in src/lib/sky.ts, from 0 to 1. */
+const cloudsFrom = (seed: number) => {
+    const next = numbersFrom(seed);
+    const side = 64;
+    const lattice = Array.from({ length: side * side }, next);
+    const at = (x: number, y: number) => lattice[(y % side) * side + (x % side)];
+
+    const noise = (x: number, y: number) => {
+        const [left, top] = [Math.floor(x), Math.floor(y)];
+        const [across, down] = [x - left, y - top].map((share) => share * share * (3 - 2 * share));
+        const upper = at(left, top) * (1 - across) + at(left + 1, top) * across;
+        const lower = at(left, top + 1) * (1 - across) + at(left + 1, top + 1) * across;
+
+        return upper * (1 - down) + lower * down;
+    };
+
+    const layers = (x: number, y: number) =>
+        [0, 1, 2, 3].reduce((sum, i) => sum + noise(x * 2 ** i + i * 17, y * 2 ** i + i * 17) / 2 ** (i + 1), 0);
+
+    return (x: number, y: number) => {
+        const warp = layers(x * 1.7, y * 1.7) * 0.35;
+
+        return layers(x + warp, y + warp);
+    };
+};
+
 type Head = { x: number; y: number; radius: number };
 
 /** Smaller heads around the upper side of a larger one, as a cloud grows them. */
@@ -197,59 +225,52 @@ const sprout = ({ x, y, radius }: Head, count: number, next: () => number): Head
         const turn = Math.PI * (1.08 + (0.84 * (i + next() * 0.8)) / count);
 
         return {
-            x: x + Math.cos(turn) * radius * 0.86,
-            y: y + Math.sin(turn) * radius * 0.86,
-            radius: radius * (0.34 + next() * 0.22),
+            x: x + Math.cos(turn) * radius * 0.8,
+            y: y + Math.sin(turn) * radius * 0.7,
+            radius: radius * (0.42 + next() * 0.22),
         };
     });
 
-/** A cloud that spells nothing: heads upon heads over a flat base, `width` cells wide. */
+/**
+ * A cloud that spells nothing, `width` cells wide: a few heads that grow from each other over a base that thins out into
+ * the air. Its edges and its surface are those of the clouds that the wind drives across the sky.
+ */
 export function drawCloud(seed: number, width: number): Word {
     const next = numbersFrom(seed);
-    const height = Math.round(width * 0.5);
+    const clouds = cloudsFrom(seed);
+    const height = Math.round(width * 0.42);
     const columns = width + WORDS_EDGE * 2;
     const rows = height + WORDS_EDGE * 2;
-    const base = WORDS_EDGE + height;
-    const summit = 0.34 + next() * 0.3;
+    const summit = 0.36 + next() * 0.28;
 
-    const large = Array.from({ length: 7 }, (_, i) => {
-        const along = (i + 0.5) / 7;
-        const radius = height * (0.13 + 0.25 * Math.exp(-(((along - summit) / 0.24) ** 2)) + next() * 0.05);
+    const large = Array.from({ length: 5 }, (_, i) => {
+        const along = (i + 0.5) / 5;
+        const radius = height * (0.2 + 0.25 * Math.exp(-(((along - summit) / 0.26) ** 2)) + next() * 0.05);
 
-        return { x: WORDS_EDGE + width * (0.1 + along * 0.8), y: base - radius * (0.75 + next() * 0.3), radius };
+        return { x: width * (0.13 + along * 0.74), y: height * 0.94 - radius, radius };
     });
 
-    const middle = large.flatMap((head) => sprout(head, 5, next));
-    const heads = [...large, ...middle, ...middle.flatMap((head) => sprout(head, 3, next))];
-
-    const ink = new Float32Array(columns * rows);
-    const thick = new Float32Array(columns * rows);
-
-    for (const { x, y, radius } of heads) {
-        for (let row = Math.max(0, Math.floor(y - radius)); row <= Math.min(base, y + radius); row++) {
-            for (
-                let column = Math.max(0, Math.floor(x - radius));
-                column <= Math.min(columns - 1, x + radius);
-                column++
-            ) {
-                const off = Math.hypot(column - x, row - y) / radius;
-
-                if (off >= 1) continue;
-
-                const i = row * columns + column;
-                ink[i] = 1;
-                thick[i] = Math.max(thick[i], 0.2 + 0.8 * Math.sqrt(1 - off * off));
-            }
-        }
-    }
-
-    const soft = blur(ink, columns, rows, 1, 2);
-    const round = blur(thick, columns, rows, 1, 2);
+    const heads = [...large, ...large.flatMap((head) => sprout(head, 3, next))];
     const texels = new Uint8Array(columns * rows * 2);
 
-    for (let i = 0; i < ink.length; i++) {
-        texels[i * 2] = soft[i] * 255;
-        texels[i * 2 + 1] = round[i] * 255;
+    for (let i = 0; i < columns * rows; i++) {
+        const x = (i % columns) - WORDS_EDGE;
+        const y = Math.floor(i / columns) - WORDS_EDGE;
+        let dome = 0;
+
+        for (const head of heads) {
+            dome = Math.max(dome, 1 - ((x - head.x) ** 2 + (y - head.y) ** 2) / head.radius ** 2);
+        }
+
+        if (dome === 0) continue;
+
+        dome = Math.sqrt(dome);
+        const cloud = clouds(1 + (x / width) * 3, 1 + (y / height) * 2.6) - 0.47;
+        const base = clamp01((y / height - 0.55) / 0.45);
+        const body = dome + cloud * 1.5 - base * 0.7;
+
+        texels[i * 2] = clamp01((body - 0.12) / (0.4 + base * 0.5)) * 255;
+        texels[i * 2 + 1] = clamp01(0.25 + dome * 0.5 + cloud * 1.3 - base * 0.4) * 255;
     }
 
     return { texels, columns, rows, x: 0, y: 0, width, height, size: 80 };

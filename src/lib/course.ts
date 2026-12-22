@@ -8,7 +8,7 @@ export const coursePlaces = () => places;
 const clamp01 = gsap.utils.clamp(0, 1);
 
 /** Screens of scrolling that the way to the next stop takes at most. Whatever else a stop is long is time to read it. */
-const CROSSING = 1.1;
+const CROSSING = 0.9;
 
 /** Screens for which a stop of this many screens keeps everything where it is. */
 export const staysFor = (length: number) => Math.max(0, length - CROSSING);

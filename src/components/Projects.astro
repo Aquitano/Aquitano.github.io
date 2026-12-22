@@ -9,6 +9,9 @@ interface Props {
 }
 
 const { work } = Astro.props;
+
+/** How many screens of scrolling a project gets, and the stop that several small ones share. A job gets more. */
+const SCREENS = { own: 1.2, shared: 1 };
 ---
 
 <section id="work" data-section="Work" data-utc="10:30" class="relative scroll-mt-0">
@@ -17,7 +20,12 @@ const { work } = Astro.props;
         const isShared = projects.length > 1;
         const Entry = isShared ? 'div' : Fragment;
         return (
-            <article id={stop} data-stop={label} class="stop section-x" style="--screens: 0.9">
+            <article
+                id={stop}
+                data-stop={label}
+                class="stop section-x"
+                style={`--screens: ${isShared ? SCREENS.shared : SCREENS.own}`}
+            >
                 {/* Every project keeps an address of its own at the stop that it shares. */}
                 {projects.slice(1).map(({ id }) => (
                     <span id={`project-${id}`} class="absolute top-0" />

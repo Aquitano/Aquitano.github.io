@@ -21,7 +21,7 @@
     import { courseAt, coursePlaces, measureCourse, riseAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
-    import { forgetBoxes, textBoxes } from '../lib/quiet';
+    import { forgetBoxes, textBoxes, type Box } from '../lib/quiet';
     import { createSky, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
@@ -30,29 +30,46 @@
 
     const FRAMES_PER_SECOND = 12;
 
-    /** The stretch of the view's rise in which the name comes apart, and the one in which the tagline grows in its place. */
-    const PARTS = { from: 0.02, to: 0.5 };
+    /** The stretch of the view's rise in which the small tagline grows into the large one. */
+    const GROWS = { from: 0.04, to: 0.94 };
 
-    const GROWS = { from: 0.12, to: 0.94 };
+    /**
+     * The words of the tagline that each word of the name turns into. Both melt to one bank of cloud, which moves to its
+     * place in the large sentence, and the new words come out of it.
+     */
+    const BECOMES = [[0, 1], [2]];
 
-    /** The stretch of the course in which the balloon leaves the sentence behind. */
-    const LEAVES = { from: 1.14, to: 1.74 };
+    /** Shares of that way: when all of it has melted, when the name is gone and when the new words are clear. */
+    const TURNS = { melted: 0.42, gone: 0.74, clear: 0.9, torn: 0.3 };
+
+    /** How far the wind takes the other words apart on a phone, where they have to get past each other. */
+    const PASSES_BY = 0.56;
+
+    /**
+     * The stretch of the course in which the balloon leaves the sentence behind. The wind takes its words from left to
+     * right, `takes` for each, so that those where the next text appears are gone first.
+     */
+    const LEAVES = { from: 1.02, to: 1.6, takes: 0.34 };
 
     /**
      * The clouds that drift past on the right, each on the way to a stop. `at` is the place of their middle on the screen's
-     * width, `size` their share of it, and `late` how long after the others they come. On the way down they come from below.
+     * width, `size` their share of it, and `from` how many screens before the stop they come. On the way down they come from
+     * below.
      */
     const CLOUDS = [
-        { to: 'cloudflare', at: 0.91, size: 0.19, late: 0 },
-        { to: 'cloudflare', at: 0.96, size: 0.62, late: 0.12 },
-        { to: 'itestra', at: 0.97, size: 0.44, late: 0.05 },
-        { to: 'check24', at: 0.9, size: 0.26, late: 0.12 },
-        { to: 'stack', at: 0.93, size: 0.5, late: 0.16 },
-        { to: 'contact', at: 0.98, size: 0.34, late: 0 },
+        { to: 'cloudflare', at: 0.94, size: 0.15, from: 0.78 },
+        { to: 'cloudflare', at: 0.95, size: 0.38, from: 0.68 },
+        { to: 'itestra', at: 0.96, size: 0.33, from: 0.8 },
+        { to: 'check24', at: 0.9, size: 0.22, from: 0.74 },
+        { to: 'stack', at: 0.93, size: 0.38, from: 0.74 },
+        { to: 'contact', at: 0.97, size: 0.28, from: 0.74 },
     ];
 
-    /** The share of the way between two stops that a cloud takes to cross the screen. */
-    const PASSES = { from: 0.08, takes: 0.68 };
+    /** How many screens of scrolling a cloud takes to cross the screen. */
+    const PASSES = 0.62;
+
+    /** Seconds in which a cloud dissolves where there is something to read. */
+    const DISSOLVES = 0.3;
 
     const root = document.documentElement;
 
@@ -85,7 +102,7 @@
         const clamp01 = clamp(0, 1);
         const smooth = gsap.parseEase('sine.inOut');
         const sinks = gsap.parseEase('power1.in');
-        const shareOf = ({ from, to }: typeof PARTS, at: number) => clamp01((at - from) / (to - from));
+        const shareOf = ({ from, to }: typeof GROWS, at: number) => clamp01((at - from) / (to - from));
 
         const headings: Heading[] = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
             el,
@@ -94,25 +111,38 @@
 
         const headingOf = (id: string) => headings.find(({ el }) => el.dataset.skyWords === id);
 
-        const clouds = still || !apex ? [] : CLOUDS.map((way, i) => ({ way, picture: drawCloud(7 + i * 31, 200) }));
+        const clouds =
+            still || !apex ? [] : CLOUDS.map((way, i) => ({ way, picture: drawCloud(7 + i * 31, 200), gone: 0 }));
 
         /** The clouds on the screen right now. They sink past faster than everything else, because they are close. */
-        const passing = (): Spelling[] => {
-            const course = courseAt(window.scrollY);
+        const passing = (delta: number, words: Box[]): Spelling[] => {
             const falls = currentReading().time >= flight.burst;
 
-            return clouds.flatMap(({ way: { to, at, size, late }, picture }) => {
-                const stop = coursePlaces().findIndex(({ el }) => el.id === to);
-                const share = (course - stop + 1 - PASSES.from - late) / PASSES.takes;
+            return clouds.flatMap((cloud) => {
+                const { picture } = cloud;
+                const { to, at, size, from } = cloud.way;
+                const stop = coursePlaces().find(({ el }) => el.id === to);
+                const share = stop ? (from - (stop.top - window.scrollY) / window.innerHeight) / PASSES : 0;
 
-                if (stop < 0 || share <= 0 || share >= 1) return [];
+                if (share <= 0 || share >= 1) return [];
 
                 const columns = canvas.width;
-                const scale = (columns * size * (isWide() ? 1 : 1.5)) / picture.width;
+                const scale = (columns * (isWide() ? size : Math.min(0.42, size * 1.5))) / picture.width;
                 const tall = (picture.height + WORDS_EDGE) * scale;
                 const y = interpolate(-tall, rows + WORDS_EDGE * scale, falls ? 1 - share : share);
 
-                return [{ word: picture, x: columns * at - (picture.width * scale) / 2, y, scale, scatter: 0.1 }];
+                const x = columns * at - (picture.width * scale) / 2;
+
+                const isNear = [...textBoxes(), ...words].some(
+                    (box) =>
+                        box.x + box.width > x * cell &&
+                        box.y + box.height > y * cell &&
+                        box.y < (y + picture.height * scale) * cell,
+                );
+
+                cloud.gone = clamp01(cloud.gone + (delta / DISSOLVES) * (isNear ? 1 : -1));
+
+                return [{ word: picture, x, y, scale, scatter: interpolate(0.1, 1, cloud.gone), drifts: true }];
             });
         };
 
@@ -139,39 +169,79 @@
             shown = '';
         };
 
-        const spell = ({ el, words }: Heading, scatter: number, sunk = 0) => {
+        const spell = ({ el, words }: Heading, scatter: number): Spelling[] => {
             const { left, top } = el.getBoundingClientRect();
 
             return words.map((word) => ({
                 word,
                 x: left / cell + word.x,
-                y: (top + sunk) / cell + word.y,
+                y: top / cell + word.y,
                 scale: 1,
                 scatter,
             }));
         };
+
+        /** How far a word has run into the cloud between the name and the tagline, `grown` of the way from one to the other. */
+        const meltedAt = (grown: number) =>
+            grown < TURNS.melted
+                ? smooth(grown / TURNS.melted)
+                : 1 - smooth(clamp01((grown - TURNS.melted) / (TURNS.clear - TURNS.melted)));
 
         /**
          * Each word of the small tagline `grown` of the way to its place in the large one. The lines move apart first, and
          * then the words grow and slide along them, so that no word has to pass through another. A phone breaks the large
          * lines at other words, and there they come apart to get past each other.
          */
-        const spellTagline = (small: Heading, large: Heading, grown: number, scatter: number, sunk: number) => {
+        const spellTagline = (small: Heading, large: Heading, grown: number, course: number): Spelling[] => {
             const from = small.el.getBoundingClientRect();
             const to = large.el.getBoundingClientRect();
             const parted = smooth(clamp01(grown / 0.62));
             const slid = smooth(clamp01((grown - 0.3) / 0.7));
-            const torn = isWide() ? 0 : Math.sin(grown * Math.PI) * 0.62;
+            const hump = Math.sin(grown * Math.PI);
+            const sunk = sinks(shareOf(LEAVES, course)) * rows * 0.9;
+            const later = (LEAVES.to - LEAVES.from - LEAVES.takes) / canvas.width;
 
             return large.words.map((word, i) => {
                 const start = small.words[i] ?? word;
+                const isNew = BECOMES.flat().includes(i);
+                const torn = hump * (isNew ? TURNS.torn : isWide() ? 0 : PASSES_BY);
+                const left = clamp01((course - LEAVES.from - later * word.x) / LEAVES.takes) ** 1.4;
 
                 return {
                     word,
                     x: interpolate(from.left / cell + start.x, to.left / cell + word.x, slid),
-                    y: interpolate(from.top / cell + start.y, to.top / cell + word.y, parted) + sunk / cell,
+                    y: interpolate(from.top / cell + start.y, to.top / cell + word.y, parted) + sunk,
                     scale: interpolate(start.size / word.size, 1, slid),
-                    scatter: Math.max(scatter, torn),
+                    scatter: Math.max(intro.scatter, torn, left),
+                    melts: isNew ? meltedAt(grown) : 0,
+                };
+            });
+        };
+
+        /** Each word of the name `grown` of the way to the words of the large tagline that its cloud turns into. */
+        const spellName = (small: Heading, large: Heading, grown: number): Spelling[] => {
+            const to = large.el.getBoundingClientRect();
+            const moved = smooth(clamp01(grown / TURNS.gone));
+            const melts = grown < TURNS.melted ? meltedAt(grown) : 1;
+            const spent = clamp01((grown - TURNS.melted) / (TURNS.gone - TURNS.melted));
+            const scatter = Math.max(intro.scatter, interpolate(melts * TURNS.torn, 1, spent));
+
+            return spell(small, scatter).map((spelling, i) => {
+                const { word, x, y } = spelling;
+                const goals = BECOMES[i]?.flatMap((index) => large.words[index] ?? []) ?? [];
+
+                if (!goals.length) return spelling;
+
+                const left = Math.min(...goals.map((goal) => goal.x));
+                const right = Math.max(...goals.map((goal) => goal.x + goal.width));
+
+                return {
+                    word,
+                    x: interpolate(x, to.left / cell + left, moved),
+                    y: interpolate(y, to.top / cell + goals[0].y, moved),
+                    scale: interpolate(1, (right - left) / word.width, moved),
+                    scatter,
+                    melts,
                 };
             });
         };
@@ -181,20 +251,9 @@
             const course = courseAt(window.scrollY);
 
             if (!still && name && tagline && sentence && course < LEAVES.to) {
-                const rise = riseAt(course);
-                const left = shareOf(LEAVES, course);
-                const screen = window.innerHeight;
+                const grown = shareOf(GROWS, riseAt(course));
 
-                return [
-                    spell(name, Math.max(intro.scatter, shareOf(PARTS, rise)), rise * screen * 0.08),
-                    spellTagline(
-                        tagline,
-                        sentence,
-                        shareOf(GROWS, rise),
-                        Math.max(intro.scatter, left ** 1.4),
-                        sinks(left) * screen * 0.9,
-                    ),
-                ];
+                return [spellName(name, sentence, grown), spellTagline(tagline, sentence, grown, course)];
             }
 
             return headings.flatMap((heading) => {
@@ -234,20 +293,20 @@
             const { altitude, time } = currentReading();
             const km = altitude / 1000;
             const spellings = spelled();
-
-            hangBefore(
-                spellings.flat().map(({ word, x: left, y: top, scale, scatter }) => ({
-                    x: left * cell,
-                    y: top * cell,
-                    width: word.width * scale * cell,
-                    height: word.height * scale * cell,
-                    holds: 1 - scatter,
-                })),
-                Math.min(0.1, seconds - lastSeconds),
-            );
+            const delta = Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
 
-            const { x, y, strength, behind, dusk, night, moon } = sunlight();
+            const words = spellings.flat().map(({ word, x: left, y: top, scale, scatter }) => ({
+                x: left * cell,
+                y: top * cell,
+                width: word.width * scale * cell,
+                height: word.height * scale * cell,
+                holds: 1 - scatter,
+            }));
+
+            hangBefore(words, delta);
+
+            const { x, y, radius, shown: seen, strength, behind, dusk, night, moon } = sunlight();
 
             const state = {
                 seconds: still ? 20 : 20 + Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
@@ -260,13 +319,21 @@
                     width: box.width / cell,
                     height: box.height / cell,
                 })),
-                sun: { x: Math.round(x / cell), y: Math.round(y / cell), strength, behind },
+                sun: {
+                    x: Math.round(x / cell),
+                    y: Math.round(y / cell),
+                    radius: radius / cell,
+                    shown: Math.round(seen * 64) / 64,
+                    strength,
+                    behind,
+                },
                 moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell), strength: moon.strength },
                 dusk,
                 night,
             };
 
-            const near = passing();
+            const standing = words.filter(({ holds }) => holds > 0.3);
+            const near = passing(delta, standing);
             const key = JSON.stringify([state, [...near, ...spellings.flat()].map(({ word: _, ...place }) => place)]);
 
             if (key === shown) return;

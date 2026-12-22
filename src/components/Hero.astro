@@ -255,6 +255,15 @@ const LAYERS = [
             z-index: 1;
         }
 
+        /* The words of the first screen turn into the sentence, so the way there and on to the first job is short. */
+        :global(html:not([data-sky='off'])) .hero {
+            height: 72svh;
+        }
+
+        :global(html:not([data-sky='off'])) .tagline {
+            height: 63svh;
+        }
+
         .sentence {
             top: calc(var(--header) + 3svh);
         }

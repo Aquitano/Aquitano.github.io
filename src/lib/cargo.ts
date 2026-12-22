@@ -43,11 +43,27 @@ const CLEARANCE = 10;
 
 const clamp01 = gsap.utils.clamp(0, 1);
 
-/** The pixel a rope from above holds a picture by: the first one it meets in the filled column nearest the middle. */
-const hookOf = ({ pixels }: Art) => {
-    const middle = Math.min(...pixels.map(({ x }) => Math.abs(x)));
+/**
+ * The column that a rope from above holds a picture by. It meets the picture near its middle and near its top, and on
+ * an edge that goes on to both sides, so that it never ends on a single loose pixel.
+ */
+const ropeColumn = ({ pixels }: Art) => {
+    const filled = new Set(pixels.map(({ x, y }) => `${x},${y}`));
+    const tops = new Map<number, Pixel>();
 
-    return pixels.find(({ x }) => Math.abs(x) === middle) ?? { x: 0, y: 0 };
+    for (const pixel of pixels) {
+        const { x, y } = pixel;
+        const isEdge = filled.has(`${x - 1},${y}`) && filled.has(`${x + 1},${y}`);
+
+        if (isEdge && y < (tops.get(x)?.y ?? Infinity)) tops.set(x, pixel);
+    }
+
+    const depth = ({ x, y }: Pixel) => Math.abs(x + 0.5) + y;
+    const hook = [...tops.values()].toSorted((a, b) => depth(a) - depth(b)).at(0);
+    const x = hook?.x ?? 0;
+    const top = hook?.y ?? 0;
+
+    return { x, top, pixels: pixels.filter((pixel) => pixel.x === x && pixel.y >= top) };
 };
 
 export type Cast = {
@@ -75,7 +91,9 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         act,
         fits,
         fromStars,
-        hook: hookOf(art),
+        rope: ropeColumn(art),
+        first: Math.min(...art.pixels.map(({ y }) => y)),
+        last: Math.max(...art.pixels.map(({ y }) => y)),
         loose: art.pixels.map(({ y }) => ({
             lag: fromStars ? Math.random() : (1 - y / art.height) * 0.55 + Math.random() * 0.45,
             reach: 0.55 + Math.random() * 0.75,
@@ -100,6 +118,16 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         const { fits } = pictures[index];
 
         return Math.max(1, Math.floor(Math.min(width / fits.width, height / fits.height) * scale)) / scale;
+    };
+
+    const rowsOf = (index: number) => pictures[index].last - pictures[index].first + 1;
+
+    /** Moves a frame so that the picture hangs from a rope that ends at the frame's `x`, with nothing above its `top`. */
+    const hang = (index: number, room: Frame): Frame => {
+        const { rope, first } = pictures[index];
+        const size = sizeIn(room, index);
+
+        return { ...room, x: room.x - (rope.x + 0.5) * size, top: room.top - first * size };
     };
 
     const actedFor = (index: number) => (performance.now() / 1000 - pictures[index].began) / ACT_SECONDS;
@@ -170,27 +198,57 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         },
         isActing: () => pictures.some((_, index) => isActing(index)),
         hasPlayed: (index: number) => pictures[index].played,
-        /** The places for pictures that hang one below the other, as large as all of them fit into `room`. */
+        hang,
+        /** The places for pictures that hang one below the other, as large as all of them fit into `room`, if they do. */
         stack: (indices: number[], room: Frame, gap: number): Frame[] => {
-            const tall = indices.reduce((sum, index) => sum + pictures[index].height, 0);
-            const largest = (room.height - gap * (indices.length - 1)) / tall;
+            const rows = indices.reduce((sum, index) => sum + rowsOf(index), 0);
+            const largest = (room.height - gap * (indices.length - 1)) / rows;
             let { top } = room;
 
-            return indices.map((index) => {
-                const frame = { ...room, top, height: pictures[index].fits.height * largest };
-                top += pictures[index].height * sizeIn(frame, index) + gap;
+            const frames = indices.map((index) => {
+                const frame = hang(index, { ...room, top, height: pictures[index].fits.height * largest });
+                top += rowsOf(index) * sizeIn(frame, index) + gap;
 
                 return frame;
             });
+
+            return top - gap > room.top + room.height ? [] : frames;
         },
-        /** Where a picture is once it hangs in its frame, and where the rope holds it. */
+        /** What can be seen of a picture in its frame, and where a rope from above meets it and goes on below it. */
         placeOf: (index: number, frame: Frame) => {
-            const { hook, width: across, height: tall } = pictures[index];
+            const { act, played, rope, first, width: across } = pictures[index];
             const size = sizeIn(frame, index);
             const width = across * size;
-            const box: Box = { x: frame.x - width / 2, y: frame.top, width, height: tall * size };
+            const share = played ? Math.min(1, actedFor(index)) : 0;
 
-            return { box, hook: { x: frame.x + (hook.x + 0.5) * size, y: frame.top + hook.y * size } };
+            // Pixels that are still on their way hold nothing.
+            const holds = rope.pixels.filter((pixel) => {
+                const seen = act(pixel, share);
+
+                return seen && Math.hypot(seen.x - pixel.x, seen.y - pixel.y) < 1;
+            });
+
+            const box: Box = {
+                x: frame.x - width / 2,
+                y: frame.top + first * size,
+                width,
+                height: rowsOf(index) * size,
+            };
+
+            return {
+                box,
+                rope: {
+                    x: frame.x + (rope.x + 0.5) * size,
+                    top: frame.top + Math.min(...holds.map(({ y }) => y), ...(holds.length ? [] : [rope.top])) * size,
+                    bottom: frame.top + (Math.max(rope.top, ...rope.pixels.map(({ y }) => y)) + 1) * size,
+                },
+            };
+        },
+        /** Paints below whatever is drawn after it, in CSS pixels. */
+        fill: (x: number, y: number, width: number, height: number, color: string) => {
+            ctx.setTransform(scale, 0, 0, scale, 0, 0);
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, width, height);
         },
     };
 }

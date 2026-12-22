@@ -98,7 +98,7 @@
     import { createPendulum } from '../lib/pendulum';
     import { isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
-    import { MOVES, PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
+    import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
     import { lightFrom, sunlight } from '../lib/sun';
     import { maxScroll } from '../lib/stops';
 
@@ -108,7 +108,7 @@
     type Load = { stop: HTMLElement; images: HTMLImageElement[]; isJob: boolean; textAt: number };
 
     /** A picture in its place. */
-    type Hung = { index: number; box: Box; hook: Point; href: string | undefined };
+    type Hung = ReturnType<Cargo['placeOf']> & { index: number; frame: Frame; away: number; href: string | undefined };
 
     /** The pictures of one stop, and how much of the way to their places is behind them. */
     type Shown = { share: number; hung: Hung[] };
@@ -126,24 +126,31 @@
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
 
+    /** When a stop's picture comes and goes, as shares of the way between two stops that it is away. */
+    const COMES = { from: 0.46, to: 0.86 };
+
+    const GOES = { from: 0.2, to: 0.58 };
+
     const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
 
-    /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
-    const SPRING = { pull: 30, drag: 6.4, step: 1 / 120 };
+    const STEP = 1 / 120;
 
-    /** How much of the way a load goes along when the balloon above it is dragged. The lines take up the rest. */
-    const GIVES = 0.12;
+    /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
+    const HOME = { pull: 30, drag: 6.4 };
+
+    /** What hangs below the balloon follows it later, and `slack` cells behind it at most. */
+    const TOWED = { pull: 46, drag: 8.5, lags: 0.35, slack: 15 };
 
     /** The line that the parachute comes down on, right of the texts, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.84);
-
-    /** How much lower than the first the pictures of a stop with several are on a phone, in CSS pixels. */
-    const STAGGERS = [0, 34, 12];
 
     /** Cells per second that the crew runs, and where each of them stops beside the probe. */
     const RUN = 42;
 
     const BESIDE = [-25, -13, 14];
+
+    /** The cell where the rope of a balloon at rest meets the probe. */
+    const knotOf = ({ x, y, radius, rope }: Rig): Point => ({ x, y: y + envelopeDrop(Math.round(radius)) + rope });
 
     const canvas = document.querySelector<HTMLCanvasElement>('[data-balloon]');
 
@@ -176,6 +183,8 @@
         const hang = createPendulum();
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
+        /** The same for what hangs below it. */
+        const towed = { x: 0, y: 0, vx: 0, vy: 0 };
         const pointer = { x: -1, y: -1, moved: false };
         const crew = Array.from({ length: CREW_SIZE }, () => NaN);
         const claimText = document.createRange();
@@ -319,117 +328,123 @@
 
         let unsettled = 0;
 
-        /** The balloon floats back to its place once nobody holds it. */
-        const settle = (seconds: number) => {
-            if (held) return;
-
-            // Steps of one length bring it home in the same time on a slow screen as on a fast one.
-            unsettled += Math.min(seconds, 0.1);
-
-            for (; unsettled >= SPRING.step; unsettled -= SPRING.step) {
-                pull.vx += (-pull.x * SPRING.pull - pull.vx * SPRING.drag) * SPRING.step;
-                pull.vy += (-pull.y * SPRING.pull - pull.vy * SPRING.drag) * SPRING.step;
-                pull.x += pull.vx * SPRING.step;
-                pull.y += pull.vy * SPRING.step;
-            }
-
-            if (Math.hypot(pull.x, pull.y) < 0.2 && Math.hypot(pull.vx, pull.vy) < 1) {
-                Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
-            }
+        const springTo = (body: typeof pull, goal: Point, { pull: strength, drag }: typeof HOME) => {
+            body.vx += ((goal.x - body.x) * strength - body.vx * drag) * STEP;
+            body.vy += ((goal.y - body.y) * strength - body.vy * drag) * STEP;
+            body.x += body.vx * STEP;
+            body.y += body.vy * STEP;
         };
 
-        /** How far a stop's picture is from its place on the rope: -1 is still to come, 1 is gone. */
+        const isStill = ({ x, y, vx, vy }: typeof pull) => Math.hypot(x, y) < 0.2 && Math.hypot(vx, vy) < 1;
+
+        /** The balloon floats back to its place once nobody holds it, and its load comes after it. */
+        const settle = (seconds: number) => {
+            // Steps of one length bring them home in the same time on a slow screen as on a fast one.
+            unsettled += Math.min(seconds, 0.1);
+
+            for (; unsettled >= STEP; unsettled -= STEP) {
+                if (!held) springTo(pull, { x: 0, y: 0 }, HOME);
+
+                const behind = clamp(-TOWED.slack, TOWED.slack, pull.x * TOWED.lags);
+                springTo(towed, { x: pull.x - behind, y: pull.y }, TOWED);
+            }
+
+            if (held || !isStill(pull)) return;
+
+            Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
+
+            if (isStill(towed)) Object.assign(towed, pull);
+        };
+
+        /**
+         * How far a stop's picture is from its place on the rope: -1 is still to come, 1 is gone. It is whole before the
+         * text beside it can be read.
+         */
         const awayAt = (index: number, course: number) => {
             const passed = course - index;
-            const moved = clamp01((Math.abs(passed) - MOVES.from + 0.02) / (MOVES.to - MOVES.from));
+            const { from, to } = passed < 0 ? COMES : GOES;
+            const moved = clamp01((Math.abs(passed) - from) / (to - from));
 
             return Math.sign(passed) * moved;
         };
 
-        /** Where the rope below the probe ends when nothing moves it. */
-        const ropeEnd = ({ x, y }: Point): Point => ({ x, y: y + PROBE_HEIGHT + (isWide() ? 7 : 4) });
+        /** The cell at the end of the rope below the probe. */
+        const ropeEnd = ({ x, y }: Point): Point => ({ x: Math.round(x), y: y + PROBE_HEIGHT + (isWide() ? 7 : 4) });
 
-        /**
-         * The places for a stop's pictures. One hangs at the end of the rope, and several hang one below the other. On a
-         * phone they are side by side above the text.
-         */
+        /** The places for a stop's pictures below the end of the rope, above the text where that is not beside them. */
         const framesBelow = (hangers: Cargo, end: Point, { images, isJob, textAt }: Load): Frame[] => {
             const top = end.y * cell;
-            const across = columns * cell * (isWide() ? (isJob ? 0.44 : 0.36) : 0.86);
-            const floor = isWide() ? rows * cell * (images.length > 1 ? 0.97 : 0.95) : textAt - cell * 6;
-            const count = images.length;
+            const several = images.length > 1;
+            const floor = isWide() ? rows * cell * (several ? 0.97 : 0.95) : textAt - cell * 6;
 
-            if (isWide()) {
-                const room = { x: end.x * cell, top, width: across, height: floor - top };
+            const room = {
+                x: (end.x + 0.5) * cell,
+                top,
+                width: columns * cell * (isWide() ? (isJob ? 0.44 : 0.36) : 0.86),
+                height: floor - top,
+            };
 
-                return count > 1 ? hangers.stack(images.map(indexOf), room, cell * 6) : [room];
-            }
+            if (room.height < LOWEST_FRAME) return [];
 
-            return images.map((_, i) => {
-                const lower = count > 1 ? STAGGERS[i % STAGGERS.length] : 0;
+            const indices = images.map(indexOf);
 
-                return {
-                    x: end.x * cell + (i - (count - 1) / 2) * (across / count),
-                    top: top + lower,
-                    width: (across / count) * (count > 1 ? 0.86 : 1),
-                    height: floor - top - lower,
-                };
-            });
+            return several ? hangers.stack(indices, room, cell * 6) : [hangers.hang(indices[0], room)];
         };
 
-        /** One rope straight down, which goes on from picture to picture where they hang below each other. */
-        const drawRope = ({ x, y }: Point, share: number, hung: Hung[]) => {
-            if (hung.length > 1 && !isWide()) return;
+        /** `moved` is how far something pulls the pictures from there, in cells. Their size does not depend on it. */
+        const hungBelow = (hangers: Cargo, end: Point, load: Load, away: number, moved: Point): Hung[] =>
+            framesBelow(hangers, end, load).map(({ x, top, width, height }, i) => {
+                const index = indexOf(load.images[i]);
+                const frame = { x: x + moved.x * cell, top: top + moved.y * cell, width, height };
+                const { box, rope } = hangers.placeOf(index, frame);
 
-            let from = { x, y: y + PROBE_HEIGHT };
+                return { index, frame, away, box, rope, href: load.images[i].dataset.cargoHref };
+            });
 
-            for (const { hook, box } of hung) {
-                const to = { x: hook.x / cell, y: hook.y / cell - 1 };
-                drawLine(
-                    paint,
-                    from.x,
-                    from.y,
-                    interpolate(from.x, to.x, share),
-                    interpolate(from.y, to.y, share),
-                    '#e8eeff',
-                );
+        /** One rope from the probe to the picture, and on from there to the next one. All of them cover its ends. */
+        const drawRope = (hangers: Cargo, probe: Point, share: number, hung: Hung[]) => {
+            const paintRope = (x: number, y: number, color: string) =>
+                hangers.fill(Math.round(x) * cell, Math.round(y) * cell, cell, cell, color);
 
-                from = { x: to.x, y: (box.y + box.height) / cell };
+            let from = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
+
+            for (const { rope } of hung) {
+                const x = rope.x / cell - 0.5;
+                const y = Math.floor(rope.top / cell);
+                const to = { x: interpolate(from.x, x, share), y: interpolate(from.y, y, share) };
+                drawLine(paintRope, from.x, from.y, to.x, to.y, '#e8eeff');
+                from = { x, y: Math.floor(rope.bottom / cell) - 1 };
             }
         };
 
         let under = -1;
 
         /** The pictures that hang from the balloon, and those on their way there or just let go. */
-        const drawCargo = (course: number, rest: Point, probe: Point) => {
+        const drawCargo = (course: number, rig: Rig, probe: Point, pulled: Point) => {
             if (!cargo) return;
 
-            const end = ropeEnd({ x: rest.x + pull.x * GIVES, y: rest.y + pull.y * GIVES });
             let nearest: Shown = { share: 0, hung: [] };
+            const all: Hung[] = [];
 
-            for (const load of loads) {
-                const away = awayAt(
-                    coursePlaces().findIndex(({ el }) => el === load.stop),
-                    course,
-                );
+            for (const stopLoad of loads) {
+                const index = coursePlaces().findIndex(({ el }) => el === stopLoad.stop);
+                const away = awayAt(index, course);
 
                 if (Math.abs(away) === 1) continue;
 
                 const share = clamp01(1 - Math.abs(away) * 2.2);
-                const hung: Hung[] = [];
-
-                for (const [i, frame] of framesBelow(cargo, end, load).entries()) {
-                    if (frame.height < LOWEST_FRAME) continue;
-
-                    const index = indexOf(load.images[i]);
-                    cargo.draw(index, away, frame, covers);
-                    hung.push({ index, ...cargo.placeOf(index, frame), href: load.images[i].dataset.cargoHref });
-                }
+                // A picture has the size of its place at the stop, and keeps it on the way there and from there.
+                const end = ropeEnd(knotOf(pathNow()(index)));
+                const moved = { x: pulled.x, y: pulled.y + ropeEnd(knotOf(rig)).y - end.y };
+                const hung = hungBelow(cargo, end, stopLoad, away, moved);
+                all.push(...hung);
 
                 if (share > nearest.share) nearest = { share, hung };
             }
 
-            if (nearest.hung.length) drawRope(probe, smooth(nearest.share), nearest.hung);
+            drawRope(cargo, probe, smooth(nearest.share), nearest.hung);
+
+            for (const { index, away, frame } of all) cargo.draw(index, away, frame, covers);
 
             const settled = nearest.share === 1 ? nearest.hung : [];
             const pointed = settled.find(({ box }) => isInside(box, pointer.x, pointer.y));
@@ -489,7 +504,7 @@
         };
 
         const climb = (course: number, seconds: number, delta: number) => {
-            const rig = pathNow()(course);
+            const rig = { ...pathNow()(course) };
             const over = scrollAt(flight.burst) - coursePlaces()[burstStop()].top;
             const strain = clamp01((window.scrollY - coursePlaces()[burstStop()].top) / Math.max(1, over));
             burstAt = undefined;
@@ -497,9 +512,18 @@
             // The last breath before it gives way: it swells beyond what the pressure alone would do.
             const radius = Math.round(rig.radius * (1 + strain ** 2 * 0.1));
             const shake = strain > 0.55 ? Math.round(Math.sin(seconds * 70) * strain * 1.4) : 0;
-            const sway = Math.sin(seconds * 0.7) * clamp01(course * 3);
+            // The whole of it drifts by a cell, so that what hangs still hangs in one line.
+            const sway = Math.round(Math.sin(seconds * 0.7) * clamp01(course * 3) * 1.2);
             const body = { x: rig.x + pull.x + sway + shake, y: rig.y + pull.y - lead, radius };
-            const knot = hang({ x: body.x, y: body.y + envelopeDrop(radius) }, rig.rope, delta, isWide() ? 0.8 : 0.5);
+
+            const swung = hang(
+                { x: body.x - sway, y: body.y + envelopeDrop(radius) },
+                rig.rope,
+                delta,
+                isWide() ? 0.8 : 0.5,
+            );
+
+            const knot = { x: swung.x + sway, y: swung.y };
             const ground = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
 
             drawFlyby(course, seconds);
@@ -516,7 +540,11 @@
                 return;
             }
 
-            drawCargo(course, { x: rig.x, y: rig.y - lead + envelopeDrop(radius) + rig.rope }, knot);
+            // However it is pulled, the load stays below the probe.
+            drawCargo(course, rig, knot, {
+                x: Math.round(sway + towed.x),
+                y: Math.max(towed.y, pull.y - 4) - lead,
+            });
             drawBalloon(body, knot);
             drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
 
@@ -654,21 +682,15 @@
                     continue;
                 }
 
-                const load = loads.find(({ stop }) => stop === el);
+                const carried = loads.find(({ stop }) => stop === el);
 
-                if (cargo && load) {
+                if (cargo && carried) {
                     // The size comes from where the stop rests, not from where the page has scrolled it.
                     const end = ropeEnd({ x: knot.x, y: knot.y - away });
-                    const hung: Hung[] = [];
+                    const hung = hungBelow(cargo, end, carried, 0, { x: 0, y: away });
+                    drawRope(cargo, knot, 1, hung);
 
-                    for (const [j, atRest] of framesBelow(cargo, end, load).entries()) {
-                        const index = indexOf(load.images[j]);
-                        const frame = { ...atRest, top: atRest.top + away * cell };
-                        cargo.draw(index, 0, frame);
-                        hung.push({ index, ...cargo.placeOf(index, frame), href: undefined });
-                    }
-
-                    drawRope(knot, 1, hung);
+                    for (const { index, frame } of hung) cargo.draw(index, 0, frame);
                 }
 
                 drawBalloon(body, knot);
@@ -694,6 +716,8 @@
                 pull.x ||
                 pull.vx ||
                 pull.vy ||
+                towed.x ||
+                towed.y ||
                 Math.abs(lead) > 0.1 ||
                 Math.abs(speed) > 20 ||
                 cargo?.isActing() ||

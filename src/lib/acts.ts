@@ -128,6 +128,9 @@ const playBars = ({ pixels, width }: Art): Act => {
     };
 };
 
+/** The frame around the chart, and its curve before the balloon has drawn it. */
+const FRAME = 'rgb(106 96 172)';
+
 /** The probe flies its curve again, from the launch to the place it hangs in the drawing. */
 const climb = ({ pixels, width }: Art): Act => {
     const columnOf = ({ x }: Pixel) => x + width / 2;
@@ -164,13 +167,15 @@ const climb = ({ pixels, width }: Art): Act => {
         const column = columnOf(pixel);
         const flown = share === 0 ? HANGS_AT : Math.round(Math.min(1, share / 0.75) * HANGS_AT);
 
-        if (column >= 49 && column <= 57 && pixel.y <= height(HANGS_AT) - 1) {
+        const isAboveCurve = column >= 49 && column <= 57 && pixel.y < height(HANGS_AT);
+
+        if (isAboveCurve && pixel.color !== FRAME) {
             return { ...pixel, x: pixel.x + flown - HANGS_AT, y: pixel.y + height(flown) - height(HANGS_AT) };
         }
 
         const drawn = share < 0.75 ? flown : HANGS_AT + ((share - 0.75) / 0.25) * 19;
 
-        return share > 0 && curve.has(pixel) && column > drawn ? { ...pixel, color: 'rgb(106 96 172)' } : pixel;
+        return share > 0 && curve.has(pixel) && column > drawn ? { ...pixel, color: FRAME } : pixel;
     };
 };
 
