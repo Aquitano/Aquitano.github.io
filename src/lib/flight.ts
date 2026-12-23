@@ -71,6 +71,13 @@ export function measureFlight() {
     if (waypoints.length > 1) waypoints.push({ y: maxScroll, time: flight.landing });
 }
 
+/** The recorded height after a share of the whole flight. Close to the burst it is that of the burst. */
+export const readingAfter = (share: number, reach: number) => {
+    const time = mix(records[0].time, last.time, share);
+
+    return readingAt(Math.abs(time - burst.time) < reach * (last.time - records[0].time) ? burst.time : time);
+};
+
 /** When the balloon was where the page is at this scroll position. */
 function timeAt(scrollY: number) {
     const next = waypoints.findIndex(({ y }) => y > scrollY);

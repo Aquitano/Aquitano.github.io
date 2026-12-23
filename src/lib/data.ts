@@ -103,6 +103,11 @@ export const operations = {
     check24: { does: 'Send a request', says: 'Send another', ends: 'Answered. The other call waits in the queue.' },
     '4process': { does: 'Add wrong edits', says: 'Checking', ends: 'All wrong edits are out.' },
     'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'Every tile is back.' },
+    'frontiers-to-space': { does: 'Drag along the flight' },
 };
 
 export const isOperable = (id: string): id is keyof typeof operations => id in operations;
+
+/** What the key below the flight says while somebody moves the probe. */
+export const readingOf = (metres: number, clock: string) =>
+    `${metres.toLocaleString('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m, ${clock} UTC`;

@@ -130,8 +130,8 @@ const CHART = new Set(['rgb(106 96 172)', 'rgb(42 39 65)']);
 /** The columns in which the probe is launched and in which it hangs in the drawing. */
 const PROBE = { launches: 6, hangs: 53, reach: 4, top: 2 };
 
-/** The probe goes down its curve to the launch and climbs back to the place it hangs in the drawing. */
-const climb = ({ pixels, width }: Art): Act => {
+/** The curve of the flight and the probe above it, which can be shown over any column of the chart. */
+export const chartOf = ({ pixels, width }: Art) => {
     const columnOf = ({ x }: Pixel) => x + width / 2;
 
     const inkAt = new Map<string, Pixel>(
@@ -171,19 +171,31 @@ const climb = ({ pixels, width }: Art): Act => {
     const parts = new Set(probe);
     const last = pixels.at(-1);
 
+    return {
+        hangs: PROBE.hangs,
+        showAt: (pixel: Pixel, column: number): Pixel[] => {
+            if (parts.has(pixel)) return [];
+
+            if (pixel !== last) return [pixel];
+
+            const moved = { x: column - PROBE.hangs, y: height(column) - height(PROBE.hangs) };
+
+            // It flies in front of the chart, so all of it is painted along with the pixel that is painted last.
+            return [pixel, ...probe.map(({ x, y, color }) => ({ x: x + moved.x, y: y + moved.y, color }))];
+        },
+    };
+};
+
+/** The probe goes down its curve to the launch and climbs back to the place it hangs in the drawing. */
+const climb = (art: Art): Act => {
+    const chart = chartOf(art);
+
     return (pixel, share) => {
         if (share === 0 || share === 1) return [pixel];
 
-        if (parts.has(pixel)) return [];
-
-        if (pixel !== last) return [pixel];
-
         const descended = 0.5 - Math.cos(share * Math.PI * 2) / 2;
-        const column = Math.round(PROBE.hangs - (PROBE.hangs - PROBE.launches) * descended);
-        const moved = { x: column - PROBE.hangs, y: height(column) - height(PROBE.hangs) };
 
-        // It flies in front of the chart, so all of it is painted along with the pixel that is painted last.
-        return [pixel, ...probe.map(({ x, y, color }) => ({ x: x + moved.x, y: y + moved.y, color }))];
+        return chart.showAt(pixel, Math.round(PROBE.hangs - (PROBE.hangs - PROBE.launches) * descended));
     };
 };
 

@@ -82,6 +82,7 @@ describe('operated pictures', () => {
         ['check24', 'figures'],
         ['4process', 'figures'],
         ['aqt-sync', 'pixel'],
+        ['frontiers-to-space', 'pixel'],
     ])('%s ends up complete, whatever somebody does with it', async (name, folder) => {
         const { art, operation } = await operated(name, folder);
         let now = 0;

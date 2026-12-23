@@ -1,4 +1,4 @@
-import { shaded, CHANGED, INK } from './acts';
+import { chartOf, shaded, CHANGED, INK } from './acts';
 import type { Art, Pixel } from './cargo';
 import { gsap } from './gsap';
 
@@ -324,11 +324,43 @@ const restore: Operate = (art, calm) => {
     };
 };
 
+/** How the probe follows a hand, and how long after that it goes back to where it hangs in the drawing. */
+const FLIGHT = { follows: 0.12, stays: 2.4, returns: 0.9 };
+
+/** The probe goes to any moment of its flight. */
+const fly: Operate = (art, calm) => {
+    const chart = chartOf(art);
+    let from = chart.hangs;
+    let to = chart.hangs;
+    let moved = -Infinity;
+
+    const columnAt = (now: number) => {
+        const age = now - moved;
+        const goes = calm ? Number(age >= 0) : clamp01(age / FLIGHT.follows);
+
+        const returns = calm ? Number(age > FLIGHT.stays) : smooth(clamp01((age - FLIGHT.stays) / FLIGHT.returns));
+
+        return interpolate(interpolate(from, to, goes), chart.hangs, returns);
+    };
+
+    return {
+        press: (now, at) => {
+            from = columnAt(now);
+            to = clamp(0, art.width - 1, (at?.x ?? 0) + art.width / 2);
+            moved = now;
+        },
+        isBusy: (now) => now - moved < FLIGHT.stays + FLIGHT.returns,
+        show: (pixel, now) =>
+            now - moved < FLIGHT.stays + FLIGHT.returns ? chart.showAt(pixel, Math.round(columnAt(now))) : [pixel],
+    };
+};
+
 const OPERATIONS = new Map([
     ['cloudflare', outage],
     ['check24', queue],
     ['4process', spoil],
     ['aqt-sync', restore],
+    ['frontiers-to-space', fly],
 ]);
 
 /** What a visitor can do with a job's number or a project's picture, where there is something to do. */
