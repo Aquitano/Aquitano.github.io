@@ -32,7 +32,9 @@ const SHORTCUTS = [
                     <span>{s.label}</span>
                     <span class="flex items-center gap-1">
                         {s.keys.map((k) => (
-                            <kbd class="kbd-cap">{k}</kbd>
+                            <kbd data-key={k} class="kbd-cap">
+                                {k}
+                            </kbd>
                         ))}
                     </span>
                 </li>
@@ -78,6 +80,13 @@ const SHORTCUTS = [
         text-align: center;
         /* A key, lit from above in whole pixels */
         box-shadow: inset 0 calc(-2 * var(--size)) #93bdfb;
+    }
+
+    .kbd-cap[data-down],
+    button:active > .kbd-cap,
+    .kbd-switch:active {
+        padding-block: var(--size);
+        box-shadow: inset 0 calc(-1 * var(--size)) #93bdfb;
     }
 
     .kbd-switch {
@@ -285,6 +294,16 @@ const SHORTCUTS = [
             }
         });
 
+        const caps = [...dialog.querySelectorAll<HTMLElement>('[data-key]')];
+
+        const letGo = () => caps.forEach((cap) => cap.removeAttribute('data-down'));
+
+        // Whoever tries a key while the panel is open sees it go down there.
+        dialog.addEventListener('keydown', ({ key }) => {
+            for (const cap of caps) if (cap.dataset.key === key) cap.setAttribute('data-down', '');
+        });
+        dialog.addEventListener('keyup', letGo);
+        dialog.addEventListener('close', letGo);
         dialog.querySelector('[data-kbd-close]')?.addEventListener('click', close);
         dialog.addEventListener('close', resumeScroll);
         // The panel fills the dialog box, so only a backdrop click targets the dialog itself.
