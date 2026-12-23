@@ -1,4 +1,6 @@
 import packets from '../data/flight.json';
+import { maxScroll } from './places';
+import { view } from './view';
 
 type Reading = Pick<(typeof packets)[number], 'time' | 'altitude'>;
 
@@ -60,15 +62,15 @@ let waypoints: Waypoint[] = [];
  * the moment the element's top edge reaches the middle of the screen.
  */
 export function measureFlight() {
-    const half = window.innerHeight / 2;
-    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    const half = view.height / 2;
+    const most = maxScroll();
 
     waypoints = [...document.querySelectorAll<HTMLElement>('[data-utc]')].map((el) => ({
-        y: Math.min(maxScroll, Math.max(0, el.getBoundingClientRect().top + window.scrollY - half)),
+        y: Math.min(most, Math.max(0, el.getBoundingClientRect().top + view.y - half)),
         time: atClock(el.dataset.utc ?? ''),
     }));
 
-    if (waypoints.length > 1) waypoints.push({ y: maxScroll, time: flight.landing });
+    if (waypoints.length > 1) waypoints.push({ y: most, time: flight.landing });
 }
 
 /** The recorded height after a share of the whole flight. Close to the burst it is that of the burst. */
@@ -108,7 +110,7 @@ let cached: { scrollY: number; reading: Reading } | undefined;
 
 /** The reading that belongs to the current scroll position. */
 export function currentReading() {
-    const { scrollY } = window;
+    const { y: scrollY } = view;
 
     if (cached?.scrollY !== scrollY) cached = { scrollY, reading: readingAtScroll(scrollY) };
 

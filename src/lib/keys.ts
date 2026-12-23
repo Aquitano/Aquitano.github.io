@@ -1,6 +1,6 @@
 import { readingOf } from './data';
 import { clockOf, readingAfter } from './flight';
-import type { Box } from './quiet';
+import { boxOf, type Box } from './places';
 
 type Point = { x: number; y: number };
 
@@ -106,7 +106,11 @@ export function createKeys(does: Does, sweeps: (id: string) => boolean) {
     return {
         ids: keys.map(({ id }) => id),
         /** The room that a key and its piece of rope take below a picture, in CSS pixels. */
-        roomFor: (id: string, rope: number) => rope + (keys.find((entry) => entry.id === id)?.key?.offsetHeight ?? 0),
+        roomFor: (id: string, rope: number) => {
+            const key = keys.find((entry) => entry.id === id)?.key;
+
+            return rope + (key ? boxOf(key).height : 0);
+        },
         /** Hangs each key where its picture is, and takes away those of all others. */
         hang: (all: Map<string, Hangs>, rope: number, isBusy: (id: string) => boolean) => {
             for (const { el, id, key } of keys) {
@@ -124,7 +128,7 @@ export function createKeys(does: Does, sweeps: (id: string) => boolean) {
                 places.set(id, hangs);
                 el.style.opacity = hangs.shown < 1 ? hangs.shown.toFixed(3) : '';
                 el.style.width = `${box.width}px`;
-                el.style.height = `${box.height + rope + key.offsetHeight}px`;
+                el.style.height = `${box.height + rope + boxOf(key).height}px`;
                 el.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`;
                 key.style.setProperty('--hangs', `${hangs.rope.x - box.x}px`);
             }

@@ -1,3 +1,5 @@
+import { forgetPlaces } from './places';
+
 const landscape = window.matchMedia('(orientation: landscape)');
 
 /** Pictures stand beside the text, or above it where the screen is held upright. */
@@ -69,6 +71,11 @@ const measure = (): Stage => {
     return { titles, middle: (header + floor) / 2, floor: isWide() ? floor : titles - GAP.title * dot };
 };
 
-export const measureStage = () => (stage = measure());
+export const measureStage = () => {
+    stage = measure();
+    forgetPlaces();
+
+    return stage;
+};
 
 export const stageNow = () => stage ?? measureStage();

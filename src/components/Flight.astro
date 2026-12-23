@@ -91,22 +91,23 @@
     } from '../lib/balloon';
     import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
     import { createCargo, readArt, type Art, type Cargo, type Frame, type Placed } from '../lib/cargo';
-    import { courseAt, coursePlaces, shownAt, turnedAt } from '../lib/course';
+    import { courseAt, coursePlaces, riseAt, shownAt, turnedAt } from '../lib/course';
     import { currentReading, flight, scrollAt } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createKeys } from '../lib/keys';
     import { isWide, measureStage, stageNow } from '../lib/layout';
     import { letBreakOnce } from '../lib/loose';
     import { operationFor } from '../lib/operations';
-    import { letTextsPass } from '../lib/passing';
+    import { letTextsPass, sunkAt } from '../lib/passing';
     import { createPendulum } from '../lib/pendulum';
     import { createCarrier, createPigeons } from '../lib/pigeons';
-    import { carried, isInside, textBoxes, type Box } from '../lib/quiet';
+    import { bottomOf, boxOf, linesOf, maxScroll } from '../lib/places';
+    import { carried, forgetBoxes, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
-    import { maxScroll } from '../lib/stops';
+    import { view } from '../lib/view';
     import { WRECKED } from '../lib/wreck';
 
     type Point = { x: number; y: number };
@@ -129,6 +130,9 @@
 
     /** Cells of rope between a picture and the key below it. */
     const KEY_ROPE = 4;
+
+    /** Seconds until the changes between the pictures are worked out, and between two of them. */
+    const PREPARES = { after: 0.6, pause: 0.12 };
 
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
@@ -225,8 +229,10 @@
 
     const field = document.querySelector<HTMLElement>('[data-field]');
 
-    /** The address on the hill, and the icon behind it. */
-    const address = [...document.querySelectorAll('[data-copy-email], [data-copy-email] svg')];
+    /** The address on the hill. The icon behind it takes another part of its width. */
+    const address = document.querySelector<HTMLElement>('[data-copy-email]');
+
+    const ICON = 0.07;
 
     if (canvas && hold && axis && spot && grip && ctx && meadow && apex && claim && proof && field) {
         const still = prefersReducedMotion();
@@ -248,11 +254,8 @@
                 ? undefined
                 : createSkywriter(
                       [...document.querySelectorAll<HTMLElement>('[data-hero] mark')],
-                      still || window.scrollY > window.innerHeight / 2,
+                      still || view.y > view.height / 2,
                   );
-
-        const claimText = document.createRange();
-        claimText.selectNodeContents(claim);
 
         const artImages = [...document.querySelectorAll<HTMLImageElement>('[data-cargo-art]')];
 
@@ -288,6 +291,8 @@
 
         const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
 
+        let preparing: gsap.core.Tween | undefined;
+
         /** The places of every stop's pictures while the page rests there. */
         const frames = new Map<number, Frame[]>();
 
@@ -305,11 +310,12 @@
             axisAt = line.left / cell;
 
             measureStage();
+            forgetBoxes();
             frames.clear();
             rests.clear();
             header = (document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64) / cell;
             rigAt = undefined;
-            scraps = undefined;
+            written = undefined;
             cargo?.resize();
             shown = '';
         };
@@ -379,7 +385,7 @@
             for (let i = 0; i < 34; i++) {
                 const x = (i * 0.754878 * columns) % columns;
                 const length = 5 + strength * (16 + (i % 5) * 9);
-                const travel = (window.scrollY / cell) * (0.9 + (i % 4) * 0.3) * (falling ? -1 : 1);
+                const travel = (view.y / cell) * (0.9 + (i % 4) * 0.3) * (falling ? -1 : 1);
                 const y = ((((i * 0.56984 * rows + travel) % rows) + rows) % rows) - length / 2;
 
                 if (bayer(i, i * 3) < strength) fillBehind(x, y, 1, Math.round(length), 'rgb(255 255 255 / 0.4)');
@@ -510,6 +516,21 @@
             });
         };
 
+        const AT_REST = { x: 0, y: 0 };
+
+        /** Prepares one change after the other as soon as a size has lasted for a moment. */
+        const prepare = (stop: number) => {
+            if (!cargo || stop >= burstStop()) return;
+
+            cargo.prepare(hungAt(cargo, stop, AT_REST), hungAt(cargo, stop + 1, AT_REST));
+            preparing = gsap.delayedCall(PREPARES.pause, prepare, [stop + 1]);
+        };
+
+        const startPreparing = () => {
+            preparing?.kill();
+            preparing = still ? undefined : gsap.delayedCall(PREPARES.after, prepare, [0]);
+        };
+
         const ropePainter = (hangers: Cargo) => (x: number, y: number, color: string) =>
             hangers.fill(Math.round(x) * cell, Math.round(y) * cell, cell, cell, color);
 
@@ -611,7 +632,7 @@
 
         const burst = { blown: still ? 1 : 0, written: still ? 1 : 0, open: 0 };
         let burstAt: number | undefined;
-        let scraps: Scraps | undefined;
+        let written: (Scraps & { lines: Box[] }) | undefined;
 
         const breaking = gsap
             .timeline({ paused: true })
@@ -645,20 +666,16 @@
         const drawProof = (seen: number) => {
             if (!seen || proof.hasAttribute('data-set')) return;
 
-            scraps ??= scrapsFor(proof, wholeBalloon(), cell);
-            const lines = [...claimText.getClientRects()];
+            written ??= { ...scrapsFor(proof, wholeBalloon(), cell), lines: linesOf(claim) };
+            const { lines, top } = written;
+            const moved = boxOf(proof).y - top + (still ? 0 : sunkAt(burstStop(), courseAt(view.y)));
 
             const paintAround = (x: number, y: number, color: string) =>
-                lines.some((line) => isInside(line, x * cell, y * cell, -line.height * OVERLAP)) || paint(x, y, color);
+                lines.some((line) => isInside(line, x * cell, y * cell - moved, -line.height * OVERLAP)) ||
+                paint(x, y, color);
 
             ctx.globalAlpha = seen;
-            drawScraps(
-                paintAround,
-                scraps,
-                burst.blown,
-                burst.written,
-                (proof.getBoundingClientRect().top - scraps.top) / cell,
-            );
+            drawScraps(paintAround, written, burst.blown, burst.written, moved / cell);
             ctx.globalAlpha = 1;
         };
 
@@ -667,7 +684,7 @@
             const size = rig.radius * 2 * cell;
             carried.balloon = { x: rig.x * cell - size / 2, y: rig.y * cell - size / 2, width: size, height: size };
             const over = scrollAt(flight.burst) - coursePlaces()[burstStop()].top;
-            const strain = clamp01((window.scrollY - coursePlaces()[burstStop()].top) / Math.max(1, over));
+            const strain = clamp01((view.y - coursePlaces()[burstStop()].top) / Math.max(1, over));
             burstAt = undefined;
 
             // The last breath before it gives way: it swells beyond what the pressure alone would do.
@@ -685,7 +702,8 @@
             );
 
             const knot = { x: swung.x + sway, y: swung.y };
-            const ground = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
+            const sinks = riseAt(course) * Number(meadow.dataset.land) * view.height;
+            const ground = Math.round((bottomOf(meadow) + sinks) / cell) - 15;
 
             drawFlyby(course, seconds);
 
@@ -763,10 +781,12 @@
 
         /** How many cells to the right a parachute at this place has to be, so that nobody reads the address through it. */
         const aroundAddress = ({ x, y }: Point) => {
-            const boxes = address.map((part) => part.getBoundingClientRect());
-            const top = Math.min(...boxes.map((box) => box.top)) / cell;
-            const bottom = Math.max(...boxes.map((box) => box.bottom)) / cell;
-            const right = Math.max(...boxes.map((box) => box.right)) / cell;
+            if (!address) return 0;
+
+            const box = boxOf(address);
+            const top = box.y / cell;
+            const bottom = bottomOf(address) / cell;
+            const right = (box.x + box.width * (1 + ICON)) / cell;
             const apart = Math.max(0, top - y - CANOPY_LINES - PROBE_HEIGHT, y - CANOPY_RADIUS - bottom);
             const aside = Math.max(0, right + EVADES.room + CANOPY_RADIUS - x);
 
@@ -776,11 +796,11 @@
         const fall = (course: number, seconds: number, delta: number) => {
             const stops = coursePlaces();
             const began = scrollAt(flight.burst);
-            const away = clamp01((window.scrollY - began) / Math.max(1, stops[burstStop() + 1].top - began));
+            const away = clamp01((view.y - began) / Math.max(1, stops[burstStop() + 1].top - began));
             const whole = wholeBalloon();
 
             if (burstAt === undefined) {
-                const seen = window.scrollY - began < window.innerHeight * 0.8;
+                const seen = view.y - began < view.height * 0.8;
                 burstAt = seen ? seconds : -Infinity;
 
                 if (seen) breaking.timeScale(1).play();
@@ -790,8 +810,8 @@
             const opensAt = whole.y + envelopeDrop(whole.radius) + 14 - CANOPY_LINES;
             // It is out of the way before the words of the next stop form.
             const drift = smooth(clamp01((away - 0.3) / 0.38));
-            const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
-            const finalGround = ground + (window.scrollY - maxScroll()) / cell;
+            const ground = bottomOf(field) / cell - WHEAT;
+            const finalGround = ground + (view.y - maxScroll()) / cell;
             const last = smooth(clamp01(course - burstStop() - 1));
 
             const place = interpolate(whole.x, columns * comesDownAt(), drift);
@@ -835,13 +855,13 @@
             skywriter?.draw(paint, cell, columns, 0, 1);
             const last = coursePlaces().length - 1;
             operable = [];
-            const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
-            const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
+            const ground = bottomOf(field) / cell - WHEAT;
+            const launch = Math.round(bottomOf(meadow) / cell) - 15;
 
             if (launch > -20) launchCrew(axisAt, launch);
 
             for (const [i, { el }] of coursePlaces().entries()) {
-                const away = el.getBoundingClientRect().top / cell;
+                const away = boxOf(el).y / cell;
 
                 if (i === last || i === 1 || Math.abs(away) > rows * 1.2) continue;
 
@@ -878,14 +898,14 @@
             }
 
             hangKeys(operable.map((hung) => ({ hung, share: 1 })));
-            scraps = undefined;
+            written = undefined;
             drawProof(1);
             landedAt = 0;
             drawField({ x: columns * (isWide() ? 0.8 : 0.72), y: 0 }, ground, 0, 0);
         };
 
         let lastSeconds = 0;
-        let lastScroll = window.scrollY;
+        let lastScroll = view.y;
         let speed = 0;
         let gripSize = 0;
 
@@ -908,18 +928,18 @@
                 seconds - popped.at < SHARD_SECONDS ||
                 carrier.isOut(seconds);
 
-            const key = `${window.scrollY} ${lively ? seconds : time}`;
+            const key = `${view.y} ${lively ? seconds : time}`;
 
             if (key === shown || coursePlaces().length < 3) return;
 
             const delta = Math.min(0.1, seconds - lastSeconds);
             const broken = currentReading().time >= flight.burst;
-            const now = (window.scrollY - lastScroll) / Math.max(0.008, seconds - lastSeconds);
+            const now = (view.y - lastScroll) / Math.max(0.008, seconds - lastSeconds);
             speed += (now - speed) * Math.min(1, delta * 9);
             // It runs ahead of the page a little when the visitor scrolls fast, and settles when they stop.
             lead += (clamp(-9, 9, speed * 0.0026) - lead) * Math.min(1, delta * 7);
             lastSeconds = seconds;
-            lastScroll = window.scrollY;
+            lastScroll = view.y;
             shown = key;
             covers = textBoxes();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -936,7 +956,7 @@
                 return;
             }
 
-            const course = courseAt(window.scrollY);
+            const course = courseAt(view.y);
             settle(delta, seconds - popped.at < POP.falls);
             drawSpeed(speed, broken);
 
@@ -1001,7 +1021,7 @@
             popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };
             Object.assign(pull, { vx: 0, vy: 0 });
 
-            if (courseAt(window.scrollY) < PIGEONS.until) pigeons?.startle(now);
+            if (courseAt(view.y) < PIGEONS.until) pigeons?.startle(now);
         };
 
         /** A tap knocks the balloon away from the finger, and its load swings after it. */
@@ -1105,7 +1125,7 @@
         document.addEventListener('visibilitychange', () => {
             if (document.hidden) {
                 leftAt = Date.now();
-            } else if (Date.now() - leftAt > MOVES_AFTER && courseAt(window.scrollY) < PIGEONS.flyAt) {
+            } else if (Date.now() - leftAt > MOVES_AFTER && courseAt(view.y) < PIGEONS.flyAt) {
                 pigeons?.moveToLetters();
             }
         });
@@ -1146,11 +1166,13 @@
             frames.clear();
             rests.clear();
             document.documentElement.toggleAttribute('data-carried', cargo !== undefined);
+            startPreparing();
             shown = '';
         };
 
         resize();
         window.addEventListener('resize', resize);
+        window.addEventListener('resize', startPreparing);
         document.fonts.ready.then(resize, () => {});
         bringCargo().catch(() => {});
 

@@ -1,4 +1,6 @@
 import { gsap } from './gsap';
+import { bottomOf, boxOf } from './places';
+import { view } from './view';
 
 /** Where the texts begin to come back below the links, as a share of the header's height. */
 const STARTS = 0.75;
@@ -21,23 +23,31 @@ export function letTextsFade(header: HTMLElement) {
         return [...document.querySelectorAll<HTMLElement>(selector + headings)];
     };
 
+    let rows = 0;
+
+    const measure = () => {
+        rows = ROWS * parseFloat(getComputedStyle(root).getPropertyValue('--cell'));
+        shown = '';
+    };
+
+    measure();
+    window.addEventListener('resize', measure);
+
     gsap.ticker.add(() => {
-        const now = `${window.scrollY} ${window.innerWidth} ${window.innerHeight}`;
+        const now = String(view.y);
 
         if (now === shown) return;
 
         shown = now;
         texts ??= textsOnPage();
-        const edge = header.offsetHeight * STARTS;
-        const rows = ROWS * parseFloat(getComputedStyle(root).getPropertyValue('--cell'));
-        const boxes = texts.map((text) => text.getBoundingClientRect());
+        const edge = boxOf(header).height * STARTS;
 
-        for (const [i, text] of texts.entries()) {
-            const { top, bottom } = boxes[i];
-            const fades = top < edge + rows && bottom > 0;
+        for (const text of texts) {
+            const { y } = boxOf(text);
+            const fades = y < edge + rows && bottomOf(text) > 0;
             text.toggleAttribute('data-fades', fades);
 
-            if (fades) text.style.setProperty('--under', `${edge - top}px`);
+            if (fades) text.style.setProperty('--under', `${edge - y}px`);
         }
     });
 }

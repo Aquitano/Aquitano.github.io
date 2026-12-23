@@ -1,5 +1,6 @@
 import { gsap } from './gsap';
 import { stopsOnPage, type Stop } from './stops';
+import { view } from './view';
 
 let places: Stop[] = [];
 
@@ -11,10 +12,17 @@ const clamp01 = gsap.utils.clamp(0, 1);
 const CROSSING = 0.9;
 
 /** Screens for which a stop of this many screens keeps everything where it is. */
-export const staysFor = (length: number) => Math.max(0, length - CROSSING);
+const staysFor = (length: number) => Math.max(0, length - CROSSING);
 
 /** Reads from the page where each stop is. */
 export const measureCourse = () => (places = stopsOnPage());
+
+/** How far a stop is from the next one, and for how much of that everything keeps its place, in CSS pixels. */
+const stretchAt = (index: number) => {
+    const length = (places.at(index + 1)?.top ?? places[index].top) - places[index].top;
+
+    return { length, stays: staysFor(length / view.height) * view.height };
+};
 
 /** Where the flight is at a scroll position: 3 rests at the fourth stop, 3.5 is halfway on to the fifth. */
 export function courseAt(scrollY: number) {
@@ -22,12 +30,9 @@ export function courseAt(scrollY: number) {
 
     if (index < 0) return 0;
 
-    const next = places.at(index + 1);
+    if (index === places.length - 1) return index;
 
-    if (!next) return index;
-
-    const length = next.top - places[index].top;
-    const stays = staysFor(length / window.innerHeight) * window.innerHeight;
+    const { length, stays } = stretchAt(index);
 
     return index + clamp01((scrollY - places[index].top - stays) / (length - stays));
 }

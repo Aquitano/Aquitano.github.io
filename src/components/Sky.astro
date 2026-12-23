@@ -25,9 +25,10 @@
     import { carried, forgetBoxes, textBoxes, type Box } from '../lib/quiet';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
-    import { maxScroll } from '../lib/stops';
+    import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
     import { hangBefore, sunlight } from '../lib/sun';
     import { growTo } from '../lib/tagline';
+    import { readView, view } from '../lib/view';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
@@ -92,23 +93,38 @@
     const sky = canvas && createSky(canvas);
 
     const measure = () => {
+        readView();
+        forgetPlaces();
         forgetBoxes();
         measureFlight();
         measureCourse();
         forgetReading();
     };
 
-    const tint = (color: string) => root.style.setProperty('--sky', color);
+    const bar = document.querySelector<HTMLElement>('[data-header]');
+
+    let tinted = '';
+
+    /** The header wears it once a page scrolls below it. On the root a new colour would restyle everything on the page. */
+    const tint = (color: string, element = bar?.hasAttribute('data-covered') ? bar : null) => {
+        if (!element || color === tinted) return;
+
+        tinted = color;
+        element.style.setProperty('--sky', color);
+    };
 
     measure();
 
-    window.addEventListener('resize', measure);
+    // Before anything else that listens for it reads a place
+    window.addEventListener('resize', measure, { capture: true });
 
     new ResizeObserver(measure).observe(document.body);
 
+    gsap.ticker.add(readView, false, true);
+
     if (!canvas || !sky) {
         root.dataset.sky = 'off';
-        gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, { dusk: 0, night: 0 }, 0)));
+        gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, { dusk: 0, night: 0 }, 0), root));
     } else {
         const apex = document.querySelector<HTMLElement>('[data-apex]');
         const still = prefersReducedMotion();
@@ -135,7 +151,7 @@
                 const { picture } = cloud;
                 const { to, at, size, from } = cloud.way;
                 const stop = coursePlaces().find(({ el }) => el.id === to);
-                const share = stop ? (from - (stop.top - window.scrollY) / window.innerHeight) / PASSES : 0;
+                const share = stop ? (from - (stop.top - view.y) / view.height) / PASSES : 0;
 
                 if (share <= 0 || share >= 1) return [];
 
@@ -146,7 +162,7 @@
 
                 const x = columns * at - (picture.width * scale) / 2;
 
-                const keeps = cloud.gone > 0 ? window.innerHeight * COMES_BACK : 0;
+                const keeps = cloud.gone > 0 ? view.height * COMES_BACK : 0;
 
                 const isNear = [...textBoxes(), ...carried.boxes, ...words].some(
                     (box) =>
@@ -165,7 +181,7 @@
         const tagline = headingOf('tagline');
         const sentence = headingOf('sentence');
 
-        const intro = { scatter: still || !headings.length || window.scrollY > window.innerHeight ? 0 : 0.9 };
+        const intro = { scatter: still || !headings.length || view.y > view.height ? 0 : 0.9 };
         let cell = 3;
         let rows = 1;
         let header = 64;
@@ -180,32 +196,34 @@
         };
 
         const write = () => {
+            forgetPlaces();
+            forgetBoxes();
+
             for (const heading of headings) heading.words = drawWords(heading.el, cell);
 
             shown = '';
         };
 
         const spell = ({ el, words }: Heading, scatterOf: (word: Word) => number): Spelling[] => {
-            const { left, top } = el.getBoundingClientRect();
+            const { x, y } = boxOf(el);
 
             return words.map((word) => ({
                 word,
-                x: left / cell + word.x,
-                y: top / cell + word.y,
+                x: x / cell + word.x,
+                y: y / cell + word.y,
                 scale: 1,
                 scatter: Math.max(intro.scatter, scatterOf(word)),
             }));
         };
 
         /** How far a line that ends at `bottom` has made way for the balloon. */
-        const madeWay = (bottom: number, balloon: Box) =>
-            shareOf(MAKES_WAY, (balloon.y - bottom * cell) / window.innerHeight);
+        const madeWay = (bottom: number, balloon: Box) => shareOf(MAKES_WAY, (balloon.y - bottom * cell) / view.height);
 
         /** Each word of the small tagline `grown` of the way to its place in the large one, and on its way out from there. */
         const spellTagline = (small: Heading, large: Heading, grown: number, course: number): Spelling[] => {
-            const from = small.el.getBoundingClientRect();
-            const to = large.el.getBoundingClientRect();
-            const right = to.left + Math.max(...large.words.map(({ x, width }) => x + width)) * cell;
+            const from = boxOf(small.el);
+            const to = boxOf(large.el);
+            const right = to.x + Math.max(...large.words.map(({ x, width }) => x + width)) * cell;
             const { balloon } = carried;
             const blocked = balloon && balloon.x < right ? balloon : undefined;
             const sunk = blocked ? 0 : smooth(shareOf(LEAVES, course)) * rows;
@@ -217,11 +235,11 @@
                 // The letters of a word that can come apart keep together on the way.
                 const { x, y, size } = growTo(
                     {
-                        x: from.left / cell + start.x - (start.loose?.left ?? 0),
-                        y: from.top / cell + start.y,
+                        x: from.x / cell + start.x - (start.loose?.left ?? 0),
+                        y: from.y / cell + start.y,
                         size: start.size,
                     },
-                    { x: to.left / cell, y: to.top / cell },
+                    { x: to.x / cell, y: to.y / cell },
                     { ...word, x: word.x - left },
                     grown,
                 );
@@ -248,7 +266,7 @@
 
         /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
         const spelled = (): Spelling[][] => {
-            const course = courseAt(window.scrollY);
+            const course = courseAt(view.y);
 
             if (!still && greeting && tagline && sentence && course < LEAVES.to) {
                 const grown = grownAt(course);
@@ -261,9 +279,9 @@
             return headings.flatMap((heading) => {
                 if (!still && [greeting, tagline, sentence].includes(heading)) return [];
 
-                const { top, bottom } = heading.el.getBoundingClientRect();
+                const { y: top } = boxOf(heading.el);
 
-                if (bottom <= 0 || top >= window.innerHeight) return [];
+                if (bottomOf(heading.el) <= 0 || top >= view.height) return [];
 
                 // On the flight a heading blows together and apart as a whole, with the text of its stop.
                 if (apex) {
@@ -274,7 +292,7 @@
                 }
 
                 // On other pages the words blow apart one by one as they reach the header.
-                const scrolls = Math.min(window.scrollY, maxScroll() - window.scrollY);
+                const scrolls = Math.min(view.y, maxScroll() - view.y);
                 const goes = still ? 0 : clamp01(scrolls / STAYS_WHOLE);
 
                 return [
@@ -287,10 +305,10 @@
         const horizonAt = (km: number, time: number) => {
             const ceiling = flight.ceiling / 1000;
             // A phone held sideways needs that room for the text.
-            const highest = window.innerHeight < 480 ? 0.16 : 0.27;
+            const highest = view.height < 480 ? 0.16 : 0.27;
 
             if (apex && (still || time >= flight.burst)) {
-                const passed = window.innerHeight - apex.getBoundingClientRect().bottom;
+                const passed = view.height - bottomOf(apex);
 
                 // Without motion the stop can be taller than the screen, and the Earth stays below its text.
                 return rows * highest + (still ? passed : Math.max(0, passed)) / cell;

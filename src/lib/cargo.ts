@@ -304,39 +304,45 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
                 placed.flatMap(({ index }) => (isActing(index) ? [[index, drawnNow(index)] as const] : [])),
             );
 
-            const seed = { ...hook, side: 1 };
+            // These are written over for every block. New ones by the thousand in each frame would have to be cleared away.
+            const [own, next] = [
+                { x: 0, y: 0, side: 1 },
+                { x: 0, y: 0, side: 1 },
+            ];
 
-            const placeOf = (block: Block | undefined) => {
+            const find = (block: Block | undefined, spot: typeof own) => {
                 const corner = block && corners.get(block.index);
-
-                if (!corner) return seed;
-
-                const seen = alive.get(block.index)?.(block.pixel).at(0) ?? block.pixel;
-
-                return { ...placeIn(corner, seen), side: corner.size - gapAt(corner.size) };
+                const seen = block && (alive.get(block.index)?.(block.pixel).at(0) ?? block.pixel);
+                spot.x = corner && seen ? corner.left + seen.x * corner.size : hook.x;
+                spot.y = corner && seen ? corner.top + seen.y * corner.size : hook.y;
+                spot.side = corner ? corner.size - gapAt(corner.size) : 1;
             };
 
             let color = '';
 
             for (const { from: start, to: end, lag, colors } of waysBetween(from, to, corners)) {
                 const moved = movedAt(share, lag);
-                const own = placeOf(start);
-                const next = placeOf(end);
-
-                const at = {
-                    x: snap(own.x + (next.x - own.x) * moved),
-                    y: snap(own.y + (next.y - own.y) * moved),
-                };
-
+                find(start, own);
+                find(end, next);
+                const x = snap(own.x + (next.x - own.x) * moved);
+                const y = snap(own.y + (next.y - own.y) * moved);
                 const side = Math.max(1, snap(own.side + (next.side - own.side) * moved));
                 const { pixel } = (moved < 0.5 ? (start ?? end) : (end ?? start)) ?? {};
                 const shade = colors[Math.round(moved * (colors.length - 1))];
-                const seen = pointer && pixel && isSunny(pointer, at, pixel) ? inSunshine(shade) : shade;
+                const seen = pointer && pixel && isSunny(pointer, { x, y }, pixel) ? inSunshine(shade) : shade;
 
                 if (seen !== color) ctx.fillStyle = color = seen;
 
-                ctx.fillRect(at.x, at.y, side, side);
+                ctx.fillRect(x, y, side, side);
             }
+        },
+        /** Works out ahead of time what the first frame of a change would otherwise have to wait for. */
+        prepare: (from: Placed[], to: Placed[]) => {
+            const placed = [...from, ...to];
+            const corners = cornersOf(placed);
+            waysBetween(from, to, corners);
+
+            for (const { index } of placed) printOf(index, corners.get(index)?.size ?? 1);
         },
         /** Starts the act of a picture, unless it has had it: a picture that is back looks the way its act left it. */
         play: (index: number) => {

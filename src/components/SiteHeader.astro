@@ -275,6 +275,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     import { courseAt, thinnedAt } from '../lib/course';
     import { letTextsFade } from '../lib/fading';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { bottomOf, boxOf, maxScroll } from '../lib/places';
+    import { view } from '../lib/view';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
@@ -297,8 +299,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         /** The clouds of the greeting blow away in their place. Where there are none it scrolls out below the header. */
         const isGone = () =>
             isFlight && document.documentElement.dataset.sky === 'on'
-                ? thinnedAt(courseAt(window.scrollY)) === 1
-                : greeting.getBoundingClientRect().bottom < header.offsetHeight;
+                ? thinnedAt(courseAt(view.y)) === 1
+                : bottomOf(greeting) < boxOf(header).height;
 
         gsap.ticker.add(() => {
             name.toggleAttribute('data-waits', !isGone());
@@ -321,21 +323,15 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-section]'));
         let current: string | undefined;
 
-        const update = () => {
-            const line = window.innerHeight * 0.4;
-            const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-            const reached = sections.findLast((el) => el.getBoundingClientRect().top <= line);
-            const id = (atEnd ? sections.at(-1) : reached)?.id ?? '';
+        gsap.ticker.add(() => {
+            const reached = sections.findLast((el) => boxOf(el).y <= view.height * 0.4);
+            const id = (view.y >= maxScroll() - 2 ? sections.at(-1) : reached)?.id ?? '';
 
             if (id === current) return;
 
             current = id;
             setActive(id);
-        };
-
-        window.addEventListener('scroll', update, { passive: true });
-        window.addEventListener('resize', update);
-        update();
+        });
     } else if (location.pathname.startsWith('/work')) {
         setActive('work');
     }

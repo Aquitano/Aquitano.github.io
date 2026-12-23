@@ -216,7 +216,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
     @media (orientation: landscape) and (max-height: 30rem) {
         .hero-stage :is(.land, .river) {
-            translate: 0 4.75rem;
+            margin-bottom: -4.75rem;
         }
 
         .hero-words {
@@ -313,8 +313,10 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     import { courseAt, riseAt } from '../lib/course';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { letBreak } from '../lib/loose';
+    import { boxOf } from '../lib/places';
     import { sunlight } from '../lib/sun';
     import { createLand, createShine, landColor } from '../lib/town';
+    import { view } from '../lib/view';
 
     /** How much of the dusk the town takes on when the sun goes behind the words. */
     const WARMS = 0.5;
@@ -330,6 +332,9 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
     /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
     const BOAT = { waits: 25, speed: 14, rocks: 1.1 };
+
+    /** The share of the way up from the town after which the line of a season is out of sight. */
+    const STATUS_GONE = 0.06;
 
     const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
 
@@ -351,27 +356,41 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         const ground = document.querySelector<HTMLElement>('[data-ground]');
 
         const light = async () => {
-            const lands = await Promise.all(drawings.map(createLand));
-            let shown = '';
+            const lands = await Promise.all(
+                drawings.map(async (image) => ({ isAbove: stage.contains(image), show: await createLand(image) })),
+            );
 
-            gsap.ticker.add(() => {
-                const { behind, night, ...sun } = sunlight();
-                const dusk = Math.max(sun.dusk, behind * WARMS);
-                const key = `${dusk.toFixed(3)} ${night.toFixed(3)}`;
+            /** What stands in one landscape takes on the light only while somebody can see it. */
+            const lightUp = (isAbove: boolean, isSeen: () => boolean) => {
+                const shows = lands.flatMap((land) => (land.isAbove === isAbove && land.show ? [land.show] : []));
+                let shown = '';
 
-                if (key === shown) return;
+                return () => {
+                    if (!isSeen()) return;
 
-                shown = key;
+                    const { behind, night, ...sun } = sunlight();
+                    const dusk = Math.max(sun.dusk, behind * WARMS);
+                    const key = `${dusk.toFixed(2)} ${night.toFixed(2)}`;
 
-                for (const show of lands) show?.({ dusk, night });
+                    if (key === shown) return;
 
-                ground?.toggleAttribute('data-dark', night > LAMPS_ON);
-                ground?.style.setProperty('--daylight', (1 - dusk * 0.3 - night * 0.55).toFixed(2));
+                    shown = key;
 
-                for (const [name, color] of Object.entries(STANDS)) {
-                    ground?.style.setProperty(name, landColor(color, { dusk, night }));
-                }
-            });
+                    for (const show of shows) show({ dusk, night });
+
+                    if (isAbove) return;
+
+                    ground?.toggleAttribute('data-dark', night > LAMPS_ON);
+                    ground?.style.setProperty('--daylight', (1 - dusk * 0.3 - night * 0.55).toFixed(2));
+
+                    for (const [name, color] of Object.entries(STANDS)) {
+                        ground?.style.setProperty(name, landColor(color, { dusk, night }));
+                    }
+                };
+            };
+
+            gsap.ticker.add(lightUp(true, () => !stage.style.visibility));
+            gsap.ticker.add(lightUp(false, () => ground !== null && boxOf(ground).y < view.height));
         };
 
         light().catch(() => {});
@@ -441,26 +460,23 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             }
 
             const layers = [...stage.querySelectorAll<HTMLElement>('[data-land]')];
+            const status = stage.querySelector<HTMLElement>('[data-hero-status]');
             let risen = NaN;
 
             // The town and the clouds in Sky.astro sink by the same measure in the same frame, as one picture.
             gsap.ticker.add(() => {
-                const rise = riseAt(courseAt(window.scrollY));
+                const rise = riseAt(courseAt(view.y));
 
                 if (rise === risen) return;
 
                 risen = rise;
                 stage.style.visibility = rise === 1 ? 'hidden' : '';
 
-                for (const layer of layers) {
-                    layer.style.transform = `translateY(${rise * Number(layer.dataset.land) * window.innerHeight}px)`;
-                }
-            });
+                if (status) status.style.opacity = String(Math.max(0, 1 - rise / STATUS_GONE));
 
-            gsap.to('[data-hero-status]', {
-                autoAlpha: 0,
-                ease: 'none',
-                scrollTrigger: { trigger: '[data-hero]', start: '4% top', end: '14% top', scrub: true },
+                for (const layer of layers) {
+                    layer.style.transform = `translateY(${rise * Number(layer.dataset.land) * view.height}px)`;
+                }
             });
 
             if (document.documentElement.dataset.sky === 'off') {

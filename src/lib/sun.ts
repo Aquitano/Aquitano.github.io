@@ -3,8 +3,9 @@ import { courseAt, coursePlaces } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { isWide } from './layout';
+import { boxOf, maxScroll } from './places';
 import { textBoxes, type Box } from './quiet';
-import { maxScroll } from './stops';
+import { view } from './view';
 
 type Point = { x: number; y: number };
 
@@ -105,34 +106,34 @@ const still = prefersReducedMotion();
 
 /** Where the sun stands over the town when nobody holds it: below the words, where Hero.astro leaves room for it. */
 const overTheTown = (): Point => {
-    if (!restingPlace) return { x: window.innerWidth * 0.875, y: window.innerHeight * 0.25 };
+    if (!restingPlace) return { x: view.width * 0.875, y: view.height * 0.25 };
 
-    const { left, top } = restingPlace.getBoundingClientRect();
+    const { x, y } = boxOf(restingPlace);
 
-    return { x: left, y: top };
+    return { x, y };
 };
 
 /** On the way down it keeps clear of the texts, and at the end it comes to rest where SiteFooter.astro leaves room for it. */
 const overTheField = (course: number): Point => {
     const beside = isWide()
-        ? { x: window.innerWidth * 0.875, y: window.innerHeight * 0.25 }
-        : { x: window.innerWidth * 0.88, y: window.innerHeight * 0.17 };
+        ? { x: view.width * 0.875, y: view.height * 0.25 }
+        : { x: view.width * 0.88, y: view.height * 0.17 };
 
     if (!lastPlace) return beside;
 
-    const { left, top } = lastPlace.getBoundingClientRect();
+    const { x, y } = boxOf(lastPlace);
     const atTheEnd = eased(clamp01((course - coursePlaces().length + 2) * 1.6));
 
     return {
-        x: interpolate(beside.x, left, atTheEnd),
-        y: interpolate(beside.y, top - maxScroll() + window.scrollY, atTheEnd),
+        x: interpolate(beside.x, x, atTheEnd),
+        y: interpolate(beside.y, y - maxScroll() + view.y, atTheEnd),
     };
 };
 
 const measureRadius = () => {
     const cell = parseFloat(getComputedStyle(root).getPropertyValue('--cell')) || 3;
 
-    return clamp(DISK.least * cell, DISK.most * cell, window.innerWidth * DISK.share);
+    return clamp(DISK.least * cell, DISK.most * cell, view.width * DISK.share);
 };
 
 let radius = measureRadius();
@@ -141,7 +142,7 @@ window.addEventListener('resize', () => (radius = measureRadius()));
 
 const header = document.querySelector<HTMLElement>('[data-header]');
 
-const headerHeight = () => header?.offsetHeight ?? 64;
+const headerHeight = () => (header ? boxOf(header).height : 64);
 
 /** The nearest place beside the texts and still on the screen for a sun that would be behind one of them. */
 const besideTexts = (sun: Point): Point => {
@@ -157,7 +158,7 @@ const besideTexts = (sun: Point): Point => {
             { x: sun.x, y: box.bottom },
             { x: sun.x, y: box.top },
             { x: box.left, y: sun.y },
-        ].filter((way) => way.x > 0 && way.x < window.innerWidth && way.y > headerHeight() + radius);
+        ].filter((way) => way.x > 0 && way.x < view.width && way.y > headerHeight() + radius);
 
         const away = (way: Point) => Math.hypot(way.x - sun.x, way.y - sun.y);
 
@@ -189,7 +190,7 @@ const season = { night: 0 };
 const hold = { share: 0 };
 
 const readLight = () => {
-    const course = courseAt(window.scrollY);
+    const course = courseAt(view.y);
     const falls = currentReading().time >= flight.burst;
     const cloudStop = coursePlaces().length - 2;
 
@@ -199,24 +200,24 @@ const readLight = () => {
 
     const held = still ? 0 : (1 - gone) * (falls ? hold.share : 1);
     const rest = falls ? overTheField(course) : overTheTown();
-    const sunk = falls || still ? 0 : window.innerHeight * SINKS.by * eased(clamp01(course / SINKS.until));
-    const low = at.y / window.innerHeight;
+    const sunk = falls || still ? 0 : view.height * SINKS.by * eased(clamp01(course / SINKS.until));
+    const low = at.y / view.height;
     const night = eased(between(DARKENS, low)) * held;
 
     const own = {
         x: interpolate(rest.x, at.x, held),
-        y: interpolate(rest.y, at.y, held) + sunk * (1 - hold.share) + night * window.innerHeight * DIPS,
+        y: interpolate(rest.y, at.y, held) + sunk * (1 - hold.share) + night * view.height * DIPS,
     };
 
-    const goal = { x: own.x, y: interpolate(own.y, window.innerHeight * OUT_OF_SIGHT, gone) };
+    const goal = { x: own.x, y: interpolate(own.y, view.height * OUT_OF_SIGHT, gone) };
     const sun = { x: goal.x + aside.x, y: goal.y + aside.y };
 
     // The visitor's moon stands across from the sun, and never higher than where the sun rests, which is below the words.
     // By itself it takes the place that the sun has left.
-    const moonrise = window.innerHeight * interpolate(MOON.rises, MOON.stands, night);
+    const moonrise = view.height * interpolate(MOON.rises, MOON.stands, night);
 
     const risen = {
-        x: interpolate(rest.x, window.innerWidth - own.x, hold.share),
+        x: interpolate(rest.x, view.width - own.x, hold.share),
         y: interpolate(rest.y, Math.max(rest.y, moonrise), hold.share),
     };
 
@@ -260,7 +261,7 @@ export function lightFrom({ x, y }: Point) {
     const { strength, moon, x: sunX, y: sunY } = sunlight();
 
     const towards = (body: Point) => {
-        const away = Math.hypot(body.x - x, body.y - y, window.innerWidth * 0.08);
+        const away = Math.hypot(body.x - x, body.y - y, view.width * 0.08);
 
         return { x: ((body.x - x) / away) * 0.8, y: ((body.y - y) / away) * 0.8 };
     };
@@ -277,12 +278,12 @@ export function lightFrom({ x, y }: Point) {
 /** Takes note of the words that hang in the sky right now. Words fly past the sun, and the colour of the sky must not flicker. */
 export function hangBefore(words: Veil[], seconds: number) {
     const light = sunlight();
-    const course = courseAt(window.scrollY);
+    const course = courseAt(view.y);
     const falls = currentReading().time >= flight.burst;
     // The closing words rise past a sun that nobody holds. It turns red behind them, but one evening for that second would
     // only flicker.
     const counts = falls ? hold.share : 1;
-    const near = covered(light, words, { from: window.innerWidth * TOUCHES, to: 0 }) * counts;
+    const near = covered(light, words, { from: view.width * TOUCHES, to: 0 }) * counts;
     // A word can be read until the wind has taken about half of it.
     const letters = words.map((word) => ({ ...word, ...word.ink, holds: clamp01(word.holds * 2) }));
     const reach = radius * interpolate(ALONE, 1, hold.share);
@@ -318,7 +319,7 @@ const RISES_IN = 3.6;
 const rise = (seconds: number) =>
     gsap
         .timeline({ defaults: { duration: seconds, ease: 'sine.out' } })
-        .set(at, { x: () => overTheTown().x - radius * 1.5, y: () => window.innerHeight })
+        .set(at, { x: () => overTheTown().x - radius * 1.5, y: () => view.height })
         .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
         .to(at, { y: () => overTheTown().y }, 0);
 
@@ -326,8 +327,8 @@ const rise = (seconds: number) =>
 const passDays = () =>
     gsap
         .timeline({ repeat: -1, repeatRefresh: true, delay: 5 })
-        .to(at, { x: () => window.innerWidth * 0.68, duration: 17, ease: 'sine.inOut' }, 0)
-        .to(at, { y: () => window.innerHeight, duration: 17, ease: 'sine.in' }, 0)
+        .to(at, { x: () => view.width * 0.68, duration: 17, ease: 'sine.inOut' }, 0)
+        .to(at, { y: () => view.height, duration: 17, ease: 'sine.in' }, 0)
         .add(rise(14), 22)
         .to({}, { duration: 6 });
 
@@ -359,7 +360,7 @@ if (hero && !still) {
         window.removeEventListener('scroll', wait);
         holdOn(1);
         follow.x(x, at.x);
-        follow.y(Math.max(y, window.innerHeight * HIGHEST, headerHeight() + radius), at.y);
+        follow.y(Math.max(y, view.height * HIGHEST, headerHeight() + radius), at.y);
     };
 
     window.addEventListener(

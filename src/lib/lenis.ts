@@ -1,6 +1,7 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
+import { readView } from './view';
 
 /** Long jumps take longer, so the flight in between stays visible, but never so long that a visitor waits for it. */
 const jumpSeconds = gsap.utils.pipe(gsap.utils.mapRange(0, 9000, 0.9, 2.8), gsap.utils.clamp(0.9, 2.8));
@@ -26,7 +27,14 @@ export function initSmoothScroll() {
     // The ticker's own `time` argument is lag-smoothed and would desync scroll
     // after a slow frame -- reading performance.now() here lets GSAP keep
     // lagSmoothing for tweens without affecting scroll.
-    gsap.ticker.add(() => instance.raf(performance.now()));
+    gsap.ticker.add(
+        () => {
+            instance.raf(performance.now());
+            readView();
+        },
+        false,
+        true,
+    );
 
     lenis = instance;
     document.addEventListener('click', followAnchor);

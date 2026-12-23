@@ -1,4 +1,5 @@
 import { DUSK, RAMP } from './sky';
+import { boxOf } from './places';
 
 type Rgb = [number, number, number];
 
@@ -195,8 +196,8 @@ export async function createShine(image: HTMLImageElement) {
 
         if (strength < 0.02) return;
 
-        const { left, width: across } = canvas.getBoundingClientRect();
-        const middle = ((x - left) / across) * width;
+        const box = boxOf(canvas);
+        const middle = ((x - box.x) / box.width) * width;
         const beat = Math.floor(seconds * 7);
 
         for (let row = 0; row < height; row++) {

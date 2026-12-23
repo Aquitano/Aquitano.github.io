@@ -1,67 +1,42 @@
 import { prefersReducedMotion } from './gsap';
+import { boxOf, type Box } from './places';
+import { view } from './view';
 
-export type Box = { x: number; y: number; width: number; height: number };
-
-type Reading = { boxes?: Box[] };
+export type { Box };
 
 type Carried = { boxes: Box[]; balloon?: Box };
 
-const readings: Reading[] = [];
-
-let readAt = '';
-
 const hangs = !prefersReducedMotion();
 
-/** The box around an element, or around its lines where src/lib/passing.ts moves them. */
-const boxAround = (element: Element) => {
-    const lines = element.matches('[data-passes]') ? [...element.children] : [element];
-    const boxes = lines.map((line) => line.getBoundingClientRect());
-    const left = Math.min(...boxes.map((box) => box.left));
-    const top = Math.min(...boxes.map((box) => box.top));
+let texts: HTMLElement[] | undefined;
 
-    return {
-        x: left,
-        y: top,
-        width: Math.max(...boxes.map((box) => box.right)) - left,
-        height: Math.max(...boxes.map((box) => box.bottom)) - top,
-    };
-};
+let known: { scrollY: number; boxes: Box[] } | undefined;
 
-/** A reader for the boxes that some elements take up on the screen right now, in CSS pixels. */
-const onScreen = (selector: string) => {
-    const reading: Reading = {};
-    let elements: Element[] | undefined;
-    readings.push(reading);
+/** The texts on screen, in CSS pixels. Clouds, stars and everything that flies past keep clear of them. */
+export const textBoxes = () => {
+    const { y: scrollY, height: innerHeight } = view;
 
-    return () => {
-        const { innerHeight, innerWidth, scrollY } = window;
-        const at = `${scrollY} ${innerWidth} ${innerHeight}`;
+    if (known?.scrollY === scrollY) return known.boxes;
 
-        if (at !== readAt) forgetBoxes();
+    texts ??= [...document.querySelectorAll<HTMLElement>('[data-quiet-sky]')];
 
-        readAt = at;
-        elements ??= [...document.querySelectorAll(selector)];
+    const boxes = texts.flatMap((text) => {
+        // All of them are measured together, and none only once it comes up.
+        const box = boxOf(text);
 
-        reading.boxes ??= elements.flatMap((element) => {
-            // Texts that hang in the sky keep their place there after they have faded.
-            if (hangs && element.closest('[data-passes]:not([data-near])')) return [];
+        // Texts that hang in the sky keep their place there after they have faded.
+        if (hangs && text.closest('[data-passes]:not([data-near])')) return [];
 
-            const box = boxAround(element);
+        return box.y + box.height > 0 && box.y < innerHeight ? [box] : [];
+    });
 
-            return box.y + box.height > 0 && box.y < innerHeight ? [box] : [];
-        });
+    known = { scrollY, boxes };
 
-        return reading.boxes;
-    };
+    return boxes;
 };
 
 /** Texts change size without the page scrolling when a font arrives or a line of text is replaced. */
-export const forgetBoxes = () => {
-    for (const reading of readings) reading.boxes = undefined;
-};
-
-/** The texts on screen. Clouds, stars and everything that flies past keep clear of them. */
-export const textBoxes = onScreen('[data-quiet-sky]');
+export const forgetBoxes = () => (known = undefined);
 
 /**
  * Where the pictures below the balloon are right now, whose white numbers would be lost in front of a cloud, and where

@@ -1,5 +1,6 @@
 import { LATEX, dither, envelope } from './balloon';
 import { gsap } from './gsap';
+import { boxOf } from './places';
 import { WORDS_EDGE, drawLetters } from './skyWords';
 
 type Paint = (x: number, y: number, color: string) => void;
@@ -26,7 +27,7 @@ const read = (canvas: HTMLCanvasElement) => canvas.getContext('2d')?.getImageDat
  * letters are lit the way the balloon was.
  */
 export function scrapsFor(words: HTMLElement, balloon: { x: number; y: number; radius: number }, cell: number) {
-    const box = words.getBoundingClientRect();
+    const box = boxOf(words);
     const letters = drawLetters(words, cell);
     const sprite = envelope(balloon.radius);
     const inBalloon = new Map<string, { x: number; y: number }[]>(LATEX.map((color) => [color, []]));
@@ -34,7 +35,7 @@ export function scrapsFor(words: HTMLElement, balloon: { x: number; y: number; r
     const whole = read(sprite);
     const text = read(letters);
 
-    if (!whole || !text) return { scraps, top: box.top };
+    if (!whole || !text) return { scraps, top: box.y };
 
     for (let i = 0; i < whole.data.length; i += 4) {
         const [red, green, blue, alpha] = whole.data.subarray(i, i + 4);
@@ -64,12 +65,12 @@ export function scrapsFor(words: HTMLElement, balloon: { x: number; y: number; r
         scraps.get(color)?.push({
             from,
             thrown: { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach },
-            to: { x: box.left / cell + column - WORDS_EDGE, y: box.top / cell + row - WORDS_EDGE },
+            to: { x: box.x / cell + column - WORDS_EDGE, y: box.y / cell + row - WORDS_EDGE },
             lag: (column / text.width) * 0.75 + Math.random() * 0.25,
         });
     }
 
-    return { scraps, top: box.top };
+    return { scraps, top: box.y };
 }
 
 export type Scraps = ReturnType<typeof scrapsFor>;

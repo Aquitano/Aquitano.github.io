@@ -38,6 +38,8 @@
 <script>
     import { courseAt, coursePlaces, shownAt } from '../lib/course';
     import { gsap } from '../lib/gsap';
+    import { isWide } from '../lib/layout';
+    import { view } from '../lib/view';
 
     /** The first two stops have a sign in the meadow, and a sentence that fills the screen. */
     const FIRST = 2;
@@ -53,9 +55,9 @@
 
         /** Three projects share one stop, and their names are too long for the sign of a phone. */
         const fit = () => {
-            const width = `${named} ${window.innerWidth} ${window.innerHeight}`;
+            const width = `${named} ${view.width} ${view.height}`;
 
-            if (width === fitted) return;
+            if (isWide() || width === fitted) return;
 
             fitted = width;
             name.style.removeProperty('--size');
@@ -65,11 +67,11 @@
         };
 
         gsap.ticker.add(() => {
-            const course = courseAt(window.scrollY);
+            const course = courseAt(view.y);
             const here = Math.max(0, Math.round(course));
             const next = coursePlaces().at(here + 1);
             const shown = here < FIRST || !next ? 0 : shownAt(here, course);
-            const state = `${here} ${shown.toFixed(3)} ${window.innerWidth} ${window.innerHeight}`;
+            const state = `${here} ${shown.toFixed(3)} ${view.width} ${view.height}`;
 
             if (state === raised) return;
 

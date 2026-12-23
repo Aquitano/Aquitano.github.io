@@ -1,9 +1,17 @@
 import { CLOCK, courseAt, coursePlaces, shownAt } from './course';
 import { gsap } from './gsap';
 import { scrollToTarget } from './lenis';
+import { view } from './view';
 
 /** How far a text sinks on its way in and again on its way out, in pixels of its type. */
 const SINKS = 12;
+
+/** The size of a pixel of the type, in CSS pixels. */
+let dot = 2;
+
+/** How far below its place, or above it, the text of a stop is right now, in CSS pixels. */
+export const sunkAt = (stop: number, course: number) =>
+    Math.round((1 - shownAt(stop, course)) * SINKS * dot) * (course > stop ? 1 : -1);
 
 /**
  * The balloon climbs, so whatever it passes comes from above and sinks away below. All texts hang in one place, and each
@@ -16,7 +24,6 @@ export function letTextsPass() {
         return stop ? [{ text, stop, state: '' }] : [];
     });
 
-    let dot = 2;
     let passed = '';
 
     const measure = () => {
@@ -28,7 +35,7 @@ export function letTextsPass() {
     window.addEventListener('resize', measure);
 
     gsap.ticker.add(() => {
-        const { scrollY } = window;
+        const { y: scrollY } = view;
         const places = coursePlaces();
         const now = `${scrollY} ${places.length} ${places.at(-1)?.top}`;
 
@@ -41,8 +48,7 @@ export function letTextsPass() {
             const { text, stop } = entry;
             const index = places.findIndex(({ el }) => el === stop);
             const shown = shownAt(index, course);
-            const sunk = Math.round((1 - shown) * SINKS * dot) * (course > index ? 1 : -1);
-            const state = shown ? `${shown.toFixed(3)} ${sunk}` : '';
+            const state = shown ? `${shown.toFixed(3)} ${sunkAt(index, course)}` : '';
 
             if (state === entry.state) continue;
 
@@ -60,7 +66,7 @@ export function letTextsPass() {
             const byKeyboard = target instanceof Element && target.matches(':focus-visible');
             const index = coursePlaces().findIndex(({ el }) => el === stop);
 
-            if (byKeyboard && Math.abs(courseAt(window.scrollY) - index) > CLOCK.leaves.from) scrollToTarget(stop);
+            if (byKeyboard && Math.abs(courseAt(view.y) - index) > CLOCK.leaves.from) scrollToTarget(stop);
         });
     }
 }
