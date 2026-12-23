@@ -386,7 +386,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     /* Two of the pixels of the text below it, and less where the longest name would not fit into one line */
     .stop-title {
-        --size: min(2 * var(--dot), round(down, var(--column, 100vw - 2.5rem) / 117, 0.25px));
+        --size: min(2 * var(--dot), round(down, (var(--column, 100vw - 2.5rem)) / 116, 0.25px));
         width: fit-content;
         line-height: calc(14 * var(--size));
     }
