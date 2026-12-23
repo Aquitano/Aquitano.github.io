@@ -32,6 +32,30 @@ export function courseAt(scrollY: number) {
     return index + clamp01((scrollY - places[index].top - stays) / (length - stays));
 }
 
+/**
+ * The one clock of every way between two stops, as shares of that way: what is there leaves, the picture turns into the
+ * next one, and then the rest of the next stop comes. Text, sign and key all go by it.
+ */
+export const CLOCK = {
+    leaves: { from: 0.03, to: 0.35 },
+    turns: { from: 0.05, to: 0.95 },
+    comes: { from: 0.6, to: 0.95 },
+};
+
+const shareOf = ({ from, to }: { from: number; to: number }, at: number) => clamp01((at - from) / (to - from));
+
+const arrives = gsap.parseEase('power2.out');
+
+/** How much of a stop's text can be seen, from 0 to 1. */
+export function shownAt(stop: number, course: number) {
+    const passed = course - stop;
+
+    return arrives(passed < 0 ? shareOf(CLOCK.comes, 1 + passed) : 1 - shareOf(CLOCK.leaves, passed));
+}
+
+/** How far the picture of the last stop has turned into that of the next one, from 0 to 1. */
+export const turnedAt = (course: number) => shareOf(CLOCK.turns, course - Math.floor(course));
+
 /** The first stretch of the course, in which the view rises from the town to the sentence above it. */
 const RISES = { from: 0.02, to: 0.92 };
 

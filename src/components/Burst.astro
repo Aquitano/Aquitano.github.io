@@ -5,18 +5,16 @@ import { clockOf, flight } from '../lib/flight';
 
 <section id="burst" data-section="Burst" data-stop="Burst" data-apex class="burst">
     {/* The balloon bursts when the page passes the first mark. */}
-    <div data-utc={clockOf(flight.burst)} class="mark" style="--at: 88svh; --still-at: 50svh"></div>
-    <div data-utc="12:22:53" class="mark" style="--at: 104svh; --still-at: 62svh"></div>
-    <div data-utc="12:34:36" class="mark" style="--at: 180svh; --still-at: 100svh"></div>
+    <div data-utc={clockOf(flight.burst)} class="mark" style="--at: 45svh; --still-at: 50svh"></div>
+    <div data-utc="12:22:53" class="mark" style="--at: 60svh; --still-at: 62svh"></div>
+    <div data-utc="12:34:36" class="mark" style="--at: 118svh; --still-at: 100svh"></div>
     <div class="burst-stage section-x">
         {/* The sentence from the start of the page, word for word. The balloon writes its second half. */}
-        <p class="pixel sentence">
-            <span data-passes="in" data-quiet-sky class="claim">
-                <span data-claim class="shaded">
-                    {taglineHalves.claim}
-                </span>
+        <p data-passes data-quiet-sky class="pixel sentence">
+            <span data-claim class="shaded claim">
+                {taglineHalves.claim}
             </span>
-            <span data-proof data-quiet-sky class="proof">
+            <span data-proof class="proof">
                 {taglineHalves.proof}
             </span>
         </p>
@@ -27,7 +25,7 @@ import { clockOf, flight } from '../lib/flight';
     .burst {
         --top: calc(var(--header) + 3svh);
         position: relative;
-        height: 205svh;
+        height: 160svh;
         scroll-margin-top: 0;
     }
 
@@ -58,25 +56,16 @@ import { clockOf, flight } from '../lib/flight';
         max-width: calc(97 * var(--size));
     }
 
-    .claim > span {
-        display: block;
-    }
-
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+    @media (orientation: landscape) {
         .burst {
-            --top: calc(var(--header) + 13svh);
+            --top: var(--titles, 30svh);
         }
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        /* It is there before this stop is, and src/lib/passing.ts takes it along when the page scrolls on. */
-        .claim {
+        .sentence {
             position: fixed;
             top: var(--top);
-        }
-
-        .proof {
-            margin-top: calc(2 * var(--line));
         }
     }
 

@@ -12,9 +12,9 @@ export function letTextsFade(header: HTMLElement) {
     let texts: HTMLElement[] | undefined;
     let shown = '';
 
-    /** The lines of those that src/lib/passing.ts moves. */
     const textsOnPage = () => {
-        const selector = '[data-quiet-sky]:not([data-passes]), [data-passes] > *';
+        // Those that src/lib/passing.ts moves never get that high.
+        const selector = '[data-quiet-sky]:not([data-passes], [data-passes] *)';
         // Without WebGL the headings are plain text as well.
         const headings = root.dataset.sky === 'off' ? ', [data-sky-words]' : '';
 

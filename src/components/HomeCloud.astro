@@ -2,8 +2,8 @@
 import { homeCloud } from '../lib/data';
 ---
 
-<section id="stack" data-section="Stack" data-stop="My own cloud" data-utc="12:58" class="section-x home">
-    <div class="beside-descent relative z-10">
+<section id="stack" data-section="Stack" data-stop="My own cloud" data-utc="12:58" class="stop section-x">
+    <div data-passes class="home">
         <h2 data-sky-words class="cloud display">
             {homeCloud.words.map((word) => (
                 <>
@@ -11,27 +11,30 @@ import { homeCloud } from '../lib/data';
                 </>
             ))}
         </h2>
-        <p data-quiet-sky class="stop-body pixel shaded mt-6 md:mt-8">
+        <p data-quiet-sky class="stop-body pixel shaded">
             {homeCloud.text}
         </p>
     </div>
 </section>
 
 <style>
+    /* In the middle of what the header and the sign leave */
     .home {
-        position: relative;
+        --room: calc(100svh - var(--header) - max(var(--sign-room), 14 * var(--dot)));
+        z-index: 10;
         display: flex;
-        align-items: center;
-        min-height: 100svh;
-        /* In the middle of what the header leaves, so that a low window shows the title whole as well */
+        flex-direction: column;
+        justify-content: center;
+        min-height: var(--room);
         padding-top: var(--header);
-        scroll-margin-top: 0;
+        box-sizing: content-box;
     }
 
+    /* As large as it can be with the two lines of the text below it */
     .cloud {
         width: min-content;
         margin-left: -0.03em;
-        font-size: min(18vw, 31svh);
+        font-size: min(18vw, (var(--room) - 72 * var(--dot)) / 1.72);
         line-height: 0.86;
         letter-spacing: -0.015em;
         white-space: nowrap;
@@ -41,24 +44,30 @@ import { homeCloud } from '../lib/data';
         display: block;
     }
 
-    @media (max-width: 1023px) and (orientation: portrait), (max-width: 1023px) and (min-height: 30.01rem) {
-        .home {
-            align-items: flex-start;
-            padding-top: calc(var(--header) + 5svh);
-        }
+    .stop-body {
+        width: min(var(--column), 300 * var(--dot));
+        margin-top: calc(14 * var(--dot));
+    }
 
+    /* The parachute comes down along the right edge. */
+    @media (orientation: portrait) {
         .cloud {
-            font-size: min(26vw, 17svh);
+            font-size: min(27vw, (var(--room) - 108 * var(--dot)) / 2.58);
         }
 
         .cloud-word {
             display: block;
         }
+
+        .stop-body {
+            width: min(64vw, 300 * var(--dot));
+        }
     }
 
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .cloud {
-            font-size: 28svh;
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .home {
+            position: fixed;
+            top: 0;
         }
     }
 </style>

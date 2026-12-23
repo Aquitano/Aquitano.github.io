@@ -8,7 +8,7 @@ export const WRECKED = 'wrecked';
 const TYPED = 'break';
 
 /** Texts that come down word by word. */
-const TEXTS = '[data-near] > :not(.stop-links), .home .stop-body';
+const TEXTS = '[data-near] > :not(.stop-links, [data-sky-words])';
 
 /** What comes down in one piece. */
 const PIECES =

@@ -68,7 +68,7 @@
 </style>
 
 <script>
-    import { actFor, shaded } from '../lib/acts';
+    import { actFor, restOf, shaded } from '../lib/acts';
     import {
         CANOPY_RADIUS,
         CREW_SIZE,
@@ -90,13 +90,12 @@
         makeShards,
     } from '../lib/balloon';
     import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
-    import { createCargo, readArt, type Art, type Cargo, type Frame } from '../lib/cargo';
-    import { courseAt, coursePlaces } from '../lib/course';
-    import { isOperable } from '../lib/data';
+    import { createCargo, readArt, type Art, type Cargo, type Frame, type Placed } from '../lib/cargo';
+    import { courseAt, coursePlaces, shownAt, turnedAt } from '../lib/course';
     import { currentReading, flight, scrollAt } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createKeys } from '../lib/keys';
-    import { isWide } from '../lib/layout';
+    import { isWide, measureStage, stageNow } from '../lib/layout';
     import { letBreakOnce } from '../lib/loose';
     import { operationFor } from '../lib/operations';
     import { letTextsPass } from '../lib/passing';
@@ -112,14 +111,11 @@
 
     type Point = { x: number; y: number };
 
-    /** What hangs from the balloon at a stop, and how far down the screen the stop's text starts. */
-    type Load = { stop: HTMLElement; images: HTMLImageElement[]; isJob: boolean; textAt: number };
+    /** The pictures that hang from the balloon at a stop. */
+    type Load = { stop: HTMLElement; indices: number[]; isJob: boolean };
 
     /** A picture in its place. */
-    type Hung = ReturnType<Cargo['placeOf']> & { index: number; frame: Frame; away: number; href: string | undefined };
-
-    /** The pictures of one stop, and how much of the way to their places is behind them. */
-    type Shown = { share: number; hung: Hung[] };
+    type Hung = Placed & ReturnType<Cargo['placeOf']> & { href: string | undefined };
 
     const FRAMES_PER_SECOND = 24;
 
@@ -137,19 +133,17 @@
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
 
-    /**
-     * When a stop's picture comes and goes, as shares of the way between two stops that it is away. The text beside it
-     * goes first, and hardly any of the next picture is there before this one has fallen apart.
-     */
-    const COMES = { from: 0.4, to: 0.72 };
-
-    const GOES = { from: 0.32, to: 0.66 };
-
     /** At this many CSS pixels per second a picture is gone before its act is over, so the act waits. */
     const TOO_FAST = 500;
 
-    /** A picture this far from its place is still too loose to be hidden by a cloud. */
-    const HALF_THERE = 0.7;
+    /** Until this share of its change a picture is still where it was, and no cloud passes there. */
+    const STILL_THERE = 0.6;
+
+    /** How wide the pictures of a job, of a project and of several projects can be, as shares of a wide screen. */
+    const WIDTHS = { job: 0.44, project: 0.36, several: 0.44, upright: 0.9 };
+
+    /** Pixels between pictures that hang side by side. */
+    const APART = 7;
 
     const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
 
@@ -261,14 +255,12 @@
         claimText.selectNodeContents(claim);
 
         const artImages = [...document.querySelectorAll<HTMLImageElement>('[data-cargo-art]')];
-        const indexOf = (image: HTMLImageElement) => artImages.indexOf(image);
 
         const loads: Load[] = [...document.querySelectorAll<HTMLElement>('[data-stop]:has([data-cargo-art])')].map(
             (stop) => ({
                 stop,
-                images: artImages.filter((image) => stop.contains(image)),
+                indices: artImages.flatMap((image, index) => (stop.contains(image) ? [index] : [])),
                 isJob: stop.hasAttribute('data-job'),
-                textAt: 0,
             }),
         );
 
@@ -296,6 +288,12 @@
 
         const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
 
+        /** The places of every stop's pictures while the page rests there. */
+        const frames = new Map<number, Frame[]>();
+
+        /** The end of the rope while the page rests at a stop. */
+        const rests = new Map<number, Point>();
+
         const resize = () => {
             cell = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cell'));
             columns = canvas.width = Math.ceil(document.documentElement.clientWidth / cell);
@@ -306,13 +304,9 @@
             rows = line.height / cell;
             axisAt = line.left / cell;
 
-            for (const load of loads) {
-                const first = load.stop.querySelector<HTMLElement>('.stop-text > *');
-                // Its place within the text, which stays the same while the lines move.
-                const text = (first?.offsetParent?.getBoundingClientRect().top ?? 0) + (first?.offsetTop ?? 0);
-                load.textAt = still ? text - load.stop.getBoundingClientRect().top : text;
-            }
-
+            measureStage();
+            frames.clear();
+            rests.clear();
             header = (document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64) / cell;
             rigAt = undefined;
             scraps = undefined;
@@ -405,7 +399,14 @@
             const nose = (age / FLYBY.seconds) * (columns + PLANE_LENGTH);
             const fade = 1 - clamp01((age - FLYBY.seconds) / FLYBY.fade);
 
-            if (fade > 0) drawPlane(paintBehind, nose, Math.round(rows * (0.86 + passed * 0.8)), columns, fade);
+            if (fade > 0)
+                drawPlane(
+                    paintBehind,
+                    nose,
+                    Math.round(rows * ((isWide() ? 0.86 : 0.88) + passed * 0.8)),
+                    columns,
+                    fade,
+                );
         };
 
         let unsettled = 0;
@@ -443,18 +444,6 @@
             if (isStill(towed)) Object.assign(towed, pull);
         };
 
-        /**
-         * How far a stop's picture is from its place on the rope: -1 is still to come, 1 is gone. It is whole before the
-         * text beside it can be read.
-         */
-        const awayAt = (index: number, course: number) => {
-            const passed = course - index;
-            const { from, to } = passed < 0 ? COMES : GOES;
-            const moved = clamp01((Math.abs(passed) - from) / (to - from));
-
-            return Math.sign(passed) * moved;
-        };
-
         /** The cell at the end of the rope below the probe. */
         const ropeEnd = ({ x, y }: Point): Point => ({ x: Math.round(x), y: y + PROBE_HEIGHT + (isWide() ? 7 : 4) });
 
@@ -473,99 +462,138 @@
 
         const hasKey = (index: number) => keys.ids.includes(idOf(index));
 
-        /** The places for a stop's pictures below the end of the rope, above the text where that is not beside them. */
-        const framesBelow = (hangers: Cargo, end: Point, { images, isJob, textAt }: Load): Frame[] => {
-            const top = end.y * cell;
-            const several = images.length > 1;
-            const keyed = several ? undefined : images.map((image) => idOf(indexOf(image))).find(isOperable);
-            const lowest = isWide() ? rows * cell * (several ? 0.97 : 0.95) : textAt - cell * (keyed ? 3 : 6);
-            const floor = lowest - (keyed ? keys.roomFor(keyed, KEY_ROPE * cell) : 0);
+        const restAt = (stop: number) => {
+            const rest = rests.get(stop) ?? ropeEnd(knotOf(pathNow()(stop)));
+            rests.set(stop, rest);
 
-            const room = {
-                x: (end.x + 0.5) * cell,
-                top,
-                width: columns * cell * (isWide() ? (isJob ? 0.44 : 0.36) : 0.92),
-                height: floor - top,
+            return rest;
+        };
+
+        /** The places for a stop's pictures around the end of the rope, above the text where that is not beside them. */
+        const framesFor = (hangers: Cargo, stop: number): Frame[] => {
+            const load = loads.find((own) => own.stop === coursePlaces().at(stop)?.el);
+
+            if (!load) return [];
+
+            const { indices, isJob } = load;
+            const { middle, floor } = stageNow();
+            const end = restAt(stop);
+            const top = end.y * cell;
+            const keyed = indices.length === 1 && hasKey(indices[0]);
+            const bottom = isWide() ? rows * cell * 0.95 : floor;
+            const height = bottom - top - (keyed ? keys.roomFor(idOf(indices[0]), KEY_ROPE * cell) : 0);
+
+            if (height < LOWEST_FRAME) return [];
+
+            const width = isWide()
+                ? WIDTHS[indices.length > 1 ? 'several' : isJob ? 'job' : 'project']
+                : WIDTHS.upright;
+
+            const room = { x: (end.x + 0.5) * cell, top, width: columns * cell * width, height };
+
+            return hangers.hang(indices, room, APART, isWide() ? middle : top + height / 2);
+        };
+
+        /** A stop's pictures, `moved` by so many CSS pixels from where they are while the page rests there. */
+        const hungAt = (hangers: Cargo, stop: number, moved: Point): Hung[] => {
+            const places = frames.get(stop) ?? framesFor(hangers, stop);
+            frames.set(stop, places);
+
+            const indices = loads.find((own) => own.stop === coursePlaces().at(stop)?.el)?.indices ?? [];
+
+            return places.map(({ x, top, width, height }, i) => {
+                const index = indices[i];
+                const frame = { x: x + moved.x, top: top + moved.y, width, height };
+                const href = artImages[index].dataset.cargoHref;
+
+                return Object.assign(hangers.placeOf(index, frame), { index, frame, href });
+            });
+        };
+
+        const ropePainter = (hangers: Cargo) => (x: number, y: number, color: string) =>
+            hangers.fill(Math.round(x) * cell, Math.round(y) * cell, cell, cell, color);
+
+        /** The ropes from the probe to the pictures. On the way to the next ones they follow what they hold. */
+        const drawRopes = (hangers: Cargo, probe: Point, from: Hung[], to: Hung[], share: number) => {
+            const start = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
+            const count = Math.max(from.length, to.length);
+
+            const hookOf = (hung: Hung[], i: number) => {
+                const rope = hung.at(Math.floor((i * hung.length) / count))?.rope;
+
+                return rope ? { x: rope.x / cell - 0.5, y: Math.floor(rope.top / cell) } : start;
             };
 
-            if (room.height < LOWEST_FRAME) return [];
-
-            const indices = images.map(indexOf);
-
-            return several ? hangers.stack(indices, room, cell * 6) : [hangers.hang(indices[0], room)];
+            for (let i = 0; i < count; i++) {
+                const [own, next] = [hookOf(from, i), hookOf(to, i)];
+                const at = { x: interpolate(own.x, next.x, share), y: interpolate(own.y, next.y, share) };
+                drawTwine(ropePainter(hangers), start, at);
+            }
         };
 
-        /** `moved` is how far something pulls the pictures from there, in cells. Their size does not depend on it. */
-        const hungBelow = (hangers: Cargo, end: Point, load: Load, away: number, moved: Point): Hung[] =>
-            framesBelow(hangers, end, load).map(({ x, top, width, height }, i) => {
-                const index = indexOf(load.images[i]);
-                const frame = { x: x + moved.x * cell, top: top + moved.y * cell, width, height };
-                const { box, rope } = hangers.placeOf(index, frame);
+        /** The piece of rope from a picture down to its key. */
+        const drawKeyRopes = (hangers: Cargo, hung: Hung[], share: number) => {
+            for (const { box, index, rope } of share > 0.5 ? hung : []) {
+                if (!hasKey(index)) continue;
 
-                return { index, frame, away, box, rope, href: load.images[i].dataset.cargoHref };
+                const x = rope.x / cell - 0.5;
+                const below = Math.floor((box.y + box.height) / cell) + KEY_ROPE;
+                drawTwine(ropePainter(hangers), { x, y: Math.floor(rope.bottom / cell) - 1 }, { x, y: below });
+            }
+        };
+
+        const hangKeys = (all: { hung: Hung; share: number }[]) =>
+            keys.hang(
+                new Map(all.map(({ hung, share }) => [idOf(hung.index), { ...hung, shown: share }])),
+                KEY_ROPE * cell,
+                (id) => cargo?.isOperating(hungAs(id)?.index ?? 0) ?? false,
+            );
+
+        /** What hangs from the balloon: the pictures of a stop, or whatever they are between two of them. */
+        const drawCargo = (course: number, rig: Rig, probe: Point, pulled: Point) => {
+            const hangers = cargo;
+
+            if (!hangers) return;
+
+            const last = Math.floor(course);
+            const share = turnedAt(course);
+            const end = ropeEnd(knotOf(rig));
+
+            const placed = [last, last + 1].map((stop) => {
+                const y = (pulled.y + end.y - restAt(stop).y) * cell;
+
+                return hungAt(hangers, stop, { x: pulled.x * cell, y });
             });
 
-        /** One rope from the probe to the picture, and on from there to the next one. All of them cover its ends. */
-        const drawRope = (hangers: Cargo, probe: Point, share: number, hung: Hung[]) => {
-            const paintRope = (x: number, y: number, color: string) =>
-                hangers.fill(Math.round(x) * cell, Math.round(y) * cell, cell, cell, color);
+            const [from, to] = placed;
+            const settled = share === 0 ? from : share === 1 ? to : [];
+            const boxes = [share < STILL_THERE ? from : [], share > 1 - STILL_THERE ? to : []].flat();
+            carried.boxes = boxes.map(({ box }) => box);
 
-            let from = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
+            const both = placed.map((hung, i) => ({ hung, share: shownAt(last + i, course) }));
+            drawRopes(hangers, probe, from, to, smooth(share));
 
-            for (const { box, index, rope } of hung) {
-                const x = rope.x / cell - 0.5;
-                const y = Math.floor(rope.top / cell);
-                const to = { x: interpolate(from.x, x, share), y: interpolate(from.y, y, share) };
-                drawTwine(paintRope, from, to);
-                from = { x, y: Math.floor(rope.bottom / cell) - 1 };
+            for (const own of both) drawKeyRopes(hangers, own.hung, own.share);
 
-                if (share < 1 || !hasKey(index)) continue;
+            if (settled.length) {
+                const links = { x: 0, y: 0, width: columns * cell, height: header * cell };
 
-                drawTwine(paintRope, from, { x, y: Math.floor((box.y + box.height) / cell) + KEY_ROPE });
-            }
-        };
-
-        const hangKeys = () =>
-            keys.hang(hungAs, KEY_ROPE * cell, (id) => cargo?.isOperating(hungAs(id)?.index ?? 0) ?? false);
-
-        /** The pictures that hang from the balloon, and those on their way there or just let go. */
-        const drawCargo = (course: number, rig: Rig, probe: Point, pulled: Point) => {
-            if (!cargo) return;
-
-            let nearest: Shown = { share: 0, hung: [] };
-            const all: Hung[] = [];
-
-            for (const stopLoad of loads) {
-                const index = coursePlaces().findIndex(({ el }) => el === stopLoad.stop);
-                const away = awayAt(index, course);
-
-                if (Math.abs(away) === 1) continue;
-
-                const share = clamp01(1 - Math.abs(away) * 2.2);
-                // A picture has the size of its place at the stop, and keeps it on the way there and from there.
-                const end = ropeEnd(knotOf(pathNow()(index)));
-                const moved = { x: pulled.x, y: pulled.y + ropeEnd(knotOf(rig)).y - end.y };
-                const hung = hungBelow(cargo, end, stopLoad, away, moved);
-                all.push(...hung);
-
-                if (share > nearest.share) nearest = { share, hung };
+                for (const own of settled) hangers.draw(own, { clearOf: [...covers, links], pointer });
+            } else if (from.length || to.length) {
+                const hook = { x: (end.x + 0.5 + pulled.x) * cell, y: (end.y + pulled.y) * cell };
+                hangers.turn(from, to, share, hook, pointer);
             }
 
-            carried.boxes = all.flatMap(({ away, box }) => (Math.abs(away) < HALF_THERE ? [box] : []));
-            drawRope(cargo, probe, smooth(nearest.share), nearest.hung);
-
-            const links = { x: 0, y: 0, width: columns * cell, height: header * cell };
-
-            const surroundings = { clearOf: [...covers, links], pointer };
-
-            for (const { index, away, frame } of all) cargo.draw(index, away, frame, surroundings);
-
-            const settled = nearest.share === 1 ? nearest.hung : [];
             operable = settled.filter(({ index }) => hasKey(index));
-            hangKeys();
+            hangKeys(
+                both.flatMap(({ hung, share: seen }) =>
+                    seen ? hung.flatMap((own) => (hasKey(own.index) ? [{ hung: own, share: seen }] : [])) : [],
+                ),
+            );
+
             const pointed = settled.find(({ box }) => pointer && isInside(box, pointer.x, pointer.y));
 
-            if (Math.abs(speed) < TOO_FAST) for (const { index } of settled) cargo.play(index);
+            if (Math.abs(speed) < TOO_FAST) for (const { index } of settled) hangers.play(index);
 
             const linked = pointed ?? (settled.length === 1 && !operable.length ? settled[0] : undefined);
             spot.style.visibility = linked?.href ? 'visible' : 'hidden';
@@ -613,20 +641,25 @@
             return { x, y, radius: Math.round(radius * 1.1) };
         };
 
-        const drawProof = () => {
-            const { top, bottom } = proof.getBoundingClientRect();
-
-            if (bottom < 0 || top > window.innerHeight * 1.5 || proof.hasAttribute('data-set')) return;
+        /** What the balloon has written, as clearly as the rest of its stop can be seen. */
+        const drawProof = (seen: number) => {
+            if (!seen || proof.hasAttribute('data-set')) return;
 
             scraps ??= scrapsFor(proof, wholeBalloon(), cell);
             const lines = [...claimText.getClientRects()];
 
             const paintAround = (x: number, y: number, color: string) =>
-                lines.some((line) => isInside(line, x * cell, y * cell, -line.height * OVERLAP)) ||
-                (y - header) / 8 < bayer(Math.round(x), Math.round(y)) ||
-                paint(x, y, color);
+                lines.some((line) => isInside(line, x * cell, y * cell, -line.height * OVERLAP)) || paint(x, y, color);
 
-            drawScraps(paintAround, scraps, burst.blown, burst.written, (top - scraps.top) / cell);
+            ctx.globalAlpha = seen;
+            drawScraps(
+                paintAround,
+                scraps,
+                burst.blown,
+                burst.written,
+                (proof.getBoundingClientRect().top - scraps.top) / cell,
+            );
+            ctx.globalAlpha = 1;
         };
 
         const climb = (course: number, seconds: number, delta: number) => {
@@ -665,11 +698,11 @@
             }
 
             if (breaking.progress() > 0) {
-                drawProof();
+                drawProof(shownAt(burstStop(), course));
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
                 grabbed.radius = 0;
                 operable = [];
-                hangKeys();
+                hangKeys([]);
 
                 if (burst.blown < 0.3) drawBalloon(body, knot);
 
@@ -754,8 +787,9 @@
                 else breaking.progress(1);
             }
 
-            const hungAt = whole.y + envelopeDrop(whole.radius) + 14 - CANOPY_LINES;
-            const drift = smooth(clamp01((away - 0.45) / 0.55));
+            const opensAt = whole.y + envelopeDrop(whole.radius) + 14 - CANOPY_LINES;
+            // It is out of the way before the words of the next stop form.
+            const drift = smooth(clamp01((away - 0.3) / 0.38));
             const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
             const finalGround = ground + (window.scrollY - maxScroll()) / cell;
             const last = smooth(clamp01(course - burstStop() - 1));
@@ -763,7 +797,7 @@
             const place = interpolate(whole.x, columns * comesDownAt(), drift);
 
             const y = interpolate(
-                interpolate(hungAt, rows * 0.4, drift),
+                interpolate(opensAt, rows * 0.4, drift),
                 finalGround - CANOPY_LINES - PROBE_HEIGHT + 6,
                 last,
             );
@@ -777,7 +811,7 @@
             if (landed) landedAt ??= seconds;
             else if (pose.y < landsAt - 6) landedAt = undefined;
 
-            drawProof();
+            drawProof(shownAt(burstStop(), course));
 
             if (age < SHARD_SECONDS) drawShards(fillBehind, shards, whole, age);
 
@@ -829,15 +863,12 @@
                     continue;
                 }
 
-                const load = loads.find(({ stop }) => stop === el);
+                if (cargo) {
+                    const hung = hungAt(cargo, i, { x: 0, y: away * cell });
+                    drawRopes(cargo, knot, hung, [], 0);
+                    drawKeyRopes(cargo, hung, 1);
 
-                if (cargo && load) {
-                    // The size comes from where the stop rests, not from where the page has scrolled it.
-                    const end = ropeEnd({ x: knot.x, y: knot.y - away });
-                    const hung = hungBelow(cargo, end, load, 0, { x: 0, y: away });
-                    drawRope(cargo, knot, 1, hung);
-
-                    for (const { index, frame } of hung) cargo.draw(index, 0, frame);
+                    for (const placed of hung) cargo.draw(placed);
 
                     operable.push(...hung.filter(({ index }) => hasKey(index)));
                 }
@@ -846,9 +877,9 @@
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
             }
 
-            hangKeys();
+            hangKeys(operable.map((hung) => ({ hung, share: 1 })));
             scraps = undefined;
-            drawProof();
+            drawProof(1);
             landedAt = 0;
             drawField({ x: columns * (isWide() ? 0.8 : 0.72), y: 0 }, ground, 0, 0);
         };
@@ -926,7 +957,7 @@
             if (broken) {
                 spot.style.visibility = 'hidden';
                 operable = [];
-                hangKeys();
+                hangKeys([]);
                 fall(course, seconds, delta);
             } else {
                 climb(course, seconds, delta);
@@ -1082,38 +1113,38 @@
         const bringCargo = async () => {
             const arts = await Promise.all(artImages.map(readArt));
 
-            const largest = (images: HTMLImageElement[], side: 'width' | 'height') =>
-                Math.max(...images.map((image) => arts[indexOf(image)][side]));
+            /** The pictures of the projects share one size of pixel, except where several of them hang at one stop. */
+            const fitting = (index: number, own: Art) => {
+                const load = loads.find(({ indices }) => indices.includes(index));
 
-            /** The pictures of the projects share one size of pixel, wherever as many of them hang side by side. */
-            const fitting = (image: HTMLImageElement, own: Art) => {
-                const load = loads.find(({ images }) => images.includes(image));
+                if (!load || load.isJob || load.indices.length > 1) return own;
 
-                if (!load || load.isJob) return own;
+                const alike = loads.flatMap(({ indices, isJob }) => (isJob || indices.length > 1 ? [] : indices));
 
-                const alike = loads.flatMap(({ images, isJob }) =>
-                    !isJob && images.length === load.images.length ? images : [],
-                );
-
-                return { width: largest(alike, 'width'), height: largest(alike, 'height') };
+                return {
+                    width: Math.max(...alike.map((i) => arts[i].width)),
+                    height: Math.max(...alike.map((i) => arts[i].height)),
+                };
             };
 
             const cast = artImages.map((image, i) => {
                 const id = image.dataset.cargoArt ?? '';
                 const isJob = image.closest('[data-job]') !== null;
-                const art = isJob ? shaded(arts[i]) : arts[i];
+                const drawing = isJob ? shaded(arts[i]) : arts[i];
+                const art = restOf(id, drawing);
 
                 return {
                     art,
-                    act: actFor(id, art),
+                    act: actFor(id, drawing),
                     operation: operationFor(id, art, still),
                     played: still,
-                    fromStars: !isJob,
-                    fits: fitting(image, art),
+                    fits: fitting(i, art),
                 };
             });
 
             cargo = createCargo(hold, cast);
+            frames.clear();
+            rests.clear();
             document.documentElement.toggleAttribute('data-carried', cargo !== undefined);
             shown = '';
         };

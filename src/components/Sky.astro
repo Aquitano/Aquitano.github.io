@@ -18,7 +18,7 @@
 
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { courseAt, coursePlaces, grownAt, measureCourse, thinnedAt } from '../lib/course';
+    import { courseAt, coursePlaces, grownAt, measureCourse, shownAt, thinnedAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import { fallenBy } from '../lib/loose';
@@ -69,6 +69,9 @@
     const DISSOLVES = 0.3;
 
     const COMES_BACK = 0.12;
+
+    /** How far the wind has a heading apart that is only just there. */
+    const LOOSE = 0.95;
 
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
@@ -258,20 +261,24 @@
             return headings.flatMap((heading) => {
                 if (!still && [greeting, tagline, sentence].includes(heading)) return [];
 
-                const { top, bottom, height } = heading.el.getBoundingClientRect();
+                const { top, bottom } = heading.el.getBoundingClientRect();
 
                 if (bottom <= 0 || top >= window.innerHeight) return [];
 
-                // Further down the page the words blow together as they come up, and apart again one by one at the header.
-                const middle = (top + height / 2) / window.innerHeight;
-                const comes = apex && !still ? 0.95 * clamp01((middle - 0.62) / 0.4) : 0;
+                // On the flight a heading blows together and apart as a whole, with the text of its stop.
+                if (apex) {
+                    const stop = coursePlaces().findIndex(({ el }) => el.contains(heading.el));
+                    const whole = still ? 1 : shownAt(stop, course);
+
+                    return whole ? [spell(heading, () => LOOSE * (1 - smooth(whole)))] : [];
+                }
+
+                // On other pages the words blow apart one by one as they reach the header.
                 const scrolls = Math.min(window.scrollY, maxScroll() - window.scrollY);
                 const goes = still ? 0 : clamp01(scrolls / STAYS_WHOLE);
 
                 return [
-                    spell(heading, ({ y, size }) =>
-                        Math.max(comes, goes * shareOf(TAKEN, ((top - header) / cell + y) / size + CAPS)),
-                    ),
+                    spell(heading, ({ y, size }) => goes * shareOf(TAKEN, ((top - header) / cell + y) / size + CAPS)),
                 ];
             });
         };

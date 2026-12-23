@@ -9,14 +9,10 @@
         display: none;
         position: fixed;
         bottom: calc(4 * var(--cell));
-        left: var(--gutter, 3rem);
+        left: var(--gutter);
         z-index: 20;
-        max-width: calc(100vw - 2.5rem);
+        max-width: calc(100vw - 2 * var(--gutter));
         visibility: hidden;
-        translate: 0 calc(100% + 4 * var(--cell));
-        transition:
-            translate 300ms steps(9),
-            visibility 0s 300ms;
     }
 
     @media (scripting: enabled) and (min-height: 38.01rem) {
@@ -25,18 +21,9 @@
         }
     }
 
-    /* A page that is on its way somewhere passes stops without stopping, and then there is nothing to point at. */
-    .next[data-shown] {
-        visibility: visible;
-        translate: none;
-        transition:
-            translate 420ms steps(12) 120ms,
-            visibility 0s 120ms;
-    }
-
-    @media (max-width: 1023px) and (orientation: portrait) {
+    @media (orientation: portrait) {
         .next {
-            right: 1.25rem;
+            right: var(--gutter);
             left: auto;
         }
     }
@@ -46,57 +33,61 @@
     .next:active::after {
         translate: 0 var(--cell);
     }
-
-    @media (prefers-reduced-motion: reduce) {
-        .next,
-        .next[data-shown] {
-            transition: none;
-        }
-    }
 </style>
 
 <script>
-    import { courseAt, coursePlaces } from '../lib/course';
+    import { courseAt, coursePlaces, shownAt } from '../lib/course';
     import { gsap } from '../lib/gsap';
 
-    /**
-     * How far the page can be from a stop while its sign shows, as a share of the way between two stops. Before the stop
-     * its text can still be on the way up through the place where the sign hangs.
-     */
-    const RESTS = { from: -0.02, to: 0.26 };
+    /** The first two stops have a sign in the meadow, and a sentence that fills the screen. */
+    const FIRST = 2;
 
     const sign = document.querySelector<HTMLAnchorElement>('[data-next-stop]');
 
     const name = document.querySelector<HTMLElement>('[data-next-name]');
 
     if (sign && name) {
-        let shown = '';
+        let named = -1;
+        let raised = '';
+        let fitted = '';
 
-        gsap.ticker.add(() => {
-            const course = courseAt(window.scrollY);
-            const here = Math.round(course);
-            const place = coursePlaces().at(here);
-            const next = coursePlaces().at(here + 1);
-            // The first two stops have a sign in the meadow, and a sentence that fills the screen.
-            const away = course - here;
-            const rests = here > 1 && next !== undefined && away > RESTS.from && away < RESTS.to;
-            const key = rests ? (place?.el.id ?? '') : '';
+        /** Three projects share one stop, and their names are too long for the sign of a phone. */
+        const fit = () => {
+            const width = `${named} ${window.innerWidth} ${window.innerHeight}`;
 
-            if (key === shown) return;
+            if (width === fitted) return;
 
-            shown = key;
-            sign.toggleAttribute('data-shown', rests);
-
-            if (!rests) return;
-
-            name.textContent = next.label;
+            fitted = width;
             name.style.removeProperty('--size');
             const fits = name.clientWidth / name.scrollWidth;
 
-            // Three projects share one stop, and their names are too long for the sign of a phone.
             if (fits < 1) name.style.setProperty('--size', `round(down, ${fits} * var(--dot), 0.05px)`);
+        };
 
-            sign.setAttribute('href', `#${next.el.id}`);
+        gsap.ticker.add(() => {
+            const course = courseAt(window.scrollY);
+            const here = Math.max(0, Math.round(course));
+            const next = coursePlaces().at(here + 1);
+            const shown = here < FIRST || !next ? 0 : shownAt(here, course);
+            const state = `${here} ${shown.toFixed(3)} ${window.innerWidth} ${window.innerHeight}`;
+
+            if (state === raised) return;
+
+            raised = state;
+            sign.style.visibility = shown ? 'visible' : '';
+            // It comes up from below the screen, cell by cell, with the text that it belongs to.
+            sign.style.translate =
+                shown < 1 ? `0 round(${(1 - shown).toFixed(3)} * (100% + 4 * var(--cell)), var(--cell))` : '';
+
+            if (!shown || !next) return;
+
+            if (named !== here) {
+                named = here;
+                name.textContent = next.label;
+                sign.setAttribute('href', `#${next.el.id}`);
+            }
+
+            fit();
         });
     }
 </script>

@@ -13,6 +13,17 @@ export const INK = 'rgb(250 246 236)';
 /** The one colour in a job's number that stands for what changed: `--accent`, as `readArt` reports it. */
 export const CHANGED = 'rgb(255 138 76)';
 
+const isSame = (pixel: Pixel, other: Pixel | undefined) => pixel.x === other?.x && pixel.y === other.y;
+
+/** What is left of a drawing while nothing happens: the lines that itestra got rid of are only part of the act. */
+export const restOf = (id: string, art: Art): Art => {
+    if (id !== 'itestra') return art;
+
+    const pixels = art.pixels.filter(({ color }) => color !== CHANGED);
+
+    return { ...art, pixels, height: Math.max(...pixels.map(({ y }) => y)) + 1 };
+};
+
 /** 77% of the events: the ones that used to be lost rain into their part of the number, which lights up under them. */
 const recover = (): Act => (pixel, share) => {
     if (pixel.color !== CHANGED) return [pixel];
@@ -24,13 +35,27 @@ const recover = (): Act => (pixel, share) => {
     return fallen < 1 ? [pixel, { ...pixel, y: pixel.y - (1 - fallen ** 2) * 26 }] : [{ ...pixel, color: INK }];
 };
 
-/** 40% of the lines: they drop out from under the number. */
-const shed = (): Act => (pixel, share) => {
-    if (pixel.color !== CHANGED) return [pixel];
+/** 40% of the lines: they come out from under the number, and then they drop. */
+const shed = ({ pixels }: Art): Act => {
+    const lines = pixels.filter(({ color }) => color === CHANGED);
+    const top = Math.min(...lines.map(({ y }) => y));
+    const first = pixels.find(({ color }) => color !== CHANGED);
 
-    const own = Math.max(0, share * 1.5 - 0.3 - Math.abs(pixel.x) * 0.012);
+    return (pixel, share) => {
+        if (!isSame(pixel, first) || share === 0 || share === 1) return [pixel];
 
-    return share < 1 ? [{ ...pixel, y: pixel.y + own * own * 60, x: pixel.x * (1 + own * 0.25) }] : [];
+        const out = 1 - (1 - Math.min(1, share / 0.22)) ** 3;
+
+        // With the first pixel, so that they are behind all others.
+        return [
+            pixel,
+            ...lines.map(({ x, y, color }) => {
+                const own = Math.max(0, share * 1.5 - 0.5 - Math.abs(x) * 0.012);
+
+                return { x: x * (1 + own * 0.25), y: y - (1 - out) * (y - top + 2) + own * own * 90, color };
+            }),
+        ];
+    };
 };
 
 /** 150 pixels are counted from left to right, one for each millisecond. */
