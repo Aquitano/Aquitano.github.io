@@ -58,6 +58,38 @@ const RISES = 0.9;
 /** The round they fly, in pixels of the town's drawing. It leads around the towers and stays below the tagline. */
 const CIRCLE = { x: 515, y: 46, across: 44, high: 7 };
 
+/** The middle of the upper edge of every letter of a heading, in CSS pixels. */
+const topsOf = (heading: HTMLElement) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const tops: Point[] = [];
+
+    if (!ctx) return tops;
+
+    const { fontFamily, fontSize, fontWeight } = getComputedStyle(heading);
+    ctx.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+
+    while (texts.nextNode()) {
+        const node = texts.currentNode;
+
+        if (!(node instanceof Text)) continue;
+
+        for (const [i, char] of Array.from(node.data).entries()) {
+            if (!/\p{L}/u.test(char)) continue;
+
+            range.setStart(node, i);
+            range.setEnd(node, i + 1);
+            const { left, right, top, bottom } = range.getBoundingClientRect();
+            const { actualBoundingBoxAscent, fontBoundingBoxAscent, fontBoundingBoxDescent } = ctx.measureText(char);
+            const baseline = (top + bottom + fontBoundingBoxAscent - fontBoundingBoxDescent) / 2;
+            tops.push({ x: (left + right) / 2, y: baseline - actualBoundingBoxAscent });
+        }
+    }
+
+    return tops;
+};
+
 const { clamp, interpolate } = gsap.utils;
 
 const smooth = gsap.parseEase('sine.inOut');
@@ -81,16 +113,25 @@ const cornerOf = (element: HTMLElement, cell: number) => {
 
 /**
  * A flock on the cathedral and on the sign in the meadow. All of it flies up when somebody comes too close, and settles
- * again once it is left alone.
+ * again once it is left alone. While nobody looks some of them move to the letters of `greeting`.
  */
-export function createPigeons(town: HTMLElement, sign: HTMLElement) {
+export function createPigeons(town: HTMLElement, sign: HTMLElement, greeting: HTMLElement) {
     let flewAt = -Infinity;
+    /** Places on the letters for the first few of them, until they have flown home from there. */
+    let letters: Point[] = [];
 
-    const perches = (cell: number) =>
+    const homes = (cell: number) =>
         [
             { from: cornerOf(town, cell), places: ON_THE_ROOF },
             { from: cornerOf(sign, cell), places: ON_THE_SIGN },
         ].flatMap(({ from, places }) => places.map(({ x, y }) => ({ x: from.x + x, y: from.y + y })));
+
+    const perches = (cell: number) =>
+        homes(cell).map((home, i) => {
+            const letter = letters.at(i);
+
+            return letter ? { x: Math.round(letter.x / cell), y: Math.round(letter.y / cell) } : home;
+        });
 
     /** Whether a place in CSS pixels is so close to one of them that they do not stay. */
     const isClose = (at: Point, cell: number) =>
@@ -100,7 +141,15 @@ export function createPigeons(town: HTMLElement, sign: HTMLElement) {
         if (seconds - flewAt > AWAY) flewAt = seconds;
     };
 
+    const moveToLetters = () => {
+        flewAt = -Infinity;
+        letters = topsOf(greeting);
+    };
+
     const draw = (paint: Paint, cell: number, seconds: number, pointer: Point | undefined) => {
+        // Halfway through the outing all of them are up in the air, and from there they fly home.
+        if (seconds - flewAt > AWAY / 2 && seconds - flewAt < AWAY) letters = [];
+
         if (pointer && isClose(pointer, cell)) {
             startle(seconds);
 
@@ -133,7 +182,7 @@ export function createPigeons(town: HTMLElement, sign: HTMLElement) {
         }
     };
 
-    return { draw, startle, isClose };
+    return { draw, startle, isClose, moveToLetters };
 }
 
 /** A pigeon seen from close by, with its wings up, level and down. Its paper has the colour of a marked text. */

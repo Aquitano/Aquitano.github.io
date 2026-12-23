@@ -155,6 +155,9 @@
     /** How far the balloon has gone when the launch startles the pigeons, and when their roof is out of sight. */
     const PIGEONS = { flyAt: 0.03, until: 0.9 };
 
+    /** Milliseconds that somebody has to be in another tab before the pigeons use it. */
+    const MOVES_AFTER = 3000;
+
     const STEP = 1 / 120;
 
     /** How long and how far a finger can be on the balloon without dragging it, and how fast its tap sends it off. */
@@ -217,6 +220,8 @@
 
     const cueSign = document.querySelector<HTMLElement>('[data-cue-sign]');
 
+    const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
+
     const apex = document.querySelector<HTMLElement>('[data-apex]');
 
     const claim = document.querySelector<HTMLElement>('[data-claim]');
@@ -235,7 +240,7 @@
         const smooth = gsap.parseEase('sine.inOut');
         const shards = makeShards(150);
         const hang = createPendulum();
-        const pigeons = town && cueSign ? createPigeons(town, cueSign) : undefined;
+        const pigeons = town && cueSign && greeting ? createPigeons(town, cueSign, greeting) : undefined;
         const carrier = createCarrier();
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
@@ -1056,6 +1061,15 @@
 
             const { left, top, width } = selection.getRangeAt(0).getBoundingClientRect();
             carrier.send({ x: (left + width / 2) / cell, y: top / cell }, gsap.ticker.time);
+        });
+
+        let leftAt = Infinity;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                leftAt = Date.now();
+            } else if (Date.now() - leftAt > MOVES_AFTER && courseAt(window.scrollY) < PIGEONS.flyAt) {
+                pigeons?.moveToLetters();
+            }
         });
 
         const bringCargo = async () => {
