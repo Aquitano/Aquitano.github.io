@@ -212,8 +212,8 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 @layer base {
     /* Sections that only receive focus from jump shortcuts (tabindex="-1") don't get a ring. */
     :where(a, button, [tabindex]:not([tabindex='-1'])):focus-visible {
-        outline: 2px solid var(--fg);
-        outline-offset: 4px;
+        outline: var(--dot) solid var(--fg);
+        outline-offset: calc(2 * var(--dot));
     }
 
     :where([tabindex='-1']):focus-visible {
