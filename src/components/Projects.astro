@@ -1,5 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
+import OperateKey from './OperateKey.astro';
 import { pixelArtFor } from '../lib/pixelArt';
 import { opensNewTab } from '../lib/links';
 import { projectStops } from '../lib/projectStops';
@@ -82,6 +83,9 @@ const SCREENS = { own: 1.2, shared: 1 };
                         );
                     })}
                 </div>
+                {projects.map(({ id }) => (
+                    <OperateKey id={id} />
+                ))}
             </article>
         );
     })}

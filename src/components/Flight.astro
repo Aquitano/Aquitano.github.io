@@ -435,11 +435,14 @@
 
         const hungAs = (id: string) => operable.find(({ index }) => idOf(index) === id);
 
-        const keys = createKeys((id, at) => {
-            const hung = hungAs(id);
+        const keys = createKeys(
+            (id, at) => {
+                const hung = hungAs(id);
 
-            if (hung) cargo?.operate(hung.index, hung.frame, at);
-        });
+                if (hung) cargo?.operate(hung.index, hung.frame, at);
+            },
+            (id) => cargo?.sweeps(hungAs(id)?.index ?? 0) ?? false,
+        );
 
         const hasKey = (index: number) => keys.ids.includes(idOf(index));
 

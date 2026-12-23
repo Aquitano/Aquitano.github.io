@@ -14,6 +14,8 @@ export type Operation = {
     /** What the picture draws for one of its pixels, like an `Act`. */
     show: (pixel: Pixel, now: number) => Pixel[];
     isBusy: (now: number) => boolean;
+    /** Whoever drags across the picture does it all along the way. */
+    sweeps?: boolean;
 };
 
 /** `calm` leaves out everything that flies, for visitors who have asked for less motion. */
@@ -253,10 +255,80 @@ const spoil: Operate = (art, calm) => {
     };
 };
 
+/** The logo is six tiles wide and six tall, and a tile takes nine pixels with the gap beside it. */
+const TILE = 9;
+
+/** How long the tiles stay away after the last hit, how one after the other comes back, and the look at all of them after that. */
+const RESTORE = { waits: 0.8, each: 0.08, flies: 0.4, compares: 0.6, lost: 5 };
+
+/** Tiles that somebody has knocked out come back to exactly where they were, and then every tile is compared. */
+const restore: Operate = (art, calm) => {
+    const tileOf = ({ x, y }: Place) => Math.floor(y / TILE) * 6 + Math.floor((x + art.width / 2) / TILE);
+
+    const tiles = [...new Set(art.pixels.map(tileOf))];
+    const gone = new Map<number, { left: number; back: number }>();
+    let whole = -Infinity;
+
+    const isIn = (tile: number, now: number) => now >= (gone.get(tile)?.back ?? -Infinity) + RESTORE.flies;
+
+    return {
+        sweeps: true,
+        press: (now, at) => {
+            const there = tiles.filter((tile) => isIn(tile, now));
+
+            const hit = at
+                ? there.filter((tile) => tile === tileOf(at))
+                : gsap.utils.shuffle([...there]).slice(0, RESTORE.lost);
+
+            if (!hit.length) return;
+
+            for (const tile of hit) gone.set(tile, { left: now, back: Infinity });
+
+            const missing = tiles.filter((tile) => (gone.get(tile)?.back ?? -Infinity) > now);
+
+            for (const [i, tile] of missing.entries()) {
+                const { left } = gone.get(tile) ?? { left: now };
+                gone.set(tile, { left, back: now + RESTORE.waits + i * RESTORE.each });
+            }
+
+            whole = now + RESTORE.waits + (missing.length - 1) * RESTORE.each + RESTORE.flies;
+        },
+        isBusy: (now) => now < whole + RESTORE.compares,
+        show: (pixel, now) => {
+            const tile = tileOf(pixel);
+            const times = gone.get(tile);
+            const compared = ((now - whole) / RESTORE.compares) * 1.15 - tile / 36;
+
+            if (compared > 0 && compared < 0.15 && now < whole + RESTORE.compares) return [{ ...pixel, color: INK }];
+
+            if (!times || isIn(tile, now)) return [pixel];
+
+            const back = (now - times.back) / RESTORE.flies;
+
+            if (calm) return back > 0 ? [pixel] : [];
+
+            const side = chanceOf({ x: tile, y: times.left % 7 }) - 0.5;
+
+            if (back > 0) {
+                const away = (1 - back) ** 2;
+
+                return [{ x: pixel.x + side * away * 40, y: pixel.y - away * 46, color: pixel.color }];
+            }
+
+            const age = now - times.left;
+
+            if (age > 0.75) return [];
+
+            return [{ ...pixel, x: pixel.x + side * age * 60, y: pixel.y + age * -18 + age ** 2 * 150 }];
+        },
+    };
+};
+
 const OPERATIONS = new Map([
     ['cloudflare', outage],
     ['check24', queue],
     ['4process', spoil],
+    ['aqt-sync', restore],
 ]);
 
 /** What a visitor can do with a job's number or a project's picture, where there is something to do. */

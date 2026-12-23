@@ -102,6 +102,7 @@ export const operations = {
     },
     check24: { does: 'Send a request', says: 'Send another', ends: 'Answered. The other call waits in the queue.' },
     '4process': { does: 'Add wrong edits', says: 'Checking', ends: 'All wrong edits are out.' },
+    'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'Every tile is back.' },
 };
 
 export const isOperable = (id: string): id is keyof typeof operations => id in operations;

@@ -247,6 +247,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         },
         isActing: () => pictures.some((_, index) => isActing(index)),
         isOperating,
+        sweeps: (index: number) => pictures[index].operation?.sweeps ?? false,
         /** Does with a picture what there is to do with it, at a place on the screen if somebody has pointed at one. */
         operate: (index: number, frame: Frame, at?: { x: number; y: number }) => {
             const { size, left, top } = cornerIn(frame, index);

@@ -8,7 +8,7 @@ type Hangs = { box: Box; rope: { x: number } };
 type Does = (id: string, at?: Point) => void;
 
 /** The keys that hang below the pictures and the area over each picture, which does the same. */
-export function createKeys(does: Does) {
+export function createKeys(does: Does, sweeps: (id: string) => boolean) {
     const keys = [...document.querySelectorAll<HTMLElement>('[data-operate]')].map((el) => ({
         el,
         id: el.dataset.operate ?? '',
@@ -23,6 +23,11 @@ export function createKeys(does: Does) {
         el.addEventListener('click', ({ clientX: x, clientY: y, detail, target }) =>
             does(id, detail && !isOnKey(target) ? { x, y } : undefined),
         );
+
+        // Only a mouse, because a finger that moves scrolls the page.
+        el.addEventListener('pointermove', ({ buttons, clientX: x, clientY: y, pointerType, target }) => {
+            if (buttons && pointerType === 'mouse' && sweeps(id) && !isOnKey(target)) does(id, { x, y });
+        });
     }
 
     return {
