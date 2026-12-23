@@ -41,10 +41,10 @@
         }
     }
 
-    @media (hover: hover) and (pointer: fine) {
-        .next:hover .sign {
-            filter: brightness(1.12);
-        }
+    /* The cloud gives way under a sign that somebody presses. */
+    .next:active::before,
+    .next:active::after {
+        translate: 0 var(--cell);
     }
 
     @media (prefers-reduced-motion: reduce) {

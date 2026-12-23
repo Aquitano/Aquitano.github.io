@@ -275,6 +275,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         --board: var(--cell);
         --end: calc(3 * var(--board));
         --tip: calc(9 * var(--board));
+        --off: 1;
         display: inline-block;
         max-width: 100%;
         height: calc(15 * var(--board));
@@ -286,12 +287,37 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         border-image: url('../assets/pixel/sign.svg') 0 9 0 3 fill / 0 var(--tip) 0 var(--end);
         color: #2c1c08;
         white-space: nowrap;
-        filter: drop-shadow(calc(-1 * var(--board)) var(--board) 0 rgb(8 14 60 / 0.4));
+        filter: brightness(var(--lit, 1))
+            drop-shadow(calc(-1 * var(--off) * var(--board)) calc(var(--off) * var(--board)) 0 rgb(8 14 60 / 0.4));
+        translate: calc(var(--points, 0) * var(--board)) 0;
     }
 
     .sign-plain {
         border-width: 0 var(--end);
         border-image: url('../assets/pixel/sign-plain.svg') 0 3 fill / 0 var(--end);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        :is(a, button):hover > .sign {
+            --lit: 1.12;
+        }
+
+        /* It points a little harder. */
+        :is(a, button):hover > .sign:not(.sign-plain) {
+            --points: 2;
+        }
+    }
+
+    /* Pressed down into its own shade */
+    :is(a, button):active > .sign {
+        --off: 0;
+        translate: calc(-1 * var(--board)) var(--board);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        :is(a, button):not(:active) > .sign {
+            transition: translate 120ms steps(2);
+        }
     }
 
     /* A sign on its post, which stands in whatever `--stands-in` draws. */

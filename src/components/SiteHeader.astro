@@ -163,10 +163,10 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         text-shadow: none;
     }
 
-    @media (hover: hover) and (pointer: fine) {
-        .menu-sign:hover {
-            filter: brightness(1.12) drop-shadow(calc(-1 * var(--board)) var(--board) 0 rgb(8 14 60 / 0.4));
-        }
+    /* It stays pressed for as long as the menu is open. */
+    :global(body:has(#menu:popover-open)) .menu-sign {
+        --off: 0;
+        translate: calc(-1 * var(--board)) var(--board);
     }
 
     @media (max-width: 48rem) {
