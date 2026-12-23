@@ -96,14 +96,18 @@ export const cue = 'Scroll to launch';
 /** What the keys below the pictures say: what a visitor can do, what is going on then, and how it ends, which is only read aloud. */
 export const operations = {
     cloudflare: {
-        does: 'Turn compaction off',
+        does: 'Try without compaction',
         says: 'Without compaction',
-        ends: '51% without compaction, 77% with it.',
+        ends: 'In outage tests, the pipeline kept 51% of events without compaction and 77% with it.',
     },
-    check24: { does: 'Send a request', says: 'Send another', ends: 'Answered. The other call waits in the queue.' },
-    '4process': { does: 'Add wrong edits', says: 'Checking', ends: 'All wrong edits are out.' },
-    'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'Every tile is back.' },
-    'frontiers-to-space': { does: 'Drag along the flight' },
+    check24: {
+        does: 'Send a request',
+        says: 'Send another',
+        ends: 'The first response came before the queued provider call ran.',
+    },
+    '4process': { does: 'Add wrong edits', says: 'Checking', ends: 'The check caught the wrong edits.' },
+    'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'The restored logo matches the original.' },
+    'frontiers-to-space': { does: 'Drag across the chart' },
 };
 
 export const isOperable = (id: string): id is keyof typeof operations => id in operations;
