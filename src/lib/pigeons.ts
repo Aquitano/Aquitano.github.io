@@ -37,6 +37,12 @@ const COLORS = new Map([
     ['g', '#a9b8de'],
     ['d', '#56638f'],
     ['o', '#ff9d5c'],
+    ['b', '#8d9dcb'],
+    ['l', '#d5def6'],
+    ['n', '#58b09a'],
+    ['e', '#1b2140'],
+    ['p', '#ff8a4c'],
+    ['k', '#6b2c12'],
 ]);
 
 /** Cells from the pointer to a pigeon at which all of them fly up. */
@@ -128,4 +134,92 @@ export function createPigeons(town: HTMLElement, sign: HTMLElement) {
     };
 
     return { draw, startle, isClose };
+}
+
+/** A pigeon seen from close by, with its wings up, level and down. Its paper has the colour of a marked text. */
+const CARRIER = {
+    wings: [
+        [
+            '.......dll...........',
+            '.......dlll..........',
+            '........dllll........',
+            '........dlllll..ll...',
+            '.........dlllllbbeb..',
+            '..........lllllbnnbo.',
+            'dd.bbbbbbbllllbnnn...',
+            'ddbbbbbbbbllbbbnb....',
+            '.dbbbwwwwwwwwwbb.....',
+            '....bwwwwwwwwb.......',
+            '......bwwwwb.........',
+        ],
+        [
+            '',
+            '',
+            '',
+            '................ll...',
+            '...............bbeb..',
+            '.....llllllll..bnnbo.',
+            'dd.bblllllllllbnnn...',
+            'ddbbbbllllllbbbnb....',
+            '.dbbbwwwwwwwwwbb.....',
+            '....bwwwwwwwwb.......',
+            '......bwwwwb.........',
+        ],
+        [
+            '',
+            '',
+            '',
+            '................ll...',
+            '...............bbeb..',
+            '...............bnnbo.',
+            'dd.bbbbbbbbbbbbnnn...',
+            'ddbbbbllllllbbbnb....',
+            '.dbbbwllllllwwbb.....',
+            '....bwwlllllwb.......',
+            '......blllll.........',
+            '.......dlll..........',
+            '.......dll...........',
+        ],
+    ],
+    paper: ['pppppppp', 'pkkkkkkp', 'pppppppp', 'pkkkkppp', 'pppppppp'],
+    /** From the corner of the bird to that of the paper in its feet. */
+    holds: { x: 6, y: 12 },
+};
+
+/** Seconds until the pigeon is there, until it is out of sight again, and how far it stays above the text, in cells. */
+const TRIP = { comes: 1, goes: 2.8, above: 18 };
+
+/** A pigeon that comes for a copied text and carries it away on a piece of paper. */
+export function createCarrier() {
+    let sent = { at: -Infinity, x: 0, y: 0 };
+
+    const isOut = (seconds: number) => seconds - sent.at < TRIP.goes;
+
+    return {
+        isOut,
+        /** `from` is the middle of the upper edge of the text, in cells. */
+        send: (from: Point, seconds: number) => {
+            if (!isOut(seconds)) sent = { at: seconds, x: Math.round(from.x), y: Math.round(from.y) };
+        },
+        draw: (paint: Paint, columns: number, seconds: number) => {
+            if (!isOut(seconds)) return;
+
+            const age = seconds - sent.at;
+            const comes = clamp(0, 1, age / TRIP.comes);
+            const goes = clamp(0, 1, (age - TRIP.comes) / (TRIP.goes - TRIP.comes));
+
+            const { wings, paper, holds } = CARRIER;
+
+            const at = {
+                x: interpolate(-24, sent.x - 10, comes) + goes ** 1.4 * (columns - sent.x + 34),
+                y: sent.y - TRIP.above - (1 - comes) ** 2 * 26 - goes ** 1.6 * 50,
+            };
+
+            // The paper gets up from the text and waits until the pigeon has it.
+            const lying = { x: sent.x - 4, y: sent.y - smooth(comes) * (TRIP.above - holds.y) };
+            const place = goes > 0 ? { x: at.x + holds.x, y: at.y + holds.y } : lying;
+            drawBird(paint, paper, place.x, place.y);
+            drawBird(paint, wings[[0, 1, 2, 1][Math.floor(seconds * 12) % 4]], at.x, at.y);
+        },
+    };
 }

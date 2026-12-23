@@ -101,7 +101,7 @@
     import { operationFor } from '../lib/operations';
     import { letTextsPass } from '../lib/passing';
     import { createPendulum } from '../lib/pendulum';
-    import { createPigeons } from '../lib/pigeons';
+    import { createCarrier, createPigeons } from '../lib/pigeons';
     import { carried, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
@@ -236,6 +236,7 @@
         const shards = makeShards(150);
         const hang = createPendulum();
         const pigeons = town && cueSign ? createPigeons(town, cueSign) : undefined;
+        const carrier = createCarrier();
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         /** The same for what hangs below it. */
@@ -867,7 +868,8 @@
                 breaking.isActive() ||
                 skywriter?.isFlying(seconds) ||
                 seconds - partyAt < 4 ||
-                seconds - popped.at < SHARD_SECONDS;
+                seconds - popped.at < SHARD_SECONDS ||
+                carrier.isOut(seconds);
 
             const key = `${window.scrollY} ${lively ? seconds : time}`;
 
@@ -924,6 +926,7 @@
                 climb(course, seconds, delta);
             }
 
+            carrier.draw(paint, columns, seconds);
             dim();
 
             const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
@@ -1044,6 +1047,15 @@
         document.documentElement.addEventListener('pointerleave', () => (pointer = undefined));
         window.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => {
             if (pigeons?.isClose({ x, y }, cell)) pigeons.startle(gsap.ticker.time);
+        });
+
+        document.addEventListener('copy', () => {
+            const selection = getSelection();
+
+            if (still || !selection || selection.isCollapsed) return;
+
+            const { left, top, width } = selection.getRangeAt(0).getBoundingClientRect();
+            carrier.send({ x: (left + width / 2) / cell, y: top / cell }, gsap.ticker.time);
         });
 
         const bringCargo = async () => {
