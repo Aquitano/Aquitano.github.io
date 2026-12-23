@@ -25,6 +25,7 @@
     import { carried, forgetBoxes, textBoxes, type Box } from '../lib/quiet';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
+    import { maxScroll } from '../lib/stops';
     import { hangBefore, sunlight } from '../lib/sun';
     import { growTo } from '../lib/tagline';
 
@@ -75,7 +76,10 @@
     /** How far from the header the top of a word is when the wind begins to take it and when it is gone, in font sizes. */
     const TAKEN = { from: 0.2, to: -0.12 };
 
-    /** Pixels of scrolling after which that can happen. At the top of a page a heading can stand right below the header. */
+    /**
+     * Pixels from the top and from the end of a page within which that does not happen. There a heading can come to rest
+     * right below the header.
+     */
     const STAYS_WHOLE = 80;
 
     const root = document.documentElement;
@@ -261,7 +265,8 @@
                 // Further down the page the words blow together as they come up, and apart again one by one at the header.
                 const middle = (top + height / 2) / window.innerHeight;
                 const comes = apex && !still ? 0.95 * clamp01((middle - 0.62) / 0.4) : 0;
-                const goes = still ? 0 : clamp01(window.scrollY / STAYS_WHOLE);
+                const scrolls = Math.min(window.scrollY, maxScroll() - window.scrollY);
+                const goes = still ? 0 : clamp01(scrolls / STAYS_WHOLE);
 
                 return [
                     spell(heading, ({ y, size }) =>

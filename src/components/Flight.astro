@@ -162,6 +162,9 @@
     /** The line that the parachute comes down on, right of the texts, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.84);
 
+    /** Cells between the parachute and the address at which the wind begins to carry it around that, and the room it keeps. */
+    const EVADES = { within: 20, room: 7 };
+
     /** Cells per second that the crew runs, and where each of them stops beside the probe. */
     const RUN = 42;
 
@@ -201,6 +204,9 @@
     const proof = document.querySelector<HTMLElement>('[data-proof]');
 
     const field = document.querySelector<HTMLElement>('[data-field]');
+
+    /** The address on the hill, and the icon behind it. */
+    const address = [...document.querySelectorAll('[data-copy-email], [data-copy-email] svg')];
 
     if (canvas && hold && axis && spot && grip && ctx && meadow && apex && claim && proof && field) {
         const still = prefersReducedMotion();
@@ -642,6 +648,18 @@
             if (landed && !still) drawConfetti(paint, probe.x, ground, seconds - partyAt);
         };
 
+        /** How many cells to the right a parachute at this place has to be, so that nobody reads the address through it. */
+        const aroundAddress = ({ x, y }: Point) => {
+            const boxes = address.map((part) => part.getBoundingClientRect());
+            const top = Math.min(...boxes.map((box) => box.top)) / cell;
+            const bottom = Math.max(...boxes.map((box) => box.bottom)) / cell;
+            const right = Math.max(...boxes.map((box) => box.right)) / cell;
+            const apart = Math.max(0, top - y - CANOPY_LINES - PROBE_HEIGHT, y - CANOPY_RADIUS - bottom);
+            const aside = Math.max(0, right + EVADES.room + CANOPY_RADIUS - x);
+
+            return aside * smooth(clamp01(1 - apart / EVADES.within));
+        };
+
         const fall = (course: number, seconds: number, delta: number) => {
             const stops = coursePlaces();
             const began = scrollAt(flight.burst);
@@ -663,17 +681,14 @@
             const last = smooth(clamp01(course - burstStop() - 1));
 
             const place = interpolate(whole.x, columns * comesDownAt(), drift);
-            // The address takes the full width of a phone, so the wind carries the parachute around it.
-            const passing = isWide() ? 0 : Math.sin(clamp01((course - burstStop() - 1.1) / 0.84) * Math.PI);
 
-            const pose = {
-                x: place + passing * columns * 0.36,
-                y: interpolate(
-                    interpolate(hungAt, rows * 0.4, drift),
-                    finalGround - CANOPY_LINES - PROBE_HEIGHT + 6,
-                    last,
-                ),
-            };
+            const y = interpolate(
+                interpolate(hungAt, rows * 0.4, drift),
+                finalGround - CANOPY_LINES - PROBE_HEIGHT + 6,
+                last,
+            );
+
+            const pose = { x: place + aroundAddress({ x: place, y }), y };
 
             const age = seconds - burstAt;
             const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;

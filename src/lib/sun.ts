@@ -63,6 +63,9 @@ const TOUCHES = 0.07;
 /** How far the letters are from the middle of the sun when it begins to turn red and when it is all red, in its radius. */
 const REDDENS = { from: 1.35, to: 1.1 };
 
+/** The share of that distance for a sun that nobody holds. It can rest right below words without turning red. */
+const ALONE = 0.76;
+
 /** A word of cloud in CSS pixels, the rows of it that its letters take up, and how much of it the wind has left standing. */
 type Veil = Box & { ink: Pick<Box, 'y' | 'height'>; holds: number };
 
@@ -276,12 +279,14 @@ export function hangBefore(words: Veil[], seconds: number) {
     const light = sunlight();
     const course = courseAt(window.scrollY);
     const falls = currentReading().time >= flight.burst;
-    // The closing words rise past a sun that nobody holds, and one evening for that second would only flicker.
+    // The closing words rise past a sun that nobody holds. It turns red behind them, but one evening for that second would
+    // only flicker.
     const counts = falls ? hold.share : 1;
     const near = covered(light, words, { from: window.innerWidth * TOUCHES, to: 0 }) * counts;
     // A word can be read until the wind has taken about half of it.
     const letters = words.map((word) => ({ ...word, ...word.ink, holds: clamp01(word.holds * 2) }));
-    reddened = covered(light, letters, { from: radius * REDDENS.from, to: radius * REDDENS.to }) * counts;
+    const reach = radius * interpolate(ALONE, 1, hold.share);
+    reddened = covered(light, letters, { from: reach * REDDENS.from, to: reach * REDDENS.to });
 
     if (course < 0.05) evening.began = near;
 

@@ -162,7 +162,10 @@ export type Word = {
     y: number;
     width: number;
     height: number;
-    /** The first and last row that its letters take up, in cells from its corner. "things" reaches lower than "when". */
+    /**
+     * The first row that its letters take up and the last one before the line they stand on, in cells from its corner. The
+     * foot of a "g" is below that.
+     */
     ink: { top: number; bottom: number };
     /** The font size in cells. */
     size: number;
@@ -170,6 +173,9 @@ export type Word = {
     marked: boolean;
     loose?: Loose;
 };
+
+/** The share of a word's width that is inked at least in every row down to the line that its letters stand on. */
+const STANDS = 0.2;
 
 const inkOf = (ctx: CanvasRenderingContext2D, columns: number, rows: number) => {
     const { data } = ctx.getImageData(0, 0, columns, rows);
@@ -200,8 +206,12 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
         const near = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.03)));
         const wide = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.07)));
         const texels = new Uint8Array(columns * rows * 2);
-        const first = ink.findIndex((cover) => cover > 0.5);
-        const final = ink.findLastIndex((cover) => cover > 0.5);
+
+        /** How many cells of each row the letters cover. */
+        const covered = Array.from(
+            { length: rows },
+            (_, row) => ink.subarray(row * columns, (row + 1) * columns).filter((cover) => cover > 0.5).length,
+        );
 
         for (let i = 0; i < ink.length; i++) {
             texels[i * 2] = (ink[i] * 0.55 + soft[i] * 0.45) * 255;
@@ -217,8 +227,8 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
             width,
             height,
             ink: {
-                top: Math.floor(first / columns) - WORDS_EDGE,
-                bottom: Math.floor(final / columns) + 1 - WORDS_EDGE,
+                top: covered.findIndex((cells) => cells > 0) - WORDS_EDGE,
+                bottom: covered.findLastIndex((cells) => cells > width * STANDS) + 1 - WORDS_EDGE,
             },
             size,
             marked,
