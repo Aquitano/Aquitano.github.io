@@ -153,6 +153,15 @@ const groups: { label?: string; rows: Row[] }[] = [
         outline-offset: calc(-2 * var(--size));
     }
 
+    /* The place is marked, and its name goes down with the finger. */
+    a:active::before {
+        background: var(--accent);
+    }
+
+    a:active .name {
+        top: var(--size);
+    }
+
     @media (pointer: coarse) {
         .menu {
             --row: 2.75rem;
