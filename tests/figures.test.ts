@@ -77,29 +77,41 @@ const operated = async (name: string, folder?: string) => {
 };
 
 describe('operated pictures', () => {
-    test.each([['cloudflare', 'figures']])(
-        '%s ends up complete, whatever somebody does with it',
-        async (name, folder) => {
-            const { art, operation } = await operated(name, folder);
-            let now = 0;
+    test.each([
+        ['cloudflare', 'figures'],
+        ['check24', 'figures'],
+    ])('%s ends up complete, whatever somebody does with it', async (name, folder) => {
+        const { art, operation } = await operated(name, folder);
+        let now = 0;
 
-            for (const [i, wait] of [0, 0.05, 0.4, 1.3, 0.02, 2.2, 0.7].entries()) {
-                now += wait;
-                operation.press(now, i % 2 ? undefined : { x: (i - 3) * 6, y: art.height / 2 });
-                expect(operation.isBusy(now)).toBeTrue();
-            }
+        for (const [i, wait] of [0, 0.05, 0.4, 1.3, 0.02, 2.2, 0.7].entries()) {
+            now += wait;
+            operation.press(now, i % 2 ? undefined : { x: (i - 3) * 6, y: art.height / 2 });
+            expect(operation.isBusy(now)).toBeTrue();
+        }
 
-            while (operation.isBusy(now)) now += 0.05;
+        while (operation.isBusy(now)) now += 0.05;
 
-            expect(now).toBeLessThan(15);
-            expect(drawnBy(operation, art, now)).toEqual(art.pixels);
-        },
-    );
+        expect(now).toBeLessThan(15);
+        expect(drawnBy(operation, art, now)).toEqual(art.pixels);
+    });
 
     test('Cloudflare is left with 510 of its 770 events without compaction', async () => {
         const { art, operation } = await operated('cloudflare');
         operation.press(0);
         const left = drawnBy(operation, art, 2);
         expect(new Set(left.map(({ x, y }) => `${x},${y}`)).size).toBe(510);
+    });
+
+    test.each(['check24'])('%s keeps its number while it works', async (name) => {
+        const { art, operation } = await operated(name);
+
+        for (let i = 0; i < 8; i++) operation.press(i * 0.2);
+
+        for (let now = 0; operation.isBusy(now); now += 0.05) {
+            const drawn = new Set(drawnBy(operation, art, now).map(({ x, y }) => `${x},${y}`));
+
+            expect(art.pixels.filter(({ x, y }) => !drawn.has(`${x},${y}`))).toBeEmpty();
+        }
     });
 });

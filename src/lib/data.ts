@@ -100,6 +100,7 @@ export const operations = {
         says: 'Without compaction',
         ends: '51% without compaction, 77% with it.',
     },
+    check24: { does: 'Send a request', says: 'Send another', ends: 'Answered. The other call waits in the queue.' },
 };
 
 export const isOperable = (id: string): id is keyof typeof operations => id in operations;

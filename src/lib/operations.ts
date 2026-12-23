@@ -133,7 +133,64 @@ const outage: Operate = (art, calm) => {
     };
 };
 
-const OPERATIONS = new Map([['cloudflare', outage]]);
+/** How long an answer takes, which is the number itself, and how long the other calls take one after the other. */
+const QUEUE = { answers: 0.15, joins: 0.3, serves: 0.75, leaves: 0.25, below: 3 };
+
+/** Every request is answered within 150 ms, while its other call waits for its turn in a queue below. */
+const queue: Operate = (art, calm) => {
+    const order = new Map(art.pixels.toSorted(along).map((pixel, i) => [pixel, i / art.pixels.length]));
+
+    const last = art.pixels.at(-1);
+    let calls: { asked: number; served: number }[] = [];
+
+    const waiting = (now: number) =>
+        calls.flatMap(({ asked, served }, i): Pixel[] => {
+            const joined = clamp01((now - asked - QUEUE.answers) / QUEUE.joins);
+            const leaves = clamp01((now - served) / QUEUE.leaves);
+
+            if (joined === 0 || leaves === 1) return [];
+
+            const ahead = calls
+                .slice(0, i)
+                .reduce((sum, call) => sum + 1 - smooth(clamp01((now - call.served) / QUEUE.leaves)), 0);
+
+            const slot = {
+                x: (ahead % art.width) - art.width / 2,
+                y: art.height + QUEUE.below + Math.floor(ahead / art.width) * 1.5,
+            };
+
+            const share = calm ? 1 : smooth(joined);
+
+            return [
+                {
+                    x: interpolate(art.width / 2 - 1, slot.x, share),
+                    y: interpolate(art.height - 1, slot.y, share) + (calm ? 0 : leaves ** 2 * 3),
+                    color: CHANGED,
+                },
+            ];
+        });
+
+    return {
+        press: (now) => {
+            calls = calls.filter(({ served }) => now - served < QUEUE.leaves);
+            const free = now + QUEUE.answers + QUEUE.joins + 0.35;
+            calls.push({ asked: now, served: Math.max(free, (calls.at(-1)?.served ?? 0) + QUEUE.serves) });
+        },
+        isBusy: (now) => calls.some(({ served }) => now - served < QUEUE.leaves),
+        show: (pixel, now) => {
+            const age = (now - (calls.at(-1)?.asked ?? -Infinity)) / QUEUE.answers - (order.get(pixel) ?? 0);
+
+            const own = age > 0 && age < 0.25 ? { ...pixel, color: CHANGED } : pixel;
+
+            return pixel === last ? [own, ...waiting(now)] : [own];
+        },
+    };
+};
+
+const OPERATIONS = new Map([
+    ['cloudflare', outage],
+    ['check24', queue],
+]);
 
 /** What a visitor can do with a job's number or a project's picture, where there is something to do. */
 export const operationFor = (id: string, art: Art, calm = false) => OPERATIONS.get(id)?.(art, calm);
