@@ -97,6 +97,7 @@
     import { letBreakOnce } from '../lib/loose';
     import { letTextsPass } from '../lib/passing';
     import { createPendulum } from '../lib/pendulum';
+    import { createPigeons } from '../lib/pigeons';
     import { carried, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
@@ -144,6 +145,9 @@
 
     const FLYBY = { stop: 'check24', seconds: 6, fade: 2.5 };
 
+    /** How far the balloon has gone when the launch startles the pigeons, and when their roof is out of sight. */
+    const PIGEONS = { flyAt: 0.03, until: 0.9 };
+
     const STEP = 1 / 120;
 
     /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
@@ -186,6 +190,10 @@
 
     const meadow = document.querySelector<HTMLElement>('[data-meadow]');
 
+    const town = document.querySelector<HTMLElement>('[data-town]');
+
+    const cueSign = document.querySelector<HTMLElement>('[data-cue-sign]');
+
     const apex = document.querySelector<HTMLElement>('[data-apex]');
 
     const claim = document.querySelector<HTMLElement>('[data-claim]');
@@ -201,6 +209,7 @@
         const smooth = gsap.parseEase('sine.inOut');
         const shards = makeShards(150);
         const hang = createPendulum();
+        const pigeons = town && cueSign ? createPigeons(town, cueSign) : undefined;
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         /** The same for what hangs below it. */
@@ -565,6 +574,12 @@
 
             if (course < 1 && ground < rows + 12) launchCrew(rig.x, ground);
 
+            if (course < PIGEONS.until) {
+                if (course > PIGEONS.flyAt) pigeons?.startle(seconds);
+
+                pigeons?.draw(paint, cell, seconds, pointer);
+            }
+
             if (breaking.progress() > 0) {
                 drawProof();
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
@@ -884,6 +899,9 @@
             { passive: true },
         );
         document.documentElement.addEventListener('pointerleave', () => (pointer = undefined));
+        window.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => {
+            if (pigeons?.isClose({ x, y }, cell)) pigeons.startle(gsap.ticker.time);
+        });
 
         const bringCargo = async () => {
             const arts = await Promise.all(artImages.map(readArt));

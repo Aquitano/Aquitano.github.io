@@ -45,6 +45,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 >
                     <img
                         data-lit
+                        data-town={image === town ? '' : undefined}
                         src={image.src}
                         width={image.width}
                         height={image.height}
@@ -61,7 +62,9 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             class="absolute bottom-[calc(6*var(--cell))] left-[12%] lg:left-[32%]"
         ></div>
         <a href="#tagline" data-land="1.3" class="cue signpost">
-            <span class="sign pixel">{cue}</span>
+            <span data-cue-sign class="sign pixel">
+                {cue}
+            </span>
         </a>
     </div>
 </section>
