@@ -259,10 +259,30 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         line-height: calc(var(--size) * 18);
     }
 
+    /* The words of a link stand on their line. They get up when somebody points at them and drop onto it when pressed. */
     .pixel:is(.link, .big-link),
     .pixel :is(.link, .big-link) {
+        --up: 0;
+        position: relative;
+        top: calc(-1 * var(--up) * var(--size));
+        /* Keeps the pointer on a link that has got up from under it. */
+        border-bottom: calc(max(0, var(--up)) * var(--size)) solid transparent;
         text-decoration-thickness: var(--size);
-        text-underline-offset: calc(2 * var(--size));
+        text-underline-offset: calc((2 + var(--up)) * var(--size));
+        transition: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .pixel:is(.link, .big-link):hover,
+        .pixel :is(.link, .big-link):hover {
+            --up: 1;
+        }
+    }
+
+    .pixel:is(.link, .big-link):active,
+    .pixel :is(.link, .big-link):active {
+        --up: -1;
+        text-decoration-color: currentColor;
     }
 
     /* Solid letters stand in the light of the page like everything else. */
