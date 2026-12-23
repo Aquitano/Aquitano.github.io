@@ -4,8 +4,8 @@ import { scrollToTarget } from './lenis';
 import { forgetBoxes } from './quiet';
 import { view } from './view';
 
-/** How far a text sinks on its way in and again on its way out, in pixels of its type. */
-const SINKS = 12;
+/** How far a text sinks on its way in and again on its way out, in pixels of its type. Half the gap to what is above it. */
+const SINKS = 6;
 
 /** The size of a pixel of the type, in CSS pixels. */
 let dot = 2;
