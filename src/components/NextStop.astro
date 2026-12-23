@@ -90,6 +90,12 @@
             if (!rests) return;
 
             name.textContent = next.label;
+            name.style.removeProperty('--size');
+            const fits = name.clientWidth / name.scrollWidth;
+
+            // Three projects share one stop, and their names are too long for the sign of a phone.
+            if (fits < 1) name.style.setProperty('--size', `round(down, ${fits} * var(--dot), 0.05px)`);
+
             sign.setAttribute('href', `#${next.el.id}`);
         });
     }
