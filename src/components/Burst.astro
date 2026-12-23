@@ -4,10 +4,10 @@ import { clockOf, flight } from '../lib/flight';
 ---
 
 <section id="burst" data-section="Burst" data-stop="Burst" data-apex class="burst">
-    {/* The balloon bursts when the page passes the first mark. */}
-    <div data-utc={clockOf(flight.burst)} class="mark" style="--at: 45svh; --still-at: 50svh"></div>
-    <div data-utc="12:22:53" class="mark" style="--at: 60svh; --still-at: 62svh"></div>
-    <div data-utc="12:34:36" class="mark" style="--at: 118svh; --still-at: 100svh"></div>
+    {/* The balloon bursts when the first mark reaches the middle of the screen, a moment after the page has come to rest. */}
+    <div data-utc={clockOf(flight.burst)} class="mark" style="--at: 64svh; --still-at: 50svh"></div>
+    <div data-utc="12:22:53" class="mark" style="--at: 76svh; --still-at: 62svh"></div>
+    <div data-utc="12:34:36" class="mark" style="--at: 112svh; --still-at: 100svh"></div>
     <div class="burst-stage section-x">
         {/* The sentence from the start of the page, word for word. The balloon writes its second half. */}
         <p data-passes data-quiet-sky class="pixel sentence">
@@ -25,7 +25,7 @@ import { clockOf, flight } from '../lib/flight';
     .burst {
         --top: calc(var(--header) + 3svh);
         position: relative;
-        height: 160svh;
+        height: 150svh;
         scroll-margin-top: 0;
     }
 
