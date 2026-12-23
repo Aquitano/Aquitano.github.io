@@ -162,6 +162,14 @@
 
     const KNOCK = 120;
 
+    /**
+     * As many taps in a row, each within so many seconds of the last, are too much for the balloon. Its load falls for a
+     * moment, with this `weight` in cells per second squared, until a new balloon fills up and catches it.
+     */
+    const POP = { taps: 3, within: 0.7, falls: 0.42, fills: 0.6, weight: 150 };
+
+    const swells = gsap.parseEase('back.out(1.8)');
+
     /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
     const HOME = { pull: 30, drag: 6.4 };
 
@@ -276,6 +284,8 @@
         let wasWriting = false;
         let covers: Box[] = [];
         let grabbed = { x: 0, y: 0, radius: 0 };
+        let taps = { count: 0, at: -Infinity };
+        let popped = { at: -Infinity, x: 0, y: 0, radius: 0 };
 
         const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
 
@@ -403,12 +413,17 @@
         const isStill = ({ x, y, vx, vy }: typeof pull) => Math.hypot(x, y) < 0.2 && Math.hypot(vx, vy) < 1;
 
         /** The balloon floats back to its place once nobody holds it, and its load comes after it. */
-        const settle = (seconds: number) => {
+        const settle = (seconds: number, isFalling: boolean) => {
             // Steps of one length bring them home in the same time on a slow screen as on a fast one.
             unsettled += Math.min(seconds, 0.1);
 
             for (; unsettled >= STEP; unsettled -= STEP) {
-                if (!held) springTo(pull, { x: 0, y: 0 }, HOME);
+                if (isFalling) {
+                    pull.vy += POP.weight * STEP;
+                    pull.y += pull.vy * STEP;
+                } else if (!held) {
+                    springTo(pull, { x: 0, y: 0 }, HOME);
+                }
 
                 const behind = clamp(-TOWED.slack, TOWED.slack, pull.x * TOWED.lags);
                 springTo(towed, { x: pull.x - behind, y: pull.y }, TOWED);
@@ -569,6 +584,22 @@
             .to(burst, { open: 1, duration: 0.6, ease: 'back.out(1.7)' }, 0.5)
             .to(burst, { written: 1, duration: 1.9, ease: 'none' }, 0.4);
 
+        /** The balloon as it is, or what is left of one that somebody has popped and the new one that fills up below it. */
+        const drawAnyBalloon = (body: Omit<Rig, 'rope'>, knot: Point, seconds: number) => {
+            const age = seconds - popped.at;
+
+            if (age < SHARD_SECONDS) drawShards(fillBehind, shards, popped, age);
+
+            const filled = clamp01((age - POP.falls) / POP.fills);
+
+            if (filled === 1) {
+                drawBalloon(body, knot);
+            } else if (filled > 0) {
+                const radius = Math.max(3, Math.round(body.radius * swells(filled)));
+                drawBalloon({ ...body, y: body.y + envelopeDrop(body.radius) - envelopeDrop(radius), radius }, knot);
+            }
+        };
+
         const wholeBalloon = () => {
             const { x, y, radius } = pathNow()(burstStop());
 
@@ -643,7 +674,7 @@
                 x: Math.round(sway + towed.x),
                 y: Math.max(towed.y, pull.y - 4) - lead,
             });
-            drawBalloon(body, knot);
+            drawAnyBalloon(body, knot, seconds);
             drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
 
             grabbed = body;
@@ -835,7 +866,8 @@
                 cargo?.isActing() ||
                 breaking.isActive() ||
                 skywriter?.isFlying(seconds) ||
-                seconds - partyAt < 4;
+                seconds - partyAt < 4 ||
+                seconds - popped.at < SHARD_SECONDS;
 
             const key = `${window.scrollY} ${lively ? seconds : time}`;
 
@@ -866,7 +898,7 @@
             }
 
             const course = courseAt(window.scrollY);
-            settle(delta);
+            settle(delta, seconds - popped.at < POP.falls);
             drawSpeed(speed, broken);
 
             if (course < BLOWS_AWAY) skywriter?.draw(paint, cell, columns, seconds, 1 - course / BLOWS_AWAY);
@@ -923,8 +955,28 @@
             };
         });
 
+        const pop = (now: number) => {
+            popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };
+            Object.assign(pull, { vx: 0, vy: 0 });
+
+            if (courseAt(window.scrollY) < PIGEONS.until) pigeons?.startle(now);
+        };
+
         /** A tap knocks the balloon away from the finger, and its load swings after it. */
         const knock = (from: Point) => {
+            const now = gsap.ticker.time;
+
+            if (now - popped.at < POP.falls + POP.fills) return;
+
+            taps = { count: now - taps.at < POP.within ? taps.count + 1 : 1, at: now };
+
+            if (taps.count >= POP.taps && currentReading().time < flight.burst && !breaking.progress()) {
+                taps.count = 0;
+                pop(now);
+
+                return;
+            }
+
             const away = { x: grabbed.x - from.x / cell, y: grabbed.y - from.y / cell };
             const far = Math.max(1, Math.hypot(away.x, away.y));
             pull.vx += (away.x / far) * KNOCK;
