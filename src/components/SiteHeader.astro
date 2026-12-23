@@ -72,7 +72,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
 <header data-header class="fixed inset-x-0 top-0 z-50">
     <div class="bar section-x pixel shaded flex h-(--header) items-center justify-between gap-2.5 sm:gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
-        <a href="/#top" class="name touch-target">
+        <a href="/#top" data-waits={onFlight ? '' : undefined} class="name touch-target">
             {site.name}
         </a>
         <nav aria-label="Main navigation" class="flex items-center gap-2.5 sm:gap-4 md:gap-8">
@@ -111,6 +111,27 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     .name {
         width: fit-content;
         white-space: nowrap;
+        clip-path: inset(-0.5rem);
+    }
+
+    /* On the home page the greeting says the name first. This one keeps its place and comes in once that is gone. */
+    @media (scripting: enabled) {
+        .name[data-waits] {
+            visibility: hidden;
+            clip-path: inset(100% -0.5rem -0.5rem);
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .name {
+            transition: clip-path 360ms steps(9);
+        }
+
+        .name[data-waits] {
+            transition:
+                clip-path 240ms steps(6),
+                visibility 0s 240ms;
+        }
     }
 
     @media (max-width: 39.9375rem) {
@@ -201,8 +222,9 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 </style>
 
 <script>
+    import { courseAt, thinnedAt } from '../lib/course';
     import { letTextsFade } from '../lib/fading';
-    import { prefersReducedMotion } from '../lib/gsap';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
@@ -215,6 +237,22 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
         cover();
         window.addEventListener('scroll', cover, { passive: true });
+    }
+
+    const name = header?.querySelector<HTMLElement>('[data-waits]');
+
+    const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
+
+    if (header && name && greeting) {
+        /** The clouds of the greeting blow away in their place. Where there are none it scrolls out below the header. */
+        const isGone = () =>
+            isFlight && document.documentElement.dataset.sky === 'on'
+                ? thinnedAt(courseAt(window.scrollY)) === 1
+                : greeting.getBoundingClientRect().bottom < header.offsetHeight;
+
+        gsap.ticker.add(() => {
+            name.toggleAttribute('data-waits', !isGone());
+        });
     }
 
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));

@@ -45,3 +45,9 @@ const GROWS = { from: 0.04, to: 0.94 };
 
 /** How far the tagline has grown, from 0 to 1. */
 export const grownAt = (course: number) => clamp01((riseAt(course) - GROWS.from) / (GROWS.to - GROWS.from));
+
+/** The share of the tagline's way to its large size in which the greeting above it thins out into the air. */
+const THINS = 0.36;
+
+/** How far the greeting has thinned out, from 0 to 1. */
+export const thinnedAt = (course: number) => clamp01(grownAt(course) / THINS);

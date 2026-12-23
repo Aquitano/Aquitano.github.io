@@ -18,7 +18,7 @@
 
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { courseAt, coursePlaces, grownAt, measureCourse } from '../lib/course';
+    import { courseAt, coursePlaces, grownAt, measureCourse, thinnedAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import { fallenBy } from '../lib/loose';
@@ -32,12 +32,7 @@
 
     const FRAMES_PER_SECOND = 12;
 
-    /**
-     * The share of the tagline's way to its large size in which the greeting thins out into the air, and how many of its
-     * own font sizes it sinks.
-     */
-    const THINS = { from: 0, to: 0.36 };
-
+    /** How many of its own font sizes the greeting sinks while it thins out. */
     const SINKS = 0.16;
 
     /** The stretch of the course in which the sentence sinks out of the picture, where the balloon climbs beside it. */
@@ -113,7 +108,7 @@
         const { clamp, interpolate } = gsap.utils;
         const clamp01 = clamp(0, 1);
         const smooth = gsap.parseEase('sine.inOut');
-        const shareOf = ({ from, to }: typeof THINS, at: number) => clamp01((at - from) / (to - from));
+        const shareOf = ({ from, to }: typeof LEAVES, at: number) => clamp01((at - from) / (to - from));
 
         const headings: Heading[] = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
             el,
@@ -239,13 +234,10 @@
         };
 
         /** The greeting thins out above the tagline, which grows into its place. */
-        const spellGreeting = (heading: Heading, keepsOff: Spelling[], grown: number): Spelling[] => {
-            const thinned = shareOf(THINS, grown);
-
-            return spell(heading, () => thinned).map((spelling) =>
+        const spellGreeting = (heading: Heading, keepsOff: Spelling[], thinned: number): Spelling[] =>
+            spell(heading, () => thinned).map((spelling) =>
                 Object.assign(spelling, { y: spelling.y + thinned * SINKS * spelling.word.size, keepsOff }),
             );
-        };
 
         /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
         const spelled = (): Spelling[][] => {
@@ -256,7 +248,7 @@
 
                 const words = spellTagline(tagline, sentence, grown, course);
 
-                return [spellGreeting(greeting, words, grown), words];
+                return [spellGreeting(greeting, words, thinnedAt(course)), words];
             }
 
             return headings.flatMap((heading) => {
