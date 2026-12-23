@@ -1,6 +1,7 @@
 import { CLOCK, courseAt, coursePlaces, shownAt } from './course';
 import { gsap } from './gsap';
 import { scrollToTarget } from './lenis';
+import { forgetBoxes } from './quiet';
 import { view } from './view';
 
 /** How far a text sinks on its way in and again on its way out, in pixels of its type. */
@@ -54,7 +55,12 @@ export function letTextsPass() {
 
             entry.state = state;
             const [opacity, y] = state.split(' ');
-            text.toggleAttribute('data-near', shown > 0);
+
+            if (text.hasAttribute('data-near') !== shown > 0) {
+                text.toggleAttribute('data-near', shown > 0);
+                forgetBoxes();
+            }
+
             text.style.opacity = opacity;
             text.style.transform = y && y !== '0' ? `translateY(${y}px)` : '';
         }

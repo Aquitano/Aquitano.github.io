@@ -35,7 +35,7 @@ export const textBoxes = () => {
     return boxes;
 };
 
-/** Texts change size without the page scrolling when a font arrives or a line of text is replaced. */
+/** Has to follow whatever shows or hides a text, or changes its size, after the page has scrolled. */
 export const forgetBoxes = () => (known = undefined);
 
 /**
