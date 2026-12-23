@@ -3,6 +3,7 @@
 <span data-axis class="axis" aria-hidden="true"></span>
 {/* Lies over the picture that hangs from the balloon right now. The text beside it has the same link. */}
 <a data-cargo-spot class="spot" tabindex="-1" aria-hidden="true"></a>
+<p data-operate-status role="status" class="sr-only"></p>
 <button
     data-grip
     type="button"
@@ -91,10 +92,13 @@
     import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
     import { createCargo, readArt, type Art, type Cargo, type Frame } from '../lib/cargo';
     import { courseAt, coursePlaces } from '../lib/course';
+    import { isOperable } from '../lib/data';
     import { currentReading, flight, scrollAt } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { createKeys } from '../lib/keys';
     import { isWide } from '../lib/layout';
     import { letBreakOnce } from '../lib/loose';
+    import { operationFor } from '../lib/operations';
     import { letTextsPass } from '../lib/passing';
     import { createPendulum } from '../lib/pendulum';
     import { createPigeons } from '../lib/pigeons';
@@ -125,6 +129,9 @@
 
     /** A long text on a small phone can leave less room than this above it, and then nothing hangs there. */
     const LOWEST_FRAME = 20;
+
+    /** Cells of rope between a picture and the key below it. */
+    const KEY_ROPE = 4;
 
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
@@ -246,6 +253,8 @@
         );
 
         let cargo: Cargo | undefined;
+        /** The pictures that somebody can operate right now. */
+        let operable: Hung[] = [];
         let pointer: Point | undefined;
         let rigAt: ((course: number) => Rig) | undefined;
         let held: { x: number; y: number; pointer: number } | undefined;
@@ -422,11 +431,25 @@
         /** The cell at the end of the rope below the probe. */
         const ropeEnd = ({ x, y }: Point): Point => ({ x: Math.round(x), y: y + PROBE_HEIGHT + (isWide() ? 7 : 4) });
 
+        const idOf = (index: number) => artImages[index].dataset.cargoArt ?? '';
+
+        const hungAs = (id: string) => operable.find(({ index }) => idOf(index) === id);
+
+        const keys = createKeys((id, at) => {
+            const hung = hungAs(id);
+
+            if (hung) cargo?.operate(hung.index, hung.frame, at);
+        });
+
+        const hasKey = (index: number) => keys.ids.includes(idOf(index));
+
         /** The places for a stop's pictures below the end of the rope, above the text where that is not beside them. */
         const framesBelow = (hangers: Cargo, end: Point, { images, isJob, textAt }: Load): Frame[] => {
             const top = end.y * cell;
             const several = images.length > 1;
-            const floor = isWide() ? rows * cell * (several ? 0.97 : 0.95) : textAt - cell * 6;
+            const keyed = several ? undefined : images.map((image) => idOf(indexOf(image))).find(isOperable);
+            const lowest = isWide() ? rows * cell * (several ? 0.97 : 0.95) : textAt - cell * (keyed ? 3 : 6);
+            const floor = lowest - (keyed ? keys.roomFor(keyed, KEY_ROPE * cell) : 0);
 
             const room = {
                 x: (end.x + 0.5) * cell,
@@ -459,14 +482,21 @@
 
             let from = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
 
-            for (const { rope } of hung) {
+            for (const { box, index, rope } of hung) {
                 const x = rope.x / cell - 0.5;
                 const y = Math.floor(rope.top / cell);
                 const to = { x: interpolate(from.x, x, share), y: interpolate(from.y, y, share) };
                 drawTwine(paintRope, from, to);
                 from = { x, y: Math.floor(rope.bottom / cell) - 1 };
+
+                if (share < 1 || !hasKey(index)) continue;
+
+                drawTwine(paintRope, from, { x, y: Math.floor((box.y + box.height) / cell) + KEY_ROPE });
             }
         };
+
+        const hangKeys = () =>
+            keys.hang(hungAs, KEY_ROPE * cell, (id) => cargo?.isOperating(hungAs(id)?.index ?? 0) ?? false);
 
         /** The pictures that hang from the balloon, and those on their way there or just let go. */
         const drawCargo = (course: number, rig: Rig, probe: Point, pulled: Point) => {
@@ -501,11 +531,13 @@
             for (const { index, away, frame } of all) cargo.draw(index, away, frame, surroundings);
 
             const settled = nearest.share === 1 ? nearest.hung : [];
+            operable = settled.filter(({ index }) => hasKey(index));
+            hangKeys();
             const pointed = settled.find(({ box }) => pointer && isInside(box, pointer.x, pointer.y));
 
             if (Math.abs(speed) < TOO_FAST) for (const { index } of settled) cargo.play(index);
 
-            const linked = pointed ?? (settled.length === 1 ? settled[0] : undefined);
+            const linked = pointed ?? (settled.length === 1 && !operable.length ? settled[0] : undefined);
             spot.style.visibility = linked?.href ? 'visible' : 'hidden';
 
             if (!linked?.href) return;
@@ -590,6 +622,8 @@
                 drawProof();
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
                 grabbed.radius = 0;
+                operable = [];
+                hangKeys();
 
                 if (burst.blown < 0.3) drawBalloon(body, knot);
 
@@ -720,6 +754,7 @@
         const stand = () => {
             skywriter?.draw(paint, cell, columns, 0, 1);
             const last = coursePlaces().length - 1;
+            operable = [];
             const ground = field.getBoundingClientRect().bottom / cell - WHEAT;
             const launch = Math.round(meadow.getBoundingClientRect().bottom / cell) - 15;
 
@@ -757,12 +792,15 @@
                     drawRope(cargo, knot, 1, hung);
 
                     for (const { index, frame } of hung) cargo.draw(index, 0, frame);
+
+                    operable.push(...hung.filter(({ index }) => hasKey(index)));
                 }
 
                 drawBalloon(body, knot);
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
             }
 
+            hangKeys();
             scraps = undefined;
             drawProof();
             landedAt = 0;
@@ -839,6 +877,8 @@
 
             if (broken) {
                 spot.style.visibility = 'hidden';
+                operable = [];
+                hangKeys();
                 fall(course, seconds, delta);
             } else {
                 climb(course, seconds, delta);
@@ -942,7 +982,14 @@
                 const isJob = image.closest('[data-job]') !== null;
                 const art = isJob ? shaded(arts[i]) : arts[i];
 
-                return { art, act: actFor(id, art), played: still, fromStars: !isJob, fits: fitting(image, art) };
+                return {
+                    art,
+                    act: actFor(id, art),
+                    operation: operationFor(id, art, still),
+                    played: still,
+                    fromStars: !isJob,
+                    fits: fitting(image, art),
+                };
             });
 
             cargo = createCargo(hold, cast);

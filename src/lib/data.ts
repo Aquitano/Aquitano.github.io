@@ -92,3 +92,14 @@ export const homeCloud = {
 };
 
 export const cue = 'Scroll to launch';
+
+/** What the keys below the pictures say: what a visitor can do, what is going on then, and how it ends, which is only read aloud. */
+export const operations = {
+    cloudflare: {
+        does: 'Turn compaction off',
+        says: 'Without compaction',
+        ends: '51% without compaction, 77% with it.',
+    },
+};
+
+export const isOperable = (id: string): id is keyof typeof operations => id in operations;

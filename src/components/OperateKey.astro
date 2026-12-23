@@ -1,0 +1,105 @@
+---
+import { isOperable, operations } from '../lib/data';
+
+interface Props {
+    id: string;
+}
+
+const { id } = Astro.props;
+
+const operable = isOperable(id) ? id : undefined;
+---
+
+{/* Lies over the picture on the rope and ends in a key below it. Flight.astro says where that is right now. */}
+{operable && (
+    <button data-operate={id} data-ends={operations[operable].ends} type="button" class="operate">
+        <span data-operate-key class="key pixel">
+            <span class="does">{operations[operable].does}</span>
+            <span aria-hidden="true" class="says">
+                {operations[operable].says}
+            </span>
+        </span>
+    </button>
+)}
+
+<style>
+    .operate {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 8;
+        display: none;
+        cursor: pointer;
+        visibility: hidden;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    @media (scripting: enabled) {
+        .operate {
+            display: block;
+        }
+    }
+
+    .operate[data-live] {
+        visibility: visible;
+    }
+
+    .operate:focus-visible {
+        outline: calc(var(--dot) * 2) solid var(--fg);
+        outline-offset: calc(var(--dot) * 2);
+    }
+
+    /* It hangs from the rope that holds the picture. */
+    .key {
+        --deep-by: calc(2 * var(--size));
+        position: absolute;
+        bottom: 0;
+        left: var(--hangs, 50%);
+        display: grid;
+        padding: 0 calc(5 * var(--size)) var(--deep-by);
+        background: var(--fg);
+        color: var(--deep);
+        line-height: calc(15 * var(--size));
+        text-align: center;
+        white-space: nowrap;
+        translate: -50% 0;
+        box-shadow: inset 0 calc(-1 * var(--deep-by)) #93bdfb;
+        clip-path: polygon(
+            0 var(--size),
+            var(--size) var(--size),
+            var(--size) 0,
+            calc(100% - var(--size)) 0,
+            calc(100% - var(--size)) var(--size),
+            100% var(--size),
+            100% calc(100% - var(--size)),
+            calc(100% - var(--size)) calc(100% - var(--size)),
+            calc(100% - var(--size)) 100%,
+            var(--size) 100%,
+            var(--size) calc(100% - var(--size)),
+            0 calc(100% - var(--size))
+        );
+    }
+
+    .key > span {
+        grid-area: 1 / 1;
+    }
+
+    .operate:not([data-busy]) .says,
+    .operate[data-busy] .does {
+        visibility: hidden;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .operate:hover .key {
+            background: #fff3c4;
+        }
+    }
+
+    /* Pressed down, and it stays there for as long as something is going on. */
+    .operate:active .key,
+    .operate[data-busy] .key {
+        --deep-by: var(--size);
+        padding-top: var(--size);
+    }
+</style>

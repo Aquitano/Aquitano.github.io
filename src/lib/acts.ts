@@ -8,10 +8,10 @@ import type { Art, Pixel } from './cargo';
  */
 export type Act = (pixel: Pixel, share: number) => Pixel[];
 
-const INK = 'rgb(250 246 236)';
+export const INK = 'rgb(250 246 236)';
 
 /** The one colour in a job's number that stands for what changed: `--accent`, as `readArt` reports it. */
-const CHANGED = 'rgb(255 138 76)';
+export const CHANGED = 'rgb(255 138 76)';
 
 /** 77% of the events: the ones that used to be lost rain into their part of the number, which lights up under them. */
 const recover = (): Act => (pixel, share) => {

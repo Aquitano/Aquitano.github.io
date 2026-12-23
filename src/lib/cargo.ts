@@ -1,6 +1,7 @@
 import type { Act } from './acts';
 import { bayer } from './balloon';
 import { gsap } from './gsap';
+import type { Operation } from './operations';
 import { isInside, type Box } from './quiet';
 
 export type Pixel = { x: number; y: number; color: string };
@@ -84,6 +85,7 @@ const ropeColumn = ({ pixels }: Art) => {
 export type Cast = {
     art: Art;
     act: Act;
+    operation?: Operation;
     /** Starts a picture off the way its act leaves it. */
     played?: boolean;
     /** Its pixels are stars before and after. Otherwise they fall in from above and out below. */
@@ -98,15 +100,18 @@ export type Frame = { x: number; top: number; width: number; height: number };
 /** What is around a picture: texts that loose pixels keep off, and the pointer, which shines on the picture. */
 export type Surroundings = { clearOf?: Box[]; pointer?: { x: number; y: number } };
 
+const secondsNow = () => performance.now() / 1000;
+
 /** Draws the pictures the balloon carries. A picture comes together out of loose pixels and falls apart into them again. */
 export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
     const ctx = canvas.getContext('2d');
 
     if (!ctx) return undefined;
 
-    const pictures = cast.map(({ art, act, played = false, fromStars = false, fits = art }) => ({
+    const pictures = cast.map(({ art, act, operation, played = false, fromStars = false, fits = art }) => ({
         ...art,
         act,
+        operation,
         fits,
         fromStars,
         rope: ropeColumn(art),
@@ -149,9 +154,33 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         return { ...room, x: room.x - (rope.x + 0.5) * size, top: room.top - first * size };
     };
 
-    const actedFor = (index: number) => (performance.now() / 1000 - pictures[index].began) / ACT_SECONDS;
+    const actedFor = (index: number) => (secondsNow() - pictures[index].began) / ACT_SECONDS;
 
-    const isActing = (index: number) => actedFor(index) < 1;
+    const isOperating = (index: number) => pictures[index].operation?.isBusy(secondsNow()) ?? false;
+
+    const isActing = (index: number) => actedFor(index) < 1 || isOperating(index);
+
+    /** What a picture draws for each of its pixels right now: what somebody does with it, or its own act. */
+    const drawnNow = (index: number) => {
+        const { act, operation, played } = pictures[index];
+        const now = secondsNow();
+        const share = played ? Math.min(1, actedFor(index)) : 0;
+
+        return (pixel: Pixel) => (operation?.isBusy(now) ? operation.show(pixel, now) : act(pixel, share));
+    };
+
+    /** The size of a picture's pixels in its frame, and its corner there, in CSS pixels. */
+    const cornerIn = (frame: Frame, index: number) => {
+        const size = sizeIn(frame, index);
+        // An odd number of pixels has half of one on each side of its middle.
+        const half = ((pictures[index].pixels[0]?.x ?? 0) % 1) * size;
+
+        return {
+            size,
+            left: Math.round((frame.x + half) * scale) / scale - half,
+            top: Math.round(frame.top * scale) / scale,
+        };
+    };
 
     resize();
 
@@ -160,15 +189,11 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         clear: () => ctx.clearRect(0, 0, canvas.width, canvas.height),
         /** `away` is 0 where a picture hangs, down to -1 while it is still to come and up to 1 once it is gone. */
         draw: (index: number, away: number, frame: Frame, { clearOf = [], pointer }: Surroundings = {}) => {
-            const { pixels, loose, act, fromStars, played, sunny } = pictures[index];
-            const size = sizeIn(frame, index);
-            const share = played ? Math.min(1, actedFor(index)) : 0;
+            const { pixels, loose, fromStars, sunny } = pictures[index];
+            const { size, left, top } = cornerIn(frame, index);
+            const drawn = drawnNow(index);
             const passed = away < 0 ? 1 + away : away;
             const travel = canvas.clientHeight * 0.62;
-            // An odd number of pixels has half of one on each side of its middle.
-            const half = ((pixels[0]?.x ?? 0) % 1) * size;
-            const left = Math.round((frame.x + half) * scale) / scale - half;
-            const top = Math.round(frame.top * scale) / scale;
             const gap = size >= 5 ? 1 : 0;
             let color = '';
 
@@ -186,7 +211,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
                 const side = size - gap + (2 - size + gap) * flying;
                 ctx.globalAlpha = 1 - off;
 
-                for (const seen of act(pixel, share)) {
+                for (const seen of drawn(pixel)) {
                     const home = { x: left + seen.x * size, y: top + seen.y * size };
 
                     const out = fromStars
@@ -221,6 +246,13 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
                 Object.assign(pictures[index], { played: true, began: performance.now() / 1000 });
         },
         isActing: () => pictures.some((_, index) => isActing(index)),
+        isOperating,
+        /** Does with a picture what there is to do with it, at a place on the screen if somebody has pointed at one. */
+        operate: (index: number, frame: Frame, at?: { x: number; y: number }) => {
+            const { size, left, top } = cornerIn(frame, index);
+            Object.assign(pictures[index], { played: true, began: -Infinity });
+            pictures[index].operation?.press(secondsNow(), at && { x: (at.x - left) / size, y: (at.y - top) / size });
+        },
         hang,
         /** The places for pictures that hang one below the other, as large as all of them fit into `room`, if they do. */
         stack: (indices: number[], room: Frame, gap: number): Frame[] => {
@@ -239,14 +271,14 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         },
         /** What can be seen of a picture in its frame, and where a rope from above meets it and goes on below it. */
         placeOf: (index: number, frame: Frame) => {
-            const { act, played, rope, first, width: across } = pictures[index];
+            const { rope, first, width: across } = pictures[index];
             const size = sizeIn(frame, index);
             const width = across * size;
-            const share = played ? Math.min(1, actedFor(index)) : 0;
+            const drawn = drawnNow(index);
 
             // Pixels that are still on their way hold nothing.
             const holds = rope.pixels.filter((pixel) =>
-                act(pixel, share).some((seen) => Math.hypot(seen.x - pixel.x, seen.y - pixel.y) < 1),
+                drawn(pixel).some((seen) => Math.hypot(seen.x - pixel.x, seen.y - pixel.y) < 1),
             );
 
             const box: Box = {

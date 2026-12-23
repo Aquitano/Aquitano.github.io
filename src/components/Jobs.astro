@@ -1,4 +1,5 @@
 ---
+import OperateKey from './OperateKey.astro';
 import { jobs } from '../lib/data';
 
 const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
@@ -25,6 +26,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                         class="stop-art pixels"
                     />
                 )}
+                <OperateKey id={id} />
             </article>
         );
     })}
