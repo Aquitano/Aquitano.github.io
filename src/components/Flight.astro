@@ -108,6 +108,7 @@
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { maxScroll } from '../lib/stops';
+    import { WRECKED } from '../lib/wreck';
 
     type Point = { x: number; y: number };
 
@@ -963,6 +964,8 @@
             };
         });
 
+        const isWhole = () => currentReading().time < flight.burst && !breaking.progress();
+
         const pop = (now: number) => {
             popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };
             Object.assign(pull, { vx: 0, vy: 0 });
@@ -978,7 +981,7 @@
 
             taps = { count: now - taps.at < POP.within ? taps.count + 1 : 1, at: now };
 
-            if (taps.count >= POP.taps && currentReading().time < flight.burst && !breaking.progress()) {
+            if (taps.count >= POP.taps && isWhole()) {
                 taps.count = 0;
                 pop(now);
 
@@ -1061,6 +1064,10 @@
 
             const { left, top, width } = selection.getRangeAt(0).getBoundingClientRect();
             carrier.send({ x: (left + width / 2) / cell, y: top / cell }, gsap.ticker.time);
+        });
+
+        document.addEventListener(WRECKED, () => {
+            if (isWhole()) pop(gsap.ticker.time);
         });
 
         let leftAt = Infinity;
