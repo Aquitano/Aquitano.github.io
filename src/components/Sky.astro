@@ -21,6 +21,7 @@
     import { courseAt, coursePlaces, grownAt, measureCourse } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
+    import { fallenBy } from '../lib/loose';
     import { carried, forgetBoxes, textBoxes, type Box } from '../lib/quiet';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
@@ -209,19 +210,29 @@
 
             return large.words.map((word, i) => {
                 const start = small.words[i] ?? word;
+                const { letter = 0, left = 0 } = word.loose ?? {};
 
+                // The letters of a word that can come apart keep together on the way.
                 const { x, y, size } = growTo(
-                    { x: from.left / cell + start.x, y: from.top / cell + start.y, size: start.size },
+                    {
+                        x: from.left / cell + start.x - (start.loose?.left ?? 0),
+                        y: from.top / cell + start.y,
+                        size: start.size,
+                    },
                     { x: to.left / cell, y: to.top / cell },
-                    word,
+                    { ...word, x: word.x - left },
                     grown,
                 );
 
+                const scale = size / word.size;
+                const fallen = word.loose ? fallenBy(letter) : { x: 0, y: 0, turn: 0 };
+
                 return {
                     word,
-                    x,
-                    y: y + sunk,
-                    scale: size / word.size,
+                    x: x + left * scale + Math.round(fallen.x * size),
+                    y: y + sunk + Math.round(fallen.y * size),
+                    turn: fallen.turn,
+                    scale,
                     scatter: Math.max(intro.scatter, blocked ? madeWay(y + size * 1.2, blocked) : 0),
                 };
             });

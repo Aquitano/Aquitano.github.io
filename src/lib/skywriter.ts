@@ -101,17 +101,21 @@ const drawTrail = (paint: Paint, { y, gaps }: Stroke, from: number, to: number, 
  */
 export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
     let began: number | undefined = isWritten ? -Infinity : undefined;
+    let passes = marks.length;
 
     const passed = (seconds: number) => (seconds - (began ?? seconds)) / (SECONDS_PER_PASS + BETWEEN_PASSES);
 
     return {
-        isFlying: (seconds: number) => began !== undefined && passed(seconds) > 0 && passed(seconds) < marks.length * 2,
+        isFlying: (seconds: number) => began !== undefined && passed(seconds) > 0 && passed(seconds) < passes,
 
         /** `left` goes from 1 to 0 as the page leaves. */
         draw(paint: Paint, cell: number, columns: number, seconds: number, left: number) {
             began ??= seconds + COMES_AFTER;
 
-            for (const [i, stroke] of strokesOf(marks, cell).entries()) {
+            const strokes = strokesOf(marks, cell);
+            passes = strokes.length;
+
+            for (const [i, stroke] of strokes.entries()) {
                 const share = clamp01((passed(seconds) - i) * (1 + BETWEEN_PASSES / SECONDS_PER_PASS));
 
                 if (share === 0) return;

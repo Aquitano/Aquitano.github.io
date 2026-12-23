@@ -94,6 +94,7 @@
     import { currentReading, flight, scrollAt } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { isWide } from '../lib/layout';
+    import { letBreakOnce } from '../lib/loose';
     import { letTextsPass } from '../lib/passing';
     import { createPendulum } from '../lib/pendulum';
     import { carried, isInside, textBoxes, type Box } from '../lib/quiet';
@@ -243,6 +244,7 @@
         let partyAt = -Infinity;
         let lead = 0;
         let shown = '';
+        let wasWriting = false;
         let covers: Box[] = [];
         let grabbed = { x: 0, y: 0, radius: 0 };
 
@@ -792,6 +794,13 @@
             drawSpeed(speed, broken);
 
             if (course < BLOWS_AWAY) skywriter?.draw(paint, cell, columns, seconds, 1 - course / BLOWS_AWAY);
+
+            const isWriting = skywriter?.isFlying(seconds) ?? false;
+
+            // Once the plane is gone the sentence shows what it says, for whoever never touches its last word.
+            if (wasWriting && !isWriting && course < BLOWS_AWAY) letBreakOnce();
+
+            wasWriting = isWriting;
 
             if (!broken && breaking.progress() > 0 && !breaking.reversed()) {
                 if (course < burstStop() - 0.6) breaking.pause().progress(0);

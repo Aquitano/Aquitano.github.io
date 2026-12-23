@@ -32,6 +32,9 @@ export const taglineHalves = { claim: 'I build backend systems that', proof: 'ke
 
 export const tagline = `${taglineHalves.claim} ${taglineHalves.proof}`;
 
+/** The end of the second half, which does what it says. */
+export const breaks = 'break.';
+
 /**
  * Each job has one measured number. The balloon carries it past, drawn from as many pixels as it counts. `context` has
  * room for three sentences, and `screens` is how much scrolling the job gets.

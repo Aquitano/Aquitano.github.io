@@ -3,9 +3,15 @@ export const WORDS_EDGE = 20;
 
 type Letter = { char: string; x: number; baseline: number; top: number };
 
-type Written = { letters: Letter[]; marked: boolean };
+/** A letter of a word that can come apart: which one it is, and how far it is from the first one in cells. */
+type Loose = { letter: number; left: number };
 
-/** Where the browser laid out each letter, in cells from the heading's corner, as one list for each word. */
+type Written = { letters: Letter[]; marked: boolean; loose?: Loose };
+
+/**
+ * Where the browser laid out each letter, in cells from the heading's corner, as one list for each word. Every letter of
+ * a word that can come apart is a word of its own.
+ */
 function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext2D) {
     const box = heading.getBoundingClientRect();
     const range = document.createRange();
@@ -18,7 +24,9 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
         if (!(node instanceof Text) || node.parentElement?.closest('.sr-only')) continue;
 
         const marked = node.parentElement?.closest('mark') !== null;
+        const comesApart = node.parentElement?.closest('[data-breaks]') !== null;
         let word: Written | undefined;
+        let first = 0;
 
         for (let i = 0; i < node.data.length; i++) {
             const char = node.data[i];
@@ -28,16 +36,24 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
                 continue;
             }
 
-            if (!word) words.push((word = { letters: [], marked }));
-
             range.setStart(node, i);
             range.setEnd(node, i + 1);
             const { left, top, bottom } = range.getBoundingClientRect();
+            const x = (left - box.left) / cell;
+
+            if (!word) {
+                first = x;
+                words.push((word = { letters: [], marked, loose: comesApart ? { letter: 0, left: 0 } : undefined }));
+            } else if (word.loose) {
+                const loose = { letter: word.loose.letter + 1, left: x - first };
+                words.push((word = { letters: [], marked, loose }));
+            }
+
             const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText(char);
             const middle = ((top + bottom) / 2 - box.top) / cell;
             word.letters.push({
                 char,
-                x: (left - box.left) / cell,
+                x,
                 baseline: middle + (ascent - descent) / 2,
                 top: (top - box.top) / cell,
             });
@@ -152,6 +168,7 @@ export type Word = {
     size: number;
     /** It catches the light of the sun more than the words around it. */
     marked: boolean;
+    loose?: Loose;
 };
 
 const inkOf = (ctx: CanvasRenderingContext2D, columns: number, rows: number) => {
@@ -168,7 +185,7 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
 
     const size = sizeIn(heading, cell);
 
-    return wordsOf(heading, cell, ctx).map(({ letters, marked }) => {
+    return wordsOf(heading, cell, ctx).map(({ letters, marked, loose }) => {
         const { x, top: y } = letters[0];
         const last = letters[letters.length - 1];
         const width = last.x + ctx.measureText(last.char).width - x;
@@ -205,6 +222,7 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
             },
             size,
             marked,
+            loose,
         };
     });
 }

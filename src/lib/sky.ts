@@ -134,10 +134,10 @@ const QUIET_BOXES = 4;
 const BLOCKS = 3;
 
 /** How many words a cloud can keep off while it comes apart. */
-const KEPT = 10;
+const KEPT = 16;
 
 /** How many words the sun can be behind at once. */
-const VEILS = 6;
+const VEILS = 10;
 
 const common = /* glsl */ `#version 300 es
 precision highp float;
@@ -225,6 +225,8 @@ uniform sampler2D uWord;
 // The word's corner in cells, its scale, and its font size in cells before scaling
 uniform vec4 uPlace;
 uniform vec2 uSize;
+// The cosine and the sine of how far the word has tipped over
+uniform vec2 uTurn;
 uniform float uScatter;
 // 1 for a cloud that spells nothing
 uniform float uDrifts;
@@ -256,7 +258,8 @@ float fromKept(vec2 cell) {
 
 void main() {
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
-    vec2 local = cell - uPlace.xy;
+    vec2 middle = (uSize * 0.5 - ${WORDS_EDGE}.0) * uPlace.z;
+    vec2 local = mat2(uTurn.x, -uTurn.y, uTurn.y, uTurn.x) * (cell - uPlace.xy - middle) + middle;
     float size = uPlace.w;
     float grain = clamp(size * uPlace.z / 90.0, 0.3, 1.2);
     vec2 em = local / uPlace.z / size;
@@ -292,7 +295,7 @@ void main() {
     float height = (ink.g * 0.85 + puff * 0.55) * thick;
     // The last of a word is only cloud again.
     float reads = 1.0 - max(uDrifts, smoothstep(0.2, 0.6, scatter)) * 0.5;
-    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(local) + 800.0), (reads + uMarked) * 0.5);
+    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + uMarked) * 0.5);
 }`;
 
 const fragment = /* glsl */ `${common}
@@ -567,6 +570,8 @@ export type Spelling = {
     y: number;
     scale: number;
     scatter: number;
+    /** How far it has tipped over, in degrees. */
+    turn?: number;
     /** It is only a cloud, with softer edges than a word that has to be read. */
     drifts?: boolean;
     /** Words that nothing of it gets close to once it comes apart. */
@@ -688,6 +693,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uWord: { value: new Texture(gl) },
         uPlace: { value: [0, 0, 1, 1] },
         uSize: { value: [1, 1] },
+        uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
         uDrifts: { value: 0 },
         uMarked: { value: 0 },
@@ -763,10 +769,12 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         for (const spelling of words) {
             if (!isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, drifts = false, keepsOff = [] } = spelling;
+            const { word, x, y, scale, scatter, turn = 0, drifts = false, keepsOff = [] } = spelling;
+            const angle = (turn / 180) * Math.PI;
             wordUniforms.uWord.value = textureOf(word);
             wordUniforms.uPlace.value = [x, y, scale, word.size];
             wordUniforms.uSize.value = [word.columns, word.rows];
+            wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uDrifts.value = drifts ? 1 : 0;
             wordUniforms.uMarked.value = word.marked ? 1 : 0;
