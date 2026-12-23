@@ -37,6 +37,15 @@ export function courseAt(scrollY: number) {
     return index + clamp01((scrollY - places[index].top - stays) / (length - stays));
 }
 
+/** The scroll position at which the flight is there. */
+export function scrollFor(course: number) {
+    const index = Math.min(places.length - 1, Math.floor(course));
+    const { length, stays } = stretchAt(index);
+    const passed = course - index;
+
+    return places[index].top + (passed ? stays + passed * (length - stays) : 0);
+}
+
 /**
  * The one clock of every way between two stops, as shares of that way: what is there leaves, the picture turns into the
  * next one, and then the rest of the next stop comes. Text, sign and key all go by it.
