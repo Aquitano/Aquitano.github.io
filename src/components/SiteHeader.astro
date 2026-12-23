@@ -71,11 +71,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 <style is:inline set:html={`:root{--fades:url("data:image/svg+xml,${encodeURIComponent(fadeSvg)}")}`}></style>
 
 <header data-header class="fixed inset-x-0 top-0 z-50">
-    <div class="bar section-x pixel shaded flex h-(--header) items-center justify-between gap-2.5 sm:gap-6 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+    <div class="bar section-x pixel shaded">
         <a href="/#top" data-waits={onFlight ? '' : undefined} class="name touch-target">
             {site.name}
         </a>
-        <nav aria-label="Main navigation" class="flex items-center gap-2.5 sm:gap-4 md:gap-8">
+        <nav aria-label="Main navigation" class="group">
             {NAV.map(({ label, href }) => (
                 <a href={href} data-nav-link class="nav-link link touch-target">
                     {label}
@@ -83,18 +83,13 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
             ))}
         </nav>
         {/* There is room for one more short link here. */}
-        <div data-header-links class="flex items-center gap-3 sm:gap-4 md:gap-8 lg:justify-self-end">
+        <div data-header-links class="group links">
             {profiles.map(({ label, href, icon }) => (
-                <a
-                    href={href}
-                    target="_blank"
-                    rel="me noopener noreferrer"
-                    class="link touch-target no-underline max-sm:hidden lg:underline"
-                >
-                    <svg viewBox="0 0 14 14" class="mark block lg:hidden" aria-hidden="true">
+                <a href={href} target="_blank" rel="me noopener noreferrer" class="profile link touch-target">
+                    <svg viewBox="0 0 14 14" class="mark" aria-hidden="true">
                         <path d={icon} />
                     </svg>
-                    <span class="max-lg:sr-only">{label}</span>
+                    <span class="profile-name">{label}</span>
                     <span class="sr-only">(opens in new tab)</span>
                 </a>
             ))}
@@ -108,6 +103,37 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 </header>
 
 <style>
+    /* It is as large as the small type of the page, unless what is in it then takes more than the width of the screen.
+       `--takes` is that width in pixels of the type, with the least that has to be free between the words. */
+    .bar {
+        --takes: 262;
+        --fits: calc((100vw - 2 * var(--gutter)) / var(--takes));
+        --size: min(var(--dot), max(round(down, var(--fits), 1px), min(2px, round(down, var(--fits), 1px / 12))));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: var(--header);
+    }
+
+    .group {
+        display: flex;
+        align-items: center;
+        gap: calc(8 * var(--size));
+    }
+
+    .profile {
+        display: none;
+        text-decoration-line: none;
+    }
+
+    .profile-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
     .name {
         width: fit-content;
         white-space: nowrap;
@@ -134,7 +160,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         }
     }
 
-    @media (max-width: 39.9375rem) {
+    /* The name in two lines is less than half as wide. */
+    @media (width < 40rem) {
         .name {
             width: min-content;
             line-height: calc(12 * var(--size));
@@ -143,9 +170,56 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     }
 
     .mark {
-        height: 1.3125rem;
+        display: block;
+        height: calc(14 * round(down, var(--size), 0.5px));
         fill: currentColor;
         shape-rendering: crispEdges;
+    }
+
+    @media (width >= 40rem) {
+        .bar {
+            --takes: 376;
+        }
+
+        .group {
+            gap: calc(12 * var(--size));
+        }
+
+        .profile {
+            display: block;
+        }
+    }
+
+    @media (width >= 70rem) {
+        .bar {
+            --takes: 530;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+        }
+
+        .group {
+            gap: calc(16 * var(--size));
+        }
+
+        .links {
+            justify-self: end;
+        }
+
+        .profile {
+            text-decoration-line: underline;
+        }
+
+        .profile-name {
+            position: static;
+            width: auto;
+            height: auto;
+            overflow: visible;
+            clip-path: none;
+        }
+
+        .mark {
+            display: none;
+        }
     }
 
     .nav-link:not([aria-current], :hover, :focus-visible) {
@@ -167,30 +241,6 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     :global(body:has(#menu:popover-open)) .menu-sign {
         --off: 0;
         translate: calc(-1 * var(--board)) var(--board);
-    }
-
-    @media (max-width: 48rem) {
-        .bar {
-            --size: 1.3333px;
-        }
-    }
-
-    @media (max-width: 23.9375rem) {
-        .bar {
-            --gutter: 0.875rem;
-            --size: 1.25px;
-            gap: 0.375rem;
-        }
-
-        .bar > * {
-            gap: 0.5rem;
-        }
-    }
-
-    @media (max-width: 21.4375rem) {
-        .bar {
-            --size: 1.1px;
-        }
     }
 
     /* Once the page scrolls up under it the header wears the colour of the sky behind it, down to an edge that lets

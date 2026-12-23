@@ -170,10 +170,10 @@ const doneIcon = pixelPath([
     .heading {
         width: 7.4em;
         margin-left: -0.03em;
-        font-size: max(2.25rem, min((100vw - 2.5rem) / 7.3, var(--room) / 2));
+        font-size: max(2.25rem, min((100vw - 2 * var(--gutter)) / 7.3, var(--room) / 2));
         letter-spacing: -0.015em;
         line-height: 0.98;
-        text-wrap: balance;
+        text-wrap-style: balance;
     }
 
     /* Below the words, and only as low as the hill leaves it in sight. Where that is no room it sets behind the hill, or
@@ -204,11 +204,12 @@ const doneIcon = pixelPath([
     /* The letters keep their place on the slope of the drawing, whose middle is the middle of the screen. */
     .hillside {
         bottom: calc(var(--meadow) + 100 * var(--cell));
-        left: max(1rem, 50% - 224 * var(--cell));
+        left: var(--gutter);
     }
 
     .address {
-        --size: min(2 * var(--cell), (100vw - 2rem) / 180);
+        /* The address and the icon behind it take 193 of these. */
+        --size: min(2 * var(--cell), (100vw - 2 * var(--gutter)) / 193);
         --side: var(--chalk-shade, #9db4e6);
         position: relative;
         display: block;
@@ -559,7 +560,7 @@ const doneIcon = pixelPath([
     }
 
     /* On a phone the things in the meadow stand in two rows. */
-    @media (max-width: 1023px) and (orientation: portrait) {
+    @media (orientation: portrait) {
         .ending {
             --meadow: calc(94 * var(--cell));
         }
@@ -570,7 +571,6 @@ const doneIcon = pixelPath([
         }
 
         .meadow {
-            --gutter: 1rem;
             display: grid;
             grid-template-columns: 1fr auto;
             align-content: end;
@@ -602,7 +602,7 @@ const doneIcon = pixelPath([
 
         /* The build is one line of at most 176 dots, next to the hut. */
         .stone {
-            --size: clamp(1px, (100vw - 2rem - 70 * var(--cell)) / 176, 1.2px);
+            --size: clamp(1px, (100vw - 2 * var(--gutter) - 70 * var(--cell)) / 176, 1.2px);
         }
     }
 
@@ -612,29 +612,29 @@ const doneIcon = pixelPath([
         }
     }
 
-    @media (max-width: 1023px) and (orientation: portrait) and (min-height: 44rem) {
+    @media (orientation: portrait) and (min-height: 44rem) {
         .heading {
             width: 5.95em;
-            font-size: min((100vw - 2.5rem) / 5.9, var(--room) / 2.95);
+            font-size: min((100vw - 2 * var(--gutter)) / 5.9, var(--room) / 2.95);
         }
     }
 
     /* Two lines, and the sun right of them */
-    @media (max-width: 1023px) and (orientation: portrait) and (max-height: 43.99rem) {
+    @media (orientation: portrait) and (max-height: 43.99rem) {
         .heading {
             font-size: min(
-                max(2.25rem, min((100vw - 2.5rem) / 7.3, var(--room) / 2)),
+                max(2.25rem, min((100vw - 2 * var(--gutter)) / 7.3, var(--room) / 2)),
                 (100vw - 2.75rem - 28 * var(--cell)) / 6.75
             );
         }
 
         .sun-ends {
-            left: calc(100vw - 1rem - var(--sun));
+            left: calc(100vw - var(--gutter) - var(--sun));
         }
     }
 
     /* The smallest phones: the foreground is lower and what stands in it smaller, until the sky has room for the words. */
-    @media (max-width: 1023px) and (orientation: portrait) and (max-height: 38rem) {
+    @media (orientation: portrait) and (max-height: 38rem) {
         .ending {
             --above: calc(3 * var(--cell));
             --meadow: clamp(66 * var(--cell), 100svh - var(--header) - 4.5rem - 153 * var(--cell), 94 * var(--cell));
@@ -645,22 +645,16 @@ const doneIcon = pixelPath([
         }
     }
 
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+    @media (orientation: landscape) {
         .heading {
             width: auto;
-            font-size: min((100vw - 6rem) / 13.9, max(2.75rem, var(--room)));
+            font-size: min((100vw - 2 * var(--gutter)) / 13.9, max(2.75rem, var(--room)));
             white-space: nowrap;
         }
     }
 
-    @media (min-width: 64rem) {
-        .address {
-            --size: min(2 * var(--cell), round(down, (100vw - 2rem) / 180, 1px));
-        }
-    }
-
     /* A phone held sideways: the foreground sinks until the sky has room for the words with the sun right of them. What
-       stands in the meadow leaves a gap for the crew, and the address one for the icon behind it. */
+       stands in the meadow leaves a gap for the crew. */
     @media (orientation: landscape) and (max-height: 30rem) {
         .ending {
             --above: var(--cell);
@@ -685,19 +679,6 @@ const doneIcon = pixelPath([
 
         .tethered {
             margin-left: auto;
-        }
-
-        .address {
-            --size: min(2 * var(--cell), (100vw - 2rem) / 198);
-        }
-    }
-
-    @media (max-width: 75rem) and (min-height: 30.01rem) {
-        .address-icon {
-            top: auto;
-            right: 0;
-            bottom: calc(100% + 2 * var(--size));
-            left: auto;
         }
     }
 </style>

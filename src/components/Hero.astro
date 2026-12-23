@@ -112,14 +112,13 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     /* One statement in one size, from edge to edge between the header and the hills. On a phone it breaks at the same
        words as it does further up, so that there it only has to move. */
     .hero-words {
-        --edge: 1.25rem;
-        --wide: calc(100vw - 2 * var(--edge));
+        --wide: calc(100vw - 2 * var(--gutter));
         --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
         --leading: 1.13;
         --lines: 6;
         --type: min(var(--wide) / 7.15, var(--sky-height) / 7.6);
         --sun: clamp(14 * var(--cell), 4.2vw, 27 * var(--cell));
-        padding: calc(var(--header) + 1svh) var(--edge) 0;
+        padding: calc(var(--header) + 1svh) var(--gutter) 0;
         font-size: var(--type);
     }
 
@@ -173,19 +172,13 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     .sentence {
         width: 7.2em;
         /* It ends well above the balloon, which waits below it. */
-        font-size: min((100vw - 2.5rem) / 7.15, (57svh - var(--header) - 2rem) / 5.23);
+        font-size: min((100vw - 2 * var(--gutter)) / 7.15, (57svh - var(--header) - 2rem) / 5.23);
         letter-spacing: -0.02em;
         line-height: 1;
         text-wrap: wrap;
     }
 
-    @media (min-width: 768px) {
-        .hero-words {
-            --edge: 3rem;
-        }
-    }
-
-    @media (min-width: 900px), (orientation: landscape) {
+    @media (orientation: landscape) {
         .hero-words {
             --leading: 1.19;
             --lines: 3;
@@ -206,7 +199,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         }
     }
 
-    @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+    @media (orientation: landscape) {
         /* High enough that its last line slides past above the balloon in a low window as well */
         .tagline {
             --hangs: calc(var(--header) + 1svh);
@@ -216,7 +209,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             /* Five lines that end left of the balloon's way up */
             width: 7.6em;
             margin-left: -0.03em;
-            font-size: min((71vw - 3rem - 24 * var(--cell)) / 7.1, (97svh - var(--header) - 1.5rem) / 5);
+            font-size: min((71vw - var(--gutter) - 24 * var(--cell)) / 7.1, (97svh - var(--header) - 1.5rem) / 5);
         }
     }
 
@@ -244,24 +237,18 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         --stand-height: 5;
         position: absolute;
         bottom: calc(5 * var(--cell));
-        left: 3rem;
+        left: var(--gutter);
     }
 
-    @media (max-width: 1023px) and (orientation: portrait) {
+    @media (orientation: portrait) {
         .cue {
-            right: 0.5rem;
+            right: var(--gutter);
             left: auto;
         }
 
+        /* Short enough to end beside the balloon's string */
         .cue .sign {
-            --size: 1.3333px;
-        }
-    }
-
-    /* Short enough to end beside the balloon's string */
-    @media (max-width: 22rem) {
-        .cue .sign {
-            --size: 1.1px;
+            --size: min(var(--dot), (50vw - var(--gutter) - 18 * var(--cell)) / 104);
         }
     }
 
@@ -277,13 +264,13 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             z-index: 1;
         }
 
-        /* The words of the first screen turn into the sentence, so the way there and on to the first job is short. */
+        /* The words of the first screen turn into the sentence, so the way there is short. */
         :global(html:not([data-sky='off'])) .hero {
             height: 72svh;
         }
 
         :global(html:not([data-sky='off'])) .tagline {
-            height: 63svh;
+            height: 100svh;
         }
 
         .sentence {

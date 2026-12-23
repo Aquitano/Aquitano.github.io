@@ -1,5 +1,18 @@
 @import 'tailwindcss';
 
+/* Registered so that a script reads them as lengths. */
+@property --cell {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 3px;
+}
+
+@property --dot {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 2px;
+}
+
 @custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
 
 :root {
@@ -17,19 +30,26 @@
     /* The top of the sky right now, kept in step by Sky.astro. */
     --sky: var(--day);
 
-    /* One pixel of the page's pixel art. */
-    --cell: 3px;
+    /* One pixel of the page's pixel art. A screen shows at least 480 by 270 of them, and one held upright 270 by 270.
+       The fewer there are, the less room the landscapes leave for the sky and its words. */
+    --cell: max(2px, round(down, min(100vw / 480, 100svh / 270), 1px));
 
-    /* One pixel of its small type. */
-    --dot: 2px;
+    /* One pixel of its small type. A screen has room for 640 of them side by side and 360 one below the other, and one
+       held upright for 260 and 426. They are as large as that allows, in whole pixels of the screen. */
+    --dot: max(4px / 3, round(min(100vw / 640, 100svh / 360), 1px));
 
-    /* What the sign to the next stop takes at the bottom of the screen, where there is room for one. */
-    --sign-room: calc(26 * var(--cell));
+    /* What the sign to the next stop takes at the bottom of the screen with the gap above it, where there is room for one. */
+    --sign-room: calc(28 * var(--cell) + 8 * var(--dot));
 
     /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
     --shade-x: -1;
     --shade-y: 1;
     --shade: rgb(8 14 60 / 0.62);
+
+    --header: 4rem;
+
+    /* What every page keeps free on both sides */
+    --gutter: calc(24 * var(--dot));
 
     /* The one line across the screen that the balloon keeps to, all the way up. */
     --axis: 50%;
@@ -38,48 +58,37 @@
     --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
-@media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
+@media (min-resolution: 1.5dppx) {
     :root {
-        --axis: 71%;
+        --dot: max(4px / 3, round(down, min(100vw / 640, 100svh / 360), 0.5px));
     }
 }
 
-@media (max-width: 40rem) {
+@media (orientation: portrait) {
     :root {
-        --dot: 1.5px;
+        --cell: max(2px, round(down, min(100vw, 100svh) / 270, 1px));
+        --dot: max(4px / 3, round(down, min(100vw / 260, 100svh / 426), 0.5px));
+        --gutter: calc(14 * var(--dot));
+        --header: min(4rem, 9svh);
     }
 }
 
-@media (max-width: 40rem) and (max-height: 44rem), (max-height: 30rem) {
+@media (orientation: portrait) and (min-width: 40rem) and (max-resolution: 1.49dppx) {
     :root {
-        --dot: 1.3333px;
+        --dot: round(down, min(100vw / 260, 100svh / 426), 1px);
+    }
+}
+
+/* Pictures hang beside the text, or above it where the screen is held upright. */
+@media (orientation: landscape) {
+    :root {
+        --axis: 72%;
     }
 }
 
 @media (max-height: 38rem) {
     :root {
         --sign-room: 0px;
-    }
-}
-
-/* A phone or a low window shows more of the picture in smaller pixels, and the clouds have room for more words. */
-@media (max-width: 40rem), (max-height: 48rem) and (max-width: 1900px) {
-    :root {
-        --cell: 2px;
-    }
-}
-
-@media (min-width: 1800px) and (min-height: 1000px) {
-    :root {
-        --cell: 4px;
-        --dot: 3px;
-    }
-}
-
-@media (min-width: 2800px) and (min-height: 1400px) {
-    :root {
-        --cell: 6px;
-        --dot: 4px;
     }
 }
 
@@ -185,13 +194,13 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 @layer base {
     p,
     li {
-        text-wrap: pretty;
+        text-wrap-style: pretty;
     }
 
     h1,
     h2,
     h3 {
-        text-wrap: balance;
+        text-wrap-style: balance;
     }
 }
 
@@ -213,7 +222,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 }
 
 :root {
-    --header: 4rem;
     --section-gap: clamp(7rem, 16vw, 13rem);
     /* The most that the content of a page takes of a wide screen */
     --measure: 92rem;
@@ -231,15 +239,8 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     }
 
     .section-x {
-        --gutter: 1.25rem;
         padding-left: max(var(--gutter), env(safe-area-inset-left), calc((100% - var(--measure)) / 2));
         padding-right: max(var(--gutter), env(safe-area-inset-right), calc((100% - var(--measure)) / 2));
-    }
-
-    @media (min-width: 768px) {
-        .section-x {
-            --gutter: 3rem;
-        }
     }
 
     /* Anchor and shortcut jumps land the section's heading, not its top padding, under the header. */
@@ -372,8 +373,10 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         background: var(--stands-in) 0 0 / 100% 100%;
     }
 
-    /* A stop of the climb: a text on the left, and on a line to the right of it the balloon with a picture on its rope. */
+    /* A stop of the climb: a text, and the balloon with a picture on its rope. */
     .stop {
+        --column: calc(100vw - 2 * var(--gutter));
+        --leading: 16;
         position: relative;
         min-height: 100svh;
         scroll-margin-top: 0;
@@ -381,42 +384,43 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     .stop-text {
         z-index: 10;
-        max-width: calc(304 * var(--dot));
+        width: min(var(--column), 300 * var(--dot));
+        line-height: calc(var(--leading) * var(--dot));
     }
 
-    /* Two of the pixels of the text below it, and less where the longest name would not fit into one line */
+    /* The page has type in three sizes: this small one, twice that for a name, and three times for a job, which weighs
+       more than a project. The longest name of a project is 116 pixels long. */
     .stop-title {
-        --size: min(2 * var(--dot), round(down, (var(--column, 100vw - 2.5rem)) / 116, 0.25px));
+        --size: min(2 * var(--dot), round(down, var(--column) / 116, 0.25px));
         width: fit-content;
         line-height: calc(14 * var(--size));
     }
 
-    /* A job weighs more than a project: larger type, a larger number and more of the page. */
     .stop[data-job] .stop-title {
-        --size: calc(2 * var(--cell));
+        --size: calc(3 * var(--dot));
     }
 
     .stop-aside {
-        margin-top: calc(6 * var(--dot));
+        margin-top: calc(4 * var(--dot));
         color: var(--muted);
+        text-wrap-style: balance;
     }
 
     .stop-body {
-        max-width: calc(300 * var(--dot));
-        margin-top: calc(6 * var(--dot));
+        margin-top: calc(8 * var(--dot));
+        text-wrap-style: balance;
     }
 
     .stop-links {
-        display: flex;
-        flex-wrap: wrap;
-        gap: calc(6 * var(--dot)) calc(14 * var(--dot));
-        margin-top: calc(10 * var(--dot));
+        margin-top: calc(8 * var(--dot));
     }
 
-    @media (pointer: coarse) {
-        .stop-links {
-            row-gap: 1.25rem;
-        }
+    /* They stay in pairs, so that a line never has only the last of four. */
+    .stop-links,
+    .stop-pair {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(4 * var(--dot)) calc(12 * var(--dot));
     }
 
     .stop-art {
@@ -424,21 +428,14 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         height: auto;
     }
 
-    @media (min-width: 1024px) {
+    @media (orientation: landscape) {
         .stop {
-            --column: 42vw;
-        }
-
-        .stop-aside {
-            margin-top: calc(8 * var(--dot));
-        }
-
-        .stop-body {
-            margin-top: calc(10 * var(--dot));
+            --column: 45vw;
+            --leading: 18;
         }
     }
 
-    /* Without a script each stop is a page of its own with its picture beside the text, or above it on a phone. */
+    /* Without a script each stop is a page of its own with its picture beside the text, or above it. */
     @media (scripting: none) {
         .stop {
             display: flex;
@@ -455,7 +452,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
             object-position: left;
         }
 
-        @media (min-width: 1024px) {
+        @media (orientation: landscape) {
             .stop {
                 flex-direction: row;
                 align-items: center;
@@ -469,48 +466,11 @@ html:not([data-sky]) body:not(:has([data-hero])) {
             display: none;
         }
 
+        /* Every title rests at one height, which src/lib/layout.ts finds for the screen. */
         .stop-text {
-            --from: max(48svh, 100svh - 27rem);
             position: absolute;
-            top: var(--header);
-            right: var(--gutter);
-            left: var(--gutter);
-            display: flex;
-            flex-direction: column;
-            /* What is below it is the room for the sign to the next stop. */
-            height: calc(100svh - var(--header) - 1.25rem - var(--sign-room));
-            pointer-events: none;
-        }
-
-        .stop[data-job] .stop-text {
-            --from: max(42svh, min(22rem, 52svh));
-        }
-
-        .stop-text > * {
-            flex: none;
-            pointer-events: auto;
-        }
-
-        /* The room for the picture. A long text on a short phone takes some of it. */
-        .stop-text::before {
-            flex: 0 1 calc(var(--from) - var(--header));
-            content: '';
-        }
-
-        @media (min-width: 1024px), (orientation: landscape) and (max-height: 30rem) {
-            .stop-text {
-                top: 50svh;
-                right: auto;
-                left: max(var(--gutter), (100% - var(--measure)) / 2);
-                display: block;
-                width: 42vw;
-                height: auto;
-                translate: 0 round(-50%, 1px);
-            }
-
-            .stop-text::before {
-                content: none;
-            }
+            top: var(--titles, 30svh);
+            left: max(var(--gutter), (100% - var(--measure)) / 2);
         }
     }
 
@@ -527,28 +487,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         /* src/lib/passing.ts says which text is near enough to show. */
         [data-passes]:not([data-near]) {
             opacity: 0;
-        }
-
-        [data-passes]:not([data-near]) > * {
             pointer-events: none;
-        }
-    }
-
-    /* On a phone the parachute comes down along the right edge, past the texts. */
-    @media (max-width: 1023px) and (orientation: portrait) {
-        .beside-descent {
-            max-width: 64vw;
-        }
-    }
-
-    /* A small phone, or a larger one that shows its toolbars */
-    @media (max-width: 1023px) and (orientation: portrait) and (max-height: 38rem) {
-        .stop[data-job] .stop-title {
-            --size: 3px;
-        }
-
-        .stop-links {
-            row-gap: 0.75rem;
         }
     }
 

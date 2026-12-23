@@ -2,19 +2,22 @@
 import OperateKey from './OperateKey.astro';
 import { jobs } from '../lib/data';
 
+/** The last three words share a line. Browsers balance the lines of short texts only. */
+const endsTogether = (text: string) => text.replace(/ (\S+) (\S+)$/, '\u00a0$1\u00a0$2');
+
 const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
 ---
 
 <section id="experience" data-section="Experience" data-utc="09:06" class="relative scroll-mt-0">
     <h2 class="sr-only">Jobs</h2>
-    {jobs.map(({ id, company, role, value, screens, context }) => {
+    {jobs.map(({ id, company, role, value, context }) => {
         const number = drawings[`../assets/figures/${id}.png`]?.default;
         return (
-            <article id={id} data-stop={company} data-job class="stop section-x" style={`--screens: ${screens}`}>
+            <article id={id} data-stop={company} data-job class="stop section-x">
                 <div data-passes data-quiet-sky class="stop-text">
                     <h3 class="stop-title pixel shaded">{company}</h3>
                     <p class="stop-aside pixel shaded">{role}</p>
-                    <p class="stop-body pixel shaded">{context}</p>
+                    <p class="stop-body pixel shaded">{endsTogether(context)}</p>
                 </div>
                 {number && (
                     <img

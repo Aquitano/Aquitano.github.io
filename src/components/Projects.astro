@@ -11,8 +11,7 @@ interface Props {
 
 const { work } = Astro.props;
 
-/** How many screens of scrolling a project gets, and the stop that several small ones share. A job gets more. */
-const SCREENS = { own: 1.2, shared: 1 };
+const pairsOf = <T,>(items: T[]) => items.flatMap((_, i) => (i % 2 ? [] : [items.slice(i, i + 2)]));
 ---
 
 <section id="work" data-section="Work" data-utc="10:30" class="relative scroll-mt-0">
@@ -21,12 +20,7 @@ const SCREENS = { own: 1.2, shared: 1 };
         const isShared = projects.length > 1;
         const Entry = isShared ? 'div' : Fragment;
         return (
-            <article
-                id={stop}
-                data-stop={label}
-                class="stop section-x"
-                style={`--screens: ${isShared ? SCREENS.shared : SCREENS.own}`}
-            >
+            <article id={stop} data-stop={label} class="stop section-x">
                 {/* Every project keeps an address of its own at the stop that it shares. */}
                 {projects.slice(1).map(({ id }) => (
                     <span id={`project-${id}`} class="absolute top-0" />
@@ -44,22 +38,23 @@ const SCREENS = { own: 1.2, shared: 1 };
                             </p>
                             <p class="stop-body pixel shaded">{summary}</p>
                             <div class="stop-links pixel shaded">
-                                <a href={`/work/${id}`} class="link touch-target">
-                                    Case study<span class="sr-only">: {title}</span>
-                                </a>
-                                {links.map((link) => (
-                                    <a
-                                        href={link.href}
-                                        target={opensNewTab(link) ? '_blank' : undefined}
-                                        rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
-                                        class="link touch-target"
-                                    >
-                                        {link.label}
-                                        <span class="sr-only">
-                                            for {title}
-                                            {opensNewTab(link) && ' (opens in new tab)'}
-                                        </span>
-                                    </a>
+                                {pairsOf([{ label: 'Case study', href: `/work/${id}` }, ...links]).map((pair) => (
+                                    <span class="stop-pair">
+                                        {pair.map((link) => (
+                                            <a
+                                                href={link.href}
+                                                target={opensNewTab(link) ? '_blank' : undefined}
+                                                rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
+                                                class="link touch-target"
+                                            >
+                                                {link.label}
+                                                <span class="sr-only">
+                                                    {link.href.startsWith('/work/') ? `: ${title}` : ` for ${title}`}
+                                                    {opensNewTab(link) && ' (opens in new tab)'}
+                                                </span>
+                                            </a>
+                                        ))}
+                                    </span>
                                 ))}
                             </div>
                         </Entry>
@@ -92,51 +87,25 @@ const SCREENS = { own: 1.2, shared: 1 };
 </section>
 
 <style>
-    /* Several projects at one stop: a list of small entries instead of one large one. */
+    /* Several projects at one stop: a list of short entries. src/lib/layout.ts leaves out what the screen has no room for,
+       first the summaries and then the lines that name them. The case studies say all of it. */
     .shared {
-        display: flex;
-        flex-direction: column;
-        gap: calc(12 * var(--dot));
+        display: grid;
+        gap: calc(6 * var(--dot));
+        width: var(--column);
     }
 
-    .shared .stop-title {
-        --size: round(1.5 * var(--dot), 1px);
-    }
-
-    .shared .stop-aside {
+    .shared :is(.stop-aside, .stop-body) {
         margin-top: 0;
     }
 
-    .shared .stop-body {
+    .shared .stop-links {
         margin-top: calc(2 * var(--dot));
     }
 
-    .shared .stop-links {
-        margin-top: calc(4 * var(--dot));
-    }
-
-    /* The list hangs in one place, so it has to fit on the screen: in smaller type on a large one, and without the
-       summaries on a small one. The case studies say the rest. */
-    @media (min-width: 1800px) and (max-height: 80rem) {
-        .shared {
-            --dot: 2px;
-        }
-    }
-
-    @media (scripting: enabled) and (max-width: 1023px), (scripting: enabled) and (max-height: 50rem) {
-        .shared .stop-body {
-            display: none;
-        }
-    }
-
-    @media (scripting: enabled) and (max-height: 30rem) {
-        .shared {
-            gap: calc(6 * var(--dot));
-        }
-
-        .shared .stop-aside {
-            display: none;
-        }
+    .shared[data-brief] .stop-body,
+    .shared[data-brief='2'] .stop-aside {
+        display: none;
     }
 
     .stop-pictures {
