@@ -1,4 +1,5 @@
 ---
+import boat from '../assets/land/boat.png';
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
@@ -54,6 +55,18 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                     />
                 </div>
             ))}
+            <div data-land="1.3" class="river">
+                <div data-boat class="boat" style={`--w: ${boat.width}; --h: ${boat.height}`}>
+                    <img
+                        data-lit
+                        src={boat.src}
+                        width={boat.width}
+                        height={boat.height}
+                        alt=""
+                        class="land-sheet pixels"
+                    />
+                </div>
+            </div>
         </div>
         {/* Where a season can stand something on the meadow */}
         <div
@@ -129,6 +142,20 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         left: 78vw;
     }
 
+    .river {
+        position: absolute;
+        bottom: calc(20 * var(--cell));
+        left: 0;
+    }
+
+    /* Out of sight until nobody has done anything for a while */
+    .boat {
+        position: relative;
+        width: calc(var(--w) * var(--cell));
+        height: calc(var(--h) * var(--cell));
+        visibility: hidden;
+    }
+
     .hero-status {
         margin-top: 0.75rem;
         font-size: 1.25rem;
@@ -195,7 +222,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
     /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
     @media (orientation: landscape) and (max-height: 30rem) {
-        .hero-stage .land {
+        .hero-stage :is(.land, .river) {
             translate: 0 4.75rem;
         }
 
@@ -307,6 +334,9 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
     const SHINES_PER_SECOND = 12;
 
+    /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
+    const BOAT = { waits: 25, speed: 14, rocks: 1.1 };
+
     const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
 
     /** The colours of what stands in the landscape at the end of the page without being part of its drawing. */
@@ -383,6 +413,37 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         if (!prefersReducedMotion()) {
             for (const word of document.querySelectorAll('[data-breaks]')) {
                 word.addEventListener('pointerenter', letBreak);
+            }
+
+            const boat = stage.querySelector<HTMLElement>('[data-boat]');
+
+            const sail = () => {
+                if (!boat || stage.style.visibility || gsap.isTweening(boat)) return;
+
+                const cell = boat.offsetWidth / Number(boat.style.getPropertyValue('--w'));
+                const way = stage.clientWidth + boat.offsetWidth;
+                const seconds = way / (BOAT.speed * cell);
+
+                gsap.fromTo(
+                    boat,
+                    { autoAlpha: 1, x: -boat.offsetWidth },
+                    {
+                        x: stage.clientWidth,
+                        duration: seconds,
+                        ease: 'none',
+                        modifiers: { x: gsap.utils.unitize(gsap.utils.snap(cell)) },
+                        onUpdate() {
+                            boat.style.top = `${Math.floor(this.time() / BOAT.rocks) % 2 ? cell : 0}px`;
+                        },
+                        onComplete: () => gsap.set(boat, { autoAlpha: 0 }),
+                    },
+                );
+            };
+
+            const idle = gsap.delayedCall(BOAT.waits, sail);
+
+            for (const type of ['pointermove', 'pointerdown', 'keydown', 'scroll', 'touchmove']) {
+                window.addEventListener(type, () => idle.restart(true), { passive: true });
             }
 
             const layers = [...stage.querySelectorAll<HTMLElement>('[data-land]')];
