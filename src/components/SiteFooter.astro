@@ -492,8 +492,12 @@ const doneIcon = pixelPath([
         visibility: hidden;
     }
 
-    .hut:focus-visible .shutters {
+    .hut:is(:focus-visible, :active) .shutters {
         visibility: visible;
+    }
+
+    .hut:active .board {
+        translate: -50% var(--cell);
     }
 
     .board {
