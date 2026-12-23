@@ -99,8 +99,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
                 </a>
             ))}
             {onFlight && (
-                <button type="button" popovertarget="flight-plan" class="touch-target cursor-pointer">
-                    <span class="map-sign sign">Map</span>
+                <button type="button" popovertarget="menu" class="touch-target cursor-pointer">
+                    <span class="menu-sign sign sign-plain">Menu</span>
                 </button>
             )}
         </div>
@@ -136,14 +136,14 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     }
 
     /* It hangs from the top of the screen in the pixels of the letters, so that the header stays as low as it is. */
-    .map-sign {
+    .menu-sign {
         --board: var(--size);
         display: block;
         text-shadow: none;
     }
 
     @media (hover: hover) and (pointer: fine) {
-        .map-sign:hover {
+        .menu-sign:hover {
             filter: brightness(1.12) drop-shadow(calc(-1 * var(--board)) var(--board) 0 rgb(8 14 60 / 0.4));
         }
     }
@@ -163,6 +163,12 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
         .bar > * {
             gap: 0.5rem;
+        }
+    }
+
+    @media (max-width: 21.4375rem) {
+        .bar {
+            --size: 1.1px;
         }
     }
 

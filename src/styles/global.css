@@ -289,11 +289,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         filter: drop-shadow(calc(-1 * var(--board)) var(--board) 0 rgb(8 14 60 / 0.4));
     }
 
-    .sign-back {
-        border-width: 0 var(--end) 0 var(--tip);
-        border-image: url('../assets/pixel/sign-back.svg') 0 3 0 9 fill / 0 var(--end) 0 var(--tip);
-    }
-
     .sign-plain {
         border-width: 0 var(--end);
         border-image: url('../assets/pixel/sign-plain.svg') 0 3 fill / 0 var(--end);

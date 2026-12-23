@@ -1,0 +1,294 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { homeCloud, jobs } from '../lib/data';
+import { projectStops } from '../lib/projectStops';
+
+interface Props {
+    work: CollectionEntry<'work'>[];
+}
+
+const { work } = Astro.props;
+
+/** `stop` is the place on the page that a row belongs to, which several projects can share. */
+type Row = { href: string; stop: string; label: string; value?: string };
+
+const groups: { label?: string; rows: Row[] }[] = [
+    { rows: [{ href: '#top', stop: 'top', label: 'Launch' }] },
+    {
+        label: 'Jobs',
+        rows: jobs.map(({ id, company, value }) => ({ href: `#${id}`, stop: id, label: company, value })),
+    },
+    {
+        label: 'Projects',
+        rows: projectStops(work).flatMap(({ id: stop, projects }) =>
+            projects.map(({ id, data: { title } }) => ({ href: `#project-${id}`, stop, label: title })),
+        ),
+    },
+    {
+        rows: [
+            { href: '#burst', stop: 'burst', label: 'Burst' },
+            { href: '#stack', stop: 'stack', label: homeCloud.words.join(' ') },
+            { href: '#contact', stop: 'contact', label: 'Contact' },
+        ],
+    },
+];
+---
+
+{/* Every place on the page in the colour that the sky has there, and the balloon at the one the visitor is at. */}
+<nav id="menu" popover aria-label="Menu" data-lenis-prevent class="menu pixel shaded">
+    <div class="way">
+        {groups.map(({ label, rows }) => (
+            <div class="group">
+                {label && (
+                    <p id={`menu-${label}`} data-menu-row class="row label">
+                        <span>{label}</span>
+                    </p>
+                )}
+                <ul aria-labelledby={label && `menu-${label}`}>
+                    {rows.map(({ href, stop, label: name, value }) => (
+                        <li>
+                            <a href={href} data-menu-row data-menu-stop={stop} class="row">
+                                <span class="name">{name}</span>
+                                {value && <span class="value">{value}</span>}
+                            </a>
+                        </li>
+                    ))}
+                </ul>
+            </div>
+        ))}
+        <span data-menu-marker class="marker"></span>
+    </div>
+</nav>
+
+<style>
+    .menu {
+        --size: var(--dot);
+        --frame: calc(4 * var(--size));
+        /* All of it fits below the header where a row can get that low, and scrolls where it cannot. */
+        --room: calc(100dvh - var(--header) - 1rem - 2 * var(--frame));
+        --row: clamp(15 * var(--size), var(--room) / 16, 19 * var(--size));
+        --at: calc(14.5 * var(--size));
+        inset: calc(var(--header) + 0.25rem) 3rem auto auto;
+        width: min(170 * var(--size), 100vw - 1.5rem);
+        max-height: calc(100dvh - var(--header) - 0.75rem);
+        margin: 0;
+        padding: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: var(--frame) solid transparent;
+        border-image: url('../assets/pixel/frame.svg') 4 / var(--frame);
+        background: var(--deep) padding-box;
+        color: var(--fg);
+        filter: drop-shadow(calc(-1 * var(--size)) var(--size) 0 rgb(8 14 60 / 0.4));
+    }
+
+    .way {
+        position: relative;
+        overflow: clip;
+        isolation: isolate;
+    }
+
+    /* The dotted way from the first place to the last */
+    .way::before {
+        content: '';
+        position: absolute;
+        inset-block: calc(var(--row) / 2);
+        left: calc(var(--at) - var(--size) / 2);
+        z-index: 1;
+        width: var(--size);
+        background: repeating-linear-gradient(
+            rgb(255 255 255 / 0.55) 0 calc(2 * var(--size)),
+            transparent 0 calc(5 * var(--size))
+        );
+    }
+
+    .row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(8 * var(--size));
+        min-height: var(--row);
+        padding: 0 calc(8 * var(--size)) 0 calc(28 * var(--size));
+        background: var(--here, transparent);
+        line-height: calc(15 * var(--size));
+    }
+
+    /* The sky of one place dithers into that of the next. */
+    .row::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: calc(8 * var(--size));
+        background: var(--below, transparent);
+        mask: var(--fades) 0 0 / calc(4 * var(--size)) 100%;
+    }
+
+    .row > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    .label,
+    .value {
+        color: var(--muted);
+    }
+
+    a::before {
+        content: '';
+        position: absolute;
+        top: calc(50% - 2.5 * var(--size));
+        left: calc(var(--at) - 2.5 * var(--size));
+        z-index: 2;
+        width: calc(5 * var(--size));
+        height: calc(5 * var(--size));
+        background: var(--fg);
+    }
+
+    a[aria-current] .name {
+        color: #ffcf40;
+    }
+
+    a:focus-visible {
+        outline-offset: calc(-2 * var(--size));
+    }
+
+    @media (pointer: coarse) {
+        .menu {
+            --row: 2.75rem;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        a:hover .name {
+            text-decoration: underline;
+            text-decoration-thickness: var(--size);
+            text-underline-offset: calc(2 * var(--size));
+        }
+    }
+
+    .marker {
+        position: absolute;
+        top: 0;
+        left: calc(var(--at) - 4.5 * var(--size));
+        z-index: 3;
+        width: calc(9 * var(--size));
+        height: calc(12 * var(--size));
+        background: url('../assets/pixel/balloon.svg') 50% 50% / 100% auto no-repeat;
+        pointer-events: none;
+        visibility: hidden;
+    }
+
+    .marker[data-is='burst'] {
+        background-image: url('../assets/pixel/burst.svg');
+    }
+
+    .marker[data-is='parachute'] {
+        background-image: url('../assets/pixel/parachute.svg');
+    }
+
+    @media (max-width: 47.9375rem) {
+        .menu {
+            right: 0.75rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .menu:popover-open {
+            transition: translate 260ms steps(8);
+        }
+
+        @starting-style {
+            .menu:popover-open {
+                translate: 0 -0.75rem;
+            }
+        }
+    }
+</style>
+
+<script>
+    import { flight, readingAtScroll } from '../lib/flight';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { skyColor } from '../lib/sky';
+    import { stopAt, stopsOnPage } from '../lib/stops';
+
+    const DAY = { dusk: 0, night: 0 };
+
+    const menu = document.querySelector<HTMLElement>('#menu');
+
+    const marker = menu?.querySelector<HTMLElement>('[data-menu-marker]');
+
+    /** The rows from top to bottom, with the labels of the groups. */
+    const rows = [...(menu?.querySelectorAll<HTMLElement>('[data-menu-row]') ?? [])];
+
+    const links = rows.filter((row) => row instanceof HTMLAnchorElement);
+
+    if (menu && marker) {
+        const still = prefersReducedMotion();
+        let current: HTMLAnchorElement | undefined;
+
+        /** The balloon floats to a row. It bursts where it burst, and from there on it is a parachute. */
+        const floatTo = (row: HTMLAnchorElement | undefined, seconds = 0.6) => {
+            if (!row) return;
+
+            const y = row.offsetTop + (row.offsetHeight - marker.offsetHeight) / 2;
+            marker.dataset.is = row.dataset.is;
+            gsap.to(marker, {
+                y,
+                autoAlpha: 1,
+                duration: still ? 0 : seconds,
+                ease: 'back.out(1.4)',
+                snap: { y: marker.offsetWidth / 9 },
+                overwrite: true,
+            });
+        };
+
+        // Measured on opening, when the page has its final height.
+        menu.addEventListener('beforetoggle', (e) => {
+            if (e.newState !== 'open') return;
+
+            const stops = stopsOnPage();
+            const here = stops[stopAt(stops, window.scrollY)]?.el.id;
+            // The tagline is on the first screen as well.
+            current = links.find(({ dataset }) => dataset.menuStop === (here === 'tagline' ? 'top' : here));
+            let color = '';
+
+            // From the last row up, so that a label finds the colour of the first row below it.
+            for (const row of rows.toReversed()) {
+                const stop = stops.find(({ el }) => el.id === row.dataset.menuStop);
+                row.style.setProperty('--below', color);
+
+                if (stop) {
+                    const { altitude, time } = readingAtScroll(stop.top);
+                    const falls = stop.el.id !== 'burst' && time >= flight.burst;
+                    color = skyColor(altitude / 1000, DAY, 0);
+                    row.dataset.is = stop.el.id === 'burst' ? 'burst' : falls ? 'parachute' : 'balloon';
+                }
+
+                row.style.setProperty('--here', color);
+
+                if (row === current) row.setAttribute('aria-current', 'true');
+                else row.removeAttribute('aria-current');
+            }
+        });
+
+        // Its rows only have a height once it is open.
+        menu.addEventListener('toggle', (e) => {
+            if (e.newState !== 'open') return;
+
+            floatTo(current, 0);
+            current?.scrollIntoView({ block: 'nearest' });
+        });
+
+        for (const link of links) {
+            link.addEventListener('pointerenter', () => floatTo(link));
+            link.addEventListener('focus', () => floatTo(link));
+        }
+
+        menu.addEventListener('pointerleave', () => floatTo(current));
+
+        menu.addEventListener('click', (e) => {
+            if (e.target instanceof Element && e.target.closest('a')) menu.hidePopover();
+        });
+    }
+</script>
