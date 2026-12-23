@@ -157,6 +157,11 @@
 
     const STEP = 1 / 120;
 
+    /** How long and how far a finger can be on the balloon without dragging it, and how fast its tap sends it off. */
+    const TAP = { ms: 350, px: 8 };
+
+    const KNOCK = 120;
+
     /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
     const HOME = { pull: 30, drag: 6.4 };
 
@@ -257,7 +262,7 @@
         let operable: Hung[] = [];
         let pointer: Point | undefined;
         let rigAt: ((course: number) => Rig) | undefined;
-        let held: { x: number; y: number; pointer: number } | undefined;
+        let held: { x: number; y: number; pointer: number; from: Point; since: number } | undefined;
         let cell = 3;
         let columns = 1;
         let rows = 1;
@@ -909,8 +914,22 @@
             }
 
             grip.setPointerCapture(e.pointerId);
-            held = { x: e.clientX / cell - pull.x, y: e.clientY / cell - pull.y, pointer: e.pointerId };
+            held = {
+                x: e.clientX / cell - pull.x,
+                y: e.clientY / cell - pull.y,
+                pointer: e.pointerId,
+                from: { x: e.clientX, y: e.clientY },
+                since: e.timeStamp,
+            };
         });
+
+        /** A tap knocks the balloon away from the finger, and its load swings after it. */
+        const knock = (from: Point) => {
+            const away = { x: grabbed.x - from.x / cell, y: grabbed.y - from.y / cell };
+            const far = Math.max(1, Math.hypot(away.x, away.y));
+            pull.vx += (away.x / far) * KNOCK;
+            pull.vy += (away.y / far) * KNOCK * 0.6 - KNOCK * 0.3;
+        };
 
         grip.addEventListener('pointermove', (e) => {
             if (!held || held.pointer !== e.pointerId) return;
@@ -927,7 +946,18 @@
         });
 
         grip.addEventListener('lostpointercapture', (e) => {
+            const isTap =
+                held !== undefined &&
+                e.timeStamp - held.since < TAP.ms &&
+                Math.hypot(e.clientX - held.from.x, e.clientY - held.from.y) < TAP.px;
+
             held = undefined;
+
+            if (isTap) {
+                knock({ x: e.clientX, y: e.clientY });
+
+                return;
+            }
 
             // Held still before letting go is not a throw.
             if (e.timeStamp - lastMove > 90) Object.assign(pull, { vx: 0, vy: 0 });
@@ -943,6 +973,9 @@
             e.preventDefault();
             pull.vx += e.key === 'ArrowLeft' ? -70 : 70;
             pull.vy -= 12;
+        });
+        grip.addEventListener('click', (e) => {
+            if (e.detail === 0) knock({ x: grabbed.x * cell, y: (grabbed.y + grabbed.radius) * cell });
         });
 
         document.addEventListener(EMAIL_COPIED, () => {
