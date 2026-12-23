@@ -187,9 +187,76 @@ const queue: Operate = (art, calm) => {
     };
 };
 
+/** The colour of the line that checks, which is that of the signs. */
+const CHECKS = 'rgb(255 207 64)';
+
+/** How far wrong edits scatter, how many of them there are at once, and how long one check of all 5,000 edits takes. */
+const EDITS = { reach: 17, count: 70, lands: 0.2, check: 1, drops: 0.55 };
+
+/** Wrong edits land on the number. One check of all 5,000 takes a second and throws out every one of them. */
+const spoil: Operate = (art, calm) => {
+    let wrong: { pixel: Pixel; from: Place; thrown: number; caught: number }[] = [];
+
+    let began = -Infinity;
+    let ends = -Infinity;
+    const last = art.pixels.at(-1);
+    const across = ({ x }: Place) => (x + art.width / 2) / art.width;
+
+    const seen = (now: number) =>
+        wrong.flatMap(({ pixel, from, thrown, caught }): Pixel[] => {
+            const landed = calm ? 1 : clamp01((now - thrown) / EDITS.lands);
+            const dropped = (now - caught) / EDITS.drops;
+
+            if (dropped >= 1 || (calm && dropped > 0)) return [];
+
+            return [
+                {
+                    x: interpolate(from.x, pixel.x, landed),
+                    y: interpolate(from.y, pixel.y, landed) + Math.max(0, dropped) ** 2 * art.height * 0.8,
+                    color: CHANGED,
+                },
+            ];
+        });
+
+    return {
+        press: (now, at = { x: (Math.random() - 0.5) * art.width * 0.8, y: art.height / 2 }) => {
+            const away = (pixel: Pixel) => Math.hypot(pixel.x - at.x, pixel.y - at.y) * (0.4 + Math.random());
+
+            const hit = art.pixels
+                .map((pixel) => ({ pixel, off: away(pixel) }))
+                .toSorted((a, b) => a.off - b.off)
+                .slice(0, EDITS.count)
+                .map(({ pixel }) => pixel);
+
+            if (now >= ends) [began, wrong] = [now + EDITS.lands, []];
+
+            for (const pixel of hit) {
+                const passes = began + across(pixel) * EDITS.check;
+
+                const late = Math.max(0, Math.ceil((now + EDITS.lands - passes) / EDITS.check));
+
+                wrong.push({ pixel, from: at, thrown: now, caught: passes + late * EDITS.check });
+                ends = Math.max(ends, began + (late + 1) * EDITS.check + EDITS.drops);
+            }
+        },
+        isBusy: (now) => now < ends,
+        show: (pixel, now) => {
+            if (now >= ends) return [pixel];
+
+            const checked = now < ends - EDITS.drops && now > began ? ((now - began) % EDITS.check) / EDITS.check : -1;
+
+            const off = (checked - across(pixel)) * art.width;
+            const own = off >= 0 && off < 3 ? { ...pixel, color: CHECKS } : pixel;
+
+            return pixel === last ? [own, ...seen(now)] : [own];
+        },
+    };
+};
+
 const OPERATIONS = new Map([
     ['cloudflare', outage],
     ['check24', queue],
+    ['4process', spoil],
 ]);
 
 /** What a visitor can do with a job's number or a project's picture, where there is something to do. */

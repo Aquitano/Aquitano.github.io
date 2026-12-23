@@ -80,6 +80,7 @@ describe('operated pictures', () => {
     test.each([
         ['cloudflare', 'figures'],
         ['check24', 'figures'],
+        ['4process', 'figures'],
     ])('%s ends up complete, whatever somebody does with it', async (name, folder) => {
         const { art, operation } = await operated(name, folder);
         let now = 0;
@@ -103,7 +104,7 @@ describe('operated pictures', () => {
         expect(new Set(left.map(({ x, y }) => `${x},${y}`)).size).toBe(510);
     });
 
-    test.each(['check24'])('%s keeps its number while it works', async (name) => {
+    test.each(['check24', '4process'])('%s keeps its number while it works', async (name) => {
         const { art, operation } = await operated(name);
 
         for (let i = 0; i < 8; i++) operation.press(i * 0.2);
