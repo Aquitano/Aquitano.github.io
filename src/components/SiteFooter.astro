@@ -285,6 +285,32 @@ const doneIcon = pixelPath([
         }
     }
 
+    /* Once the address is copied they run along it, by day as well, and stay on while the crew says so. */
+    .address[data-copied]::after,
+    .address[data-copied] .address-text::after {
+        clip-path: inset(calc(-4 * var(--size)) calc(-4 * var(--size)));
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .address[data-copied]::after,
+        .address[data-copied] .address-text::after {
+            animation: lamps-run 450ms steps(15);
+        }
+    }
+
+    @keyframes lamps-run {
+        from {
+            clip-path: inset(
+                calc(-4 * var(--size)) calc(100% + 4 * var(--size)) calc(-4 * var(--size)) calc(-4 * var(--size))
+            );
+        }
+    }
+
+    /* The letters go down between the posts they stand on. */
+    .address:active .address-text {
+        translate: 0 calc(var(--size) / 2);
+    }
+
     .address-icon {
         position: absolute;
         top: calc(5 * var(--size));
