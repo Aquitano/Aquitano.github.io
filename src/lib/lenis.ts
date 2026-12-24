@@ -1,7 +1,8 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
-import { readView } from './view';
+import { stopAt, stopsOnPage } from './stops';
+import { readView, view } from './view';
 
 const { clamp, mapRange, pipe } = gsap.utils;
 
@@ -43,6 +44,7 @@ export function initSmoothScroll() {
 
     document.addEventListener('click', followAnchor);
     window.addEventListener('keydown', letKeysScroll);
+    window.addEventListener('popstate', focusRestored);
 }
 
 const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
@@ -68,9 +70,25 @@ function followAnchor(e: MouseEvent) {
     e.preventDefault();
     history.pushState(null, '', link.hash);
     scrollToTarget(target);
+    focusOn(target);
+}
 
+/** Tab goes on from there, without another scroll. */
+function focusOn(target: HTMLElement) {
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: true });
+}
+
+/** Back and Forward restore where the page was scrolled to, but not where the keyboard was. */
+function focusRestored() {
+    // The browser scrolls after it has fired the event.
+    requestAnimationFrame(() => {
+        readView();
+        const stops = stopsOnPage();
+        const stop = stops.at(stopAt(stops, view.y));
+
+        if (stop) focusOn(stop.el);
+    });
 }
 
 /**
