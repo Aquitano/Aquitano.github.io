@@ -770,11 +770,13 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const letters = new RenderTarget(gl, { width: 1, height: 1, depth: false, minFilter: gl.NEAREST });
     const clouds = new RenderTarget(gl, { width: 1, height: 1, depth: false });
     const textures = new Map<Word, Texture>();
+    let written = '';
 
     const take = (words: Word[]) => {
         for (const { texture } of textures.values()) gl.deleteTexture(texture);
 
         textures.clear();
+        written = '';
 
         for (const word of words) {
             const texture = new Texture(gl, {
@@ -950,7 +952,14 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             }
 
             shared.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => centred(quiet[i] ?? NOWHERE));
-            writeLetters(words);
+
+            // Words that hang still while the sky moves past them are the same picture until the next step of time.
+            const places = words.map(({ word: _, keepsOff: __, ...place }) => place);
+            const key = JSON.stringify([seconds, shared.uCells.value, shared.uQuiet.value, places]);
+
+            if (key !== written) writeLetters(words);
+
+            written = key;
 
             uniforms.uRamp.value = rampAt(dusk);
             uniforms.uGradient.value = [topAt(air, { dusk, night }), air.bottom * (1 - night * 0.62)];
