@@ -305,14 +305,14 @@ uniform float uMarked;
 uniform vec4 uKept[${KEPT}];
 
 ${wordShape}
-// Round heads of cloud with creases between them.
+// Round heads of cloud with creases between them. The nearest one is almost always in the closest four squares.
 float heads(vec2 p) {
-    vec2 i = floor(p);
+    ivec2 corner = ivec2(floor(p - 0.5));
     float nearest = 1.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 at = i + vec2(x, y);
-            vec2 away = at + texelFetch(uHeads, ivec2(at) & ivec2(${HEADS.columns - 1}, ${HEADS.rows - 1}), 0).rg - p;
+    for (int y = 0; y <= 1; y++) {
+        for (int x = 0; x <= 1; x++) {
+            ivec2 at = corner + ivec2(x, y);
+            vec2 away = vec2(at) + texelFetch(uHeads, at & ivec2(${HEADS.columns - 1}, ${HEADS.rows - 1}), 0).rg - p;
             nearest = min(nearest, dot(away, away));
         }
     }
