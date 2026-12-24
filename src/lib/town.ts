@@ -10,7 +10,7 @@ const toRgb = (hex: string): Rgb => [
 ];
 
 /** The colour of every window pane in src/assets/land/land-town.png. */
-const PANE = '51,70,124';
+const PANE: Rgb = [51, 70, 124];
 
 const LIT = ['#fff0ae', '#ffd76a', '#ffb84d'].map(toRgb);
 
@@ -66,14 +66,21 @@ const sheetOver = (image: HTMLImageElement): Sheet | undefined => {
 const repaint = ({ ctx }: Sheet, pixels: ImageData, tint: Tint) => {
     const { width, height } = pixels;
     const copy = ctx.createImageData(width, height);
-    const known = new Map<number, Rgb>();
+    // One number for each pixel
+    const from = new Uint32Array(pixels.data.buffer);
+    const to = new Uint32Array(copy.data.buffer);
+    const known = new Map<number, number>();
 
-    for (let i = 0; i < pixels.data.length; i += 4) {
-        const [red, green, blue, alpha] = pixels.data.subarray(i, i + 4);
-        const key = (red << 16) | (green << 8) | blue;
-        const color = known.get(key) ?? tinted([red, green, blue], tint);
-        known.set(key, color);
-        copy.data.set([...color, alpha], i);
+    for (let i = 0; i < from.length; i++) {
+        const color = known.get(from[i]);
+
+        if (color === undefined) {
+            const [red, green, blue, alpha] = pixels.data.subarray(i * 4, i * 4 + 4);
+            copy.data.set([...tinted([red, green, blue], tint), alpha], i * 4);
+            known.set(from[i], to[i]);
+        } else {
+            to[i] = color;
+        }
     }
 
     ctx.putImageData(copy, 0, 0);
@@ -84,9 +91,10 @@ type Pane = { cells: { x: number; y: number }[]; from: number };
 /** The windows of the town, each a patch of pane-coloured pixels that touch, and how dark it gets before its light goes on. */
 const findPanes = ({ data, width, height }: ImageData): Pane[] => {
     const left = new Set<number>();
+    const [red, green, blue] = PANE;
 
     for (let i = 0; i < width * height; i++) {
-        if (data.subarray(i * 4, i * 4 + 3).join(',') === PANE) left.add(i);
+        if (data[i * 4] === red && data[i * 4 + 1] === green && data[i * 4 + 2] === blue) left.add(i);
     }
 
     const panes: Pane[] = [];

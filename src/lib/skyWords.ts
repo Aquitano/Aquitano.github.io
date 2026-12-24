@@ -132,12 +132,14 @@ function blur(values: Float32Array, columns: number, rows: number, reach: number
             const start = line * next;
             let sum = 0;
 
-            for (let i = -reach; i < length; i++) {
+            for (let i = 0; i < reach && i < length; i++) sum += from[start + i * step];
+
+            for (let i = 0; i < length; i++) {
                 if (i + reach < length) sum += from[start + (i + reach) * step];
 
-                if (i - reach > 0) sum -= from[start + (i - reach - 1) * step];
+                if (i > reach) sum -= from[start + (i - reach - 1) * step];
 
-                if (i >= 0) to[start + i * step] = sum / (reach * 2 + 1);
+                to[start + i * step] = sum / (reach * 2 + 1);
             }
         }
 
@@ -268,6 +270,8 @@ const numbersFrom = (seed: number) => {
 
 const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 
+const smoothed = (share: number) => share * share * (3 - 2 * share);
+
 /** The noise that the clouds of the sky are made of in src/lib/sky.ts, from 0 to 1. */
 const cloudsFrom = (seed: number) => {
     const next = numbersFrom(seed);
@@ -276,16 +280,23 @@ const cloudsFrom = (seed: number) => {
     const at = (x: number, y: number) => lattice[(y % side) * side + (x % side)];
 
     const noise = (x: number, y: number) => {
-        const [left, top] = [Math.floor(x), Math.floor(y)];
-        const [across, down] = [x - left, y - top].map((share) => share * share * (3 - 2 * share));
+        const left = Math.floor(x);
+        const top = Math.floor(y);
+        const across = smoothed(x - left);
+        const down = smoothed(y - top);
         const upper = at(left, top) * (1 - across) + at(left + 1, top) * across;
         const lower = at(left, top + 1) * (1 - across) + at(left + 1, top + 1) * across;
 
         return upper * (1 - down) + lower * down;
     };
 
-    const layers = (x: number, y: number) =>
-        [0, 1, 2, 3].reduce((sum, i) => sum + noise(x * 2 ** i + i * 17, y * 2 ** i + i * 17) / 2 ** (i + 1), 0);
+    const layers = (x: number, y: number) => {
+        let sum = 0;
+
+        for (let i = 0; i < 4; i++) sum += noise(x * 2 ** i + i * 17, y * 2 ** i + i * 17) / 2 ** (i + 1);
+
+        return sum;
+    };
 
     return (x: number, y: number) => {
         const warp = layers(x * 1.7, y * 1.7) * 0.35;
