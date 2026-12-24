@@ -1,5 +1,8 @@
 ---
-import { headings, stack } from '../lib/data';
+import { headings, stack, type Tool } from '../lib/data';
+
+/** The ones that say where I used them come first. */
+const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - Number(!b.at));
 ---
 
 <section id="stack" data-section="Stack" data-stop="Stack" data-utc="12:58" class="stack">
@@ -12,12 +15,20 @@ import { headings, stack } from '../lib/data';
                 <dt class="label pixel">{label}</dt>
                 <dd class="tools">
                     <ul class="tiles pixel">
-                        {tools.map(({ name, at }) => (
-                            <li>
-                                <button data-tile type="button" aria-pressed={at ? 'false' : undefined} class="tile">
-                                    <span class="side front">{name}</span>
-                                    {at && <span class="side back">{at}</span>}
-                                </button>
+                        {placedFirst(tools).map(({ name, at }) => (
+                            <li class="tool">
+                                {at ? (
+                                    <>
+                                        <button data-tile type="button" aria-expanded="false" class="tile key">
+                                            {name}
+                                        </button>
+                                        <span data-place class="place">
+                                            {at}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span class="tile plain">{name}</span>
+                                )}
                             </li>
                         ))}
                     </ul>
@@ -39,7 +50,7 @@ import { headings, stack } from '../lib/data';
         display: grid;
         grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
         align-items: start;
-        padding-block: calc(13 * var(--dot)) calc(12 * var(--dot));
+        padding-block: calc(13 * var(--dot)) calc(4 * var(--dot));
         background: repeating-linear-gradient(
                 90deg,
                 var(--cloud-shade) 0 var(--cell),
@@ -53,73 +64,67 @@ import { headings, stack } from '../lib/data';
         line-height: calc(12 * var(--size));
     }
 
+    /* Every row has room below it for the board that says where I used something. */
     .tiles {
         display: flex;
         flex-wrap: wrap;
-        gap: calc(6 * var(--dot));
+        gap: 0 calc(6 * var(--dot));
     }
 
-    /* A tile with a name on it. On its back it says where I used that, and then it is made of wood. */
+    .tool {
+        position: relative;
+        padding-bottom: calc(20 * var(--dot));
+    }
+
     .tile {
-        --deep-by: calc(2 * var(--size));
-        display: grid;
-        cursor: pointer;
-        user-select: none;
-        text-align: center;
+        display: block;
+        --key-foot: var(--cloud-shade);
+        line-height: calc(19 * var(--size));
     }
 
-    .side {
-        grid-area: 1 / 1;
-        padding: calc(2 * var(--size)) calc(8 * var(--size)) calc(3 * var(--size) + var(--deep-by));
-        background: #fff;
-        line-height: calc(16 * var(--size));
-        white-space: nowrap;
-        box-shadow: inset 0 calc(-1 * var(--deep-by)) var(--cloud-shade);
-        clip-path: polygon(
-            0 var(--size),
-            var(--size) var(--size),
-            var(--size) 0,
-            calc(100% - var(--size)) 0,
-            calc(100% - var(--size)) var(--size),
-            100% var(--size),
-            100% calc(100% - var(--size)),
-            calc(100% - var(--size)) calc(100% - var(--size)),
-            calc(100% - var(--size)) 100%,
-            var(--size) 100%,
-            var(--size) calc(100% - var(--size)),
-            0 calc(100% - var(--size))
-        );
+    .plain {
+        padding: 0 calc(5 * var(--size)) calc(2 * var(--size));
     }
 
-    .back {
-        background: #ffcf40;
+    /* A wooden board that hangs from its tile on two strings */
+    .place {
+        position: absolute;
+        top: calc(21 * var(--size));
+        left: calc(4 * var(--size) + var(--aside, 0px));
+        z-index: 1;
+        padding: 0 calc(5 * var(--size));
+        border-top: calc(2 * var(--size)) solid transparent;
+        background: #ffcf40 padding-box;
         color: #2c1c08;
-        box-shadow: inset 0 calc(-1 * var(--deep-by)) #c98f3a;
+        line-height: calc(15 * var(--size));
+        white-space: nowrap;
     }
 
-    .tile:not([aria-pressed='true']) .back,
-    .tile[aria-pressed='true'] .front {
-        visibility: hidden;
+    .place::before {
+        content: '';
+        position: absolute;
+        inset: calc(-2 * var(--size)) auto 100% calc(4 * var(--size) - var(--aside, 0px));
+        width: calc(13 * var(--size));
+        border: solid #6d4422;
+        border-width: 0 var(--size);
     }
 
-    .tile:active .side {
-        --deep-by: var(--size);
-        padding-top: calc(3 * var(--size));
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        .tile:hover .front {
-            background: #fff3c4;
+    @media (scripting: enabled) {
+        .tile:not([aria-expanded='true']) + .place {
+            display: none;
         }
+    }
 
-        .tile:hover .back {
-            background: #ffdc70;
+    @media (scripting: none) {
+        .place {
+            position: static;
+            display: block;
         }
     }
 
     .text {
         max-width: calc(330 * var(--dot));
-        margin-top: calc(12 * var(--dot));
+        margin-bottom: calc(10 * var(--dot));
         color: var(--ink-soft);
         line-height: calc(17 * var(--dot));
     }
@@ -133,39 +138,24 @@ import { headings, stack } from '../lib/data';
 </style>
 
 <script>
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    /** One board hangs at a time, so that none of them covers another one. */
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('[data-tile]')];
 
-    /** Seconds of half a turn, and the steps it takes. */
-    const TURN = { half: 0.09, steps: 3 };
-
-    for (const tile of document.querySelectorAll<HTMLButtonElement>('[data-tile]')) {
-        const isTurning = () => gsap.isTweening(tile);
-
-        const turn = () => tile.setAttribute('aria-pressed', String(tile.getAttribute('aria-pressed') !== 'true'));
+    for (const tile of tiles) {
+        const place = tile.nextElementSibling;
+        const list = tile.closest('ul');
 
         tile.addEventListener('click', () => {
-            const hasBack = tile.hasAttribute('aria-pressed');
+            const isOpen = tile.ariaExpanded === 'true';
 
-            if (prefersReducedMotion()) {
-                if (hasBack) turn();
+            for (const other of tiles) other.ariaExpanded = String(other === tile && !isOpen);
 
-                return;
-            }
+            if (isOpen || !(place instanceof HTMLElement) || !list) return;
 
-            if (isTurning()) return;
+            place.style.removeProperty('--aside');
+            const over = place.getBoundingClientRect().right - list.getBoundingClientRect().right;
 
-            const ease = `steps(${TURN.steps})`;
-
-            if (hasBack) {
-                gsap.timeline()
-                    .to(tile, { scaleX: 0.1, y: -4, duration: TURN.half, ease })
-                    .call(turn)
-                    .to(tile, { scaleX: 1, y: 0, duration: TURN.half, ease, clearProps: 'transform' });
-            } else {
-                gsap.timeline()
-                    .to(tile, { x: -4, duration: 0.05, ease: 'none', repeat: 3, yoyo: true })
-                    .set(tile, { clearProps: 'transform' });
-            }
+            if (over > 0) place.style.setProperty('--aside', `${-Math.ceil(over)}px`);
         });
     }
 </script>

@@ -196,9 +196,9 @@ export const contact = {
     failed: 'Copy the selected address.',
 };
 
-type Tool = {
+export type Tool = {
     name: string;
-    /** Where I used it, which is on the back of its tile. */
+    /** Where I used it, which its tile says when somebody asks. */
     at?: string;
 };
 

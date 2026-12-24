@@ -323,13 +323,13 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         outline-offset: calc(-2 * var(--size));
     }
 
-    .key[aria-pressed='true'] {
+    .key:is([aria-pressed='true'], [aria-expanded='true']) {
         --key: #ffd75e;
         --key-foot: #d99a1c;
     }
 
     .key:active,
-    .key[aria-pressed='true'],
+    .key:is([aria-pressed='true'], [aria-expanded='true']),
     .operate:active .key,
     .operate[data-busy] .key {
         --deep-by: var(--size);
