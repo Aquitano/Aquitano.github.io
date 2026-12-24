@@ -1,7 +1,6 @@
 ---
 import { SEO } from 'astro-seo';
 import archivoLatin from '../assets/fonts/archivo-latin.woff2?url';
-import geistMonoLatin from '../assets/fonts/geist-mono-latin.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -14,6 +13,7 @@ export interface Props {
     ogTitle?: string;
     image?: { src: string; alt: string };
     noindex?: boolean;
+    preloadFont?: boolean;
 }
 
 const defaultKeywords = [
@@ -35,6 +35,7 @@ const {
     ogTitle,
     image,
     noindex = false,
+    preloadFont = true,
 } = Astro.props;
 
 const baseURL = Astro.site ?? Astro.url;
@@ -96,10 +97,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-        <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+        <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="32x32" />
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-        <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
-        <link rel="preload" href={geistMonoLatin} as="font" type="font/woff2" crossorigin />
+        {preloadFont && <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />}
+        <slot name="head" />
 
         <meta name="generator" content={Astro.generator} />
         <meta name="theme-color" content="#0a0a0b" />
@@ -250,13 +252,13 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         z-index: 35;
         pointer-events: none;
         opacity: 0.1;
-        will-change: transform;
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
         animation: grain-jitter 0.7s steps(1, end) infinite paused;
     }
 
-    /* Jitter only while the page moves; an idle page would otherwise repaint the layer every frame. */
+    /* Jitter and promote only while the page moves; an idle page would otherwise hold a full-screen GPU layer. */
     :global(html.lenis-scrolling) .grain {
+        will-change: transform;
         animation-play-state: running;
     }
 
