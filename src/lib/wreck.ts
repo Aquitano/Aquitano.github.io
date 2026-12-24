@@ -12,7 +12,7 @@ const TEXTS = '[data-near] > :not(.stop-links, [data-sky-words])';
 
 /** What comes down in one piece. */
 const PIECES =
-    '[data-header] .name, [data-nav-link], [data-header-links] > a, .sign, .stop-links > *, .address, .stone, .hut';
+    '[data-header] .name, [data-nav-link], [data-header-links] > a, .sign, .board, .stop-links > *, .address, .stone, .hut';
 
 gsap.registerPlugin(SplitText);
 

@@ -89,6 +89,7 @@
         envelopeDrop,
         makeShards,
     } from '../lib/balloon';
+    import { createBoards } from '../lib/boards';
     import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
     import { createCargo, readArt, type Art, type Cargo, type Frame, type Placed } from '../lib/cargo';
     import { courseAt, coursePlaces, riseAt, shownAt, turnedAt, way } from '../lib/course';
@@ -104,7 +105,7 @@
     import { bottomOf, boxOf, linesOf, maxScroll } from '../lib/places';
     import { carried, forgetBoxes, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
-    import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
+    import { PROBE_HEIGHT, flightPath, radiusWithBoards, type Rig } from '../lib/rig';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { view } from '../lib/view';
@@ -241,12 +242,30 @@
 
     const field = document.querySelector<HTMLElement>('[data-field]');
 
+    const list = document.querySelector<HTMLElement>('[data-boards]');
+
+    const listStop = list?.closest<HTMLElement>('[data-stop]');
+
     /** The address on the hill. The icon behind it takes another part of its width. */
     const address = document.querySelector<HTMLElement>('[data-copy-email]');
 
     const ICON = 0.07;
 
-    if (canvas && hold && axis && spot && grip && ctx && meadow && apex && claim && proof && field) {
+    if (
+        canvas &&
+        hold &&
+        axis &&
+        spot &&
+        grip &&
+        ctx &&
+        meadow &&
+        apex &&
+        claim &&
+        proof &&
+        field &&
+        list &&
+        listStop
+    ) {
         const still = prefersReducedMotion();
         const { clamp, interpolate } = gsap.utils;
         const clamp01 = clamp(0, 1);
@@ -255,6 +274,7 @@
         const hang = createPendulum();
         const pigeons = town && cueSign && greeting ? createPigeons(town, cueSign, greeting) : undefined;
         const carrier = createCarrier();
+        const boards = createBoards(list, listStop);
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         /** The same for what hangs below it. */
@@ -284,6 +304,8 @@
         let operable: Hung[] = [];
         let pointer: Point | undefined;
         let rigAt: ((course: number) => Rig) | undefined;
+        /** Works out the way of the balloon for the size that the screen has now. */
+        let chart: () => (course: number) => Rig;
         let held: { x: number; y: number; pointer: number; from: Point; since: number } | undefined;
         let cell = 3;
         let columns = 1;
@@ -302,6 +324,8 @@
         let popped = { at: -Infinity, x: 0, y: 0, radius: 0 };
 
         const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
+
+        const boardsStop = () => coursePlaces().findIndex(({ el }) => el === listStop);
 
         let preparing: gsap.core.Tween | undefined;
 
@@ -326,14 +350,16 @@
             frames.clear();
             rests.clear();
             header = (document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64) / cell;
+            const screen = { axis: axisAt, columns, rows, header, wide: isWide() };
+            const withBoards = boards.carriedBy(radiusWithBoards(screen), cell);
             rigAt = undefined;
+            chart = () => flightPath(screen, withBoards, burstStop());
             written = undefined;
             cargo?.resize();
             shown = '';
         };
 
-        const pathNow = () =>
-            (rigAt ??= flightPath({ axis: axisAt, columns, rows, header, wide: isWide() }, burstStop()));
+        const pathNow = () => (rigAt ??= chart());
 
         const fill = (x: number, y: number, width: number, height: number, color: string) => {
             ctx.fillStyle = color;
@@ -545,6 +571,20 @@
             preparing = still ? undefined : gsap.delayedCall(PREPARES.after, prepare, [0]);
         };
 
+        /** The boards and the ropes that they hang by. */
+        const hangBoards = (course: number, probe: Point, moved: Point) => {
+            const start = { x: (probe.x + 0.5) * cell, y: (probe.y + PROBE_HEIGHT - 1) * cell };
+
+            for (const { from, to } of boards.hang(course - boardsStop(), start, moved)) {
+                const [top, bottom] = [from, to].map(({ x, y }) => ({
+                    x: Math.floor(x / cell),
+                    y: Math.floor(y / cell),
+                }));
+
+                drawTwine(paint, top, bottom);
+            }
+        };
+
         const ropePainter = (hangers: Cargo) => (x: number, y: number, color: string) =>
             hangers.fill(Math.round(x) * cell, Math.round(y) * cell, cell, cell, color);
 
@@ -735,6 +775,8 @@
                 pigeons?.draw(paint, cell, seconds, pointer);
             }
 
+            hangBoards(course, knot, { x: towed.x * cell, y: Math.max(towed.y, pull.y - 4) * cell });
+
             // However it is pulled, the load stays below the probe.
             drawCargo(course, rig, knot, {
                 x: Math.round(sway + towed.x),
@@ -903,6 +945,8 @@
                     operable.push(...hung.filter(({ index }) => hasKey(index)));
                 }
 
+                if (el === listStop) hangBoards(i, knot, AT_REST);
+
                 drawBalloon(body, knot);
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
             }
@@ -992,6 +1036,7 @@
                 spot.style.visibility = 'hidden';
                 operable = [];
                 hangKeys([]);
+                boards.hang(course - boardsStop(), AT_REST, AT_REST);
                 // It sinks away on the way back up, and comes from above on the way on.
                 const away = (1 - shareOf(RELAY.parachute)) ** 2 * OUT.parachute * rows;
                 fall(course, seconds, delta, relay < 1 ? interpolate(-away, away, way.back) : 0);

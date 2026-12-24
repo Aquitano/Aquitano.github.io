@@ -10,13 +10,21 @@ interface Props {
 const { work } = Astro.props;
 
 /** `stop` is the place on the page that a row belongs to, which several projects can share. */
-type Row = { href: string; stop: string; label: string; value?: string };
+type Row = { href: string; stop: string; label: string; years?: string };
 
-const groups: { label?: string; rows: Row[] }[] = [
+const yearsOf = (dates: string) => [...new Set(dates.match(/\d{4}/g))].join(', ');
+
+const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
     { rows: [{ href: '#top', stop: 'top', label: 'Launch' }] },
     {
         label: 'Jobs',
-        rows: jobs.map(({ id, company, value }) => ({ href: `#${id}`, stop: id, label: company, value })),
+        lead: { href: '#jobs', stop: 'jobs' },
+        rows: jobs.map(({ id, company, dates }) => ({
+            href: `#${id}`,
+            stop: id,
+            label: company,
+            years: yearsOf(dates),
+        })),
     },
     {
         label: 'Projects',
@@ -37,19 +45,24 @@ const groups: { label?: string; rows: Row[] }[] = [
 {/* Every place on the page in the colour that the sky has there, and the balloon at the one the visitor is at. */}
 <nav id="menu" popover aria-label="Menu" data-lenis-prevent class="menu pixel shaded">
     <div class="way">
-        {groups.map(({ label, rows }) => (
+        {groups.map(({ label, lead, rows }) => (
             <div class="group">
-                {label && (
+                {label && lead && (
+                    <a id={`menu-${label}`} href={lead.href} data-menu-row data-menu-stop={lead.stop} class="row">
+                        <span class="name">{label}</span>
+                    </a>
+                )}
+                {label && !lead && (
                     <p id={`menu-${label}`} data-menu-row class="row label">
                         <span>{label}</span>
                     </p>
                 )}
                 <ul aria-labelledby={label && `menu-${label}`}>
-                    {rows.map(({ href, stop, label: name, value }) => (
+                    {rows.map(({ href, stop, label: name, years }) => (
                         <li>
                             <a href={href} data-menu-row data-menu-stop={stop} class="row">
                                 <span class="name">{name}</span>
-                                {value && <span class="value">{value}</span>}
+                                {years && <span class="years">{years}</span>}
                             </a>
                         </li>
                     ))}
@@ -130,7 +143,7 @@ const groups: { label?: string; rows: Row[] }[] = [
     }
 
     .label,
-    .value {
+    .years {
         color: var(--muted);
     }
 

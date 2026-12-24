@@ -35,6 +35,15 @@ export const tagline = `${taglineHalves.claim} ${taglineHalves.proof}`;
 /** The end of the second half, which does what it says. */
 export const breaks = 'break.';
 
+/** What stands around the boards that show all jobs at once. */
+export const overview = {
+    heading: "Where I've worked",
+    student: 'I study computer science in Passau, Germany.',
+    technologies:
+        'Java, Quarkus, Jakarta Batch, ActiveMQ, Docker, Cloudflare Workers, Prometheus, Grafana, NixOS, Ansible',
+    languages: 'German, native · English, C1',
+};
+
 export type Job = {
     id: string;
     company: string;

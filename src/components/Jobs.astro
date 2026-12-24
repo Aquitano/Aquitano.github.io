@@ -1,6 +1,7 @@
 ---
 import Dates from './Dates.astro';
 import OperateKey from './OperateKey.astro';
+import Overview from './Overview.astro';
 import { deeper, jobs } from '../lib/data';
 
 /** The last three words share a line. Browsers balance the lines of short texts only. */
@@ -10,7 +11,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 ---
 
 <section id="experience" data-section="Experience" data-utc="09:06" class="relative scroll-mt-0">
-    <h2 class="sr-only">Jobs</h2>
+    <Overview />
     {jobs.map(({ id, company, role, dates, value, result, context, also }) => {
         const number = drawings[`../assets/figures/${id}.png`]?.default;
         return (
