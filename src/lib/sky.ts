@@ -249,7 +249,7 @@ vec2 middleOfWord() {
 }
 `;
 
-/** The wind blows only for a moment after a click, and a shader that does not know it is quicker. */
+/** The wind blows only now and then, and a shader that does not know it is quicker. */
 const windy = (isWindy: boolean) => `#define WINDY ${isWindy ? 1 : 0}`;
 
 const wordVertex = (isWindy: boolean) => /* glsl */ `#version 300 es
@@ -297,7 +297,7 @@ uniform vec2 uTurn;
 uniform float uScatter;
 uniform float uShown;
 uniform float uMarked;
-// Where somebody has let the wind blow, in cells, and how strong it is there
+// Where the wind pushes the clouds apart, in cells, and how strong it is there
 uniform vec3 uGusts[${GUSTS}];
 
 ${wordPlace}
@@ -675,6 +675,10 @@ export type Spelling = {
 /** How much of a word the wind has left standing. */
 const standing = ({ scatter, shown = 1 }: Spelling) => (1 - scatter) * shown;
 
+/** How much of a whole heading stands. */
+const standingOf = (heading: Spelling[]) =>
+    heading.reduce((sum, word) => sum + standing(word), 0) / Math.max(1, heading.length);
+
 /** The box around the letters of a word. */
 export const inkOf = ({ word, x, y, scale }: Spelling): Box => ({
     x,
@@ -690,9 +694,9 @@ const closestTo = (sun: { x: number; y: number }, boxes: Box[]) => {
     return boxes.toSorted((a, b) => away(a) - away(b));
 };
 
-/** The box around all words of a heading that can be seen. */
+/** The box around all words of a heading that the wind has not taken, and those that are still on their way. */
 const blockAround = (heading: Spelling[]): Box => {
-    const words = heading.filter((word) => standing(word) > 0);
+    const words = heading.filter(({ scatter }) => scatter < 1);
 
     if (!words.length) return NOWHERE;
 
@@ -718,7 +722,7 @@ type SkyState = Light & {
     earth: number;
     /** The words of each heading. */
     headings: Spelling[][];
-    /** Where somebody has let the wind blow, and how strongly, from 0 to 1. */
+    /** Where the wind pushes the clouds apart, and how strongly, from 0 to 1. */
     gusts: { x: number; y: number; strength: number }[];
     /**
      * The sun's place and radius in cells. How much of its disk shows, how strong its light is, how far the evening has
@@ -971,9 +975,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uDisk.value = [sun.radius, sun.shown, sun.reddened];
             uniforms.uMoon.value = [moon.x, moon.y, moon.strength];
             uniforms.uBlocks.value = Array.from({ length: BLOCKS }, (_, i) => centred(blockAround(headings[i] ?? [])));
-            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) =>
-                Math.max(0, ...(headings[i] ?? []).map(standing)),
-            );
+            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) => standingOf(headings[i] ?? []));
             const veils = closestTo(sun, headings.flat().map(inkOf));
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
             renderer.render({ scene: farClouds, target: clouds });

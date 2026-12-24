@@ -7,7 +7,7 @@ type Paint = (x: number, y: number, color: string) => void;
 type Stroke = { from: number; to: number; y: number; gaps: { from: number; to: number }[] };
 
 /** Seconds after the first frame, when the clouds have formed the words. */
-const COMES_AFTER = 1.5;
+const COMES_AFTER = 2.4;
 
 const SECONDS_PER_PASS = 1.5;
 

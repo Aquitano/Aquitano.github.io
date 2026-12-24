@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from '../gsap';
 import type { EffectRun } from '../seasons';
-import { INTRO_MS, captionName } from './caption';
+import { captionName } from './caption';
 import { pixelIcon } from './sprite';
 
 export const icon = pixelIcon([
@@ -24,6 +24,9 @@ const FRAME_MS = 55;
 const BINARY_MS = 350;
 
 const LOCK_STAGGER_MS = 70;
+
+/** The wind has carried in every word of the first screen by here. */
+const WORDS_STAND_MS = 2500;
 
 const HOVER_COOLDOWN_MS = 3000;
 
@@ -134,7 +137,7 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
     if (prefersReducedMotion()) return;
 
     const decode = decoder(name, signal);
-    const first = setTimeout(decode, onLoad ? INTRO_MS : 0);
+    const first = setTimeout(decode, onLoad ? WORDS_STAND_MS : 0);
     signal.addEventListener('abort', () => clearTimeout(first));
 
     // Swapping the letters under a resting cursor fires pointerenter again, so a hover replays only after the cursor
