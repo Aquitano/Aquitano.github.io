@@ -79,8 +79,13 @@ function focusOn(target: HTMLElement) {
     target.focus({ preventScroll: true });
 }
 
+/** Has to come before anything else scrolls the page, or a glide that is still under way pulls it back. */
+export const stopGlide = () => lenis?.reset();
+
 /** Back and Forward restore where the page was scrolled to, but not where the keyboard was. */
 function focusRestored() {
+    stopGlide();
+
     // The browser scrolls after it has fired the event.
     requestAnimationFrame(() => {
         readView();

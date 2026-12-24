@@ -22,6 +22,7 @@
     import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { cellNow, isWide } from '../lib/layout';
+    import { stopGlide } from '../lib/lenis';
     import { spellOut } from '../lib/letters';
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
@@ -70,6 +71,7 @@
 
         if (!hasTurned) return;
 
+        stopGlide();
         window.scrollTo({ top: scrollFor(course), behavior: 'instant' });
         readView();
     };
