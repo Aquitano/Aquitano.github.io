@@ -43,6 +43,9 @@ export const gustsNow = () => {
     return parted ? [parted, ...blowing].slice(0, GUSTS) : blowing;
 };
 
+/** Whether a gust blows that changes from one frame to the next. */
+export const isGusty = () => gusts.some(({ began }) => gsap.ticker.time - began < lasts);
+
 /** Which way a gust pushes what is there, and how hard, at most one unit long. */
 export const pushedBy = (gust: Point, { x, y }: Point): Point => {
     const away = { x: x - gust.x, y: y - gust.y };

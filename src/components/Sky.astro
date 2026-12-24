@@ -30,7 +30,7 @@
     import { drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
     import { readView, view } from '../lib/view';
-    import { gustsNow } from '../lib/wind';
+    import { gustsNow, isGusty } from '../lib/wind';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
@@ -258,7 +258,7 @@
             hangBefore(words, delta);
 
             const gusts = gustsNow();
-            const perSecond = gusts.length || !intro.isOver ? 60 : FRAMES_PER_SECOND;
+            const perSecond = isGusty() || !intro.isOver ? 60 : FRAMES_PER_SECOND;
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
             const state = {

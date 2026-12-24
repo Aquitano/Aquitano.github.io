@@ -474,9 +474,11 @@
 
             if (ground < rows + 30) drawField({ x: home, y: 0 }, ground, seconds, delta);
 
-            const strength = landedAt === undefined ? amongWords(body.y) : 0;
-            const middle = body.y + (CANOPY_LINES + PROBE_HEIGHT - CANOPY_RADIUS) / 2;
-            part(strength ? { x: body.x * cell, y: middle * cell, strength } : undefined);
+            // In whole cells, so that the sky is not drawn again for less than one.
+            const [x, y] = [body.x, body.y].map(Math.round);
+            const strength = landedAt === undefined ? amongWords(y) : 0;
+            const middle = y + (CANOPY_LINES + PROBE_HEIGHT - CANOPY_RADIUS) / 2;
+            part(strength ? { x: x * cell, y: middle * cell, strength } : undefined);
 
             if (landedAt === undefined) drawParachute(body, knot);
 

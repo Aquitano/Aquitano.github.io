@@ -152,7 +152,9 @@ export function createPassenger() {
             const at = isAway ? bird : perch;
             const corner = { x: Math.round(at.x) - 4, y: Math.round(at.y) - rows.length + 1 };
 
-            const paintBehindLetters: Paint = (x, y, color) => isBehindLetter(x, y) || paint(x, y, color);
+            // The letters make way for the parachute, and so for whoever sits on it.
+            const paintBehindLetters: Paint = (x, y, color) =>
+                (comesFrom !== 'space' && isBehindLetter(x, y)) || paint(x, y, color);
 
             drawRows(paintBehindLetters, rows, corner.x, corner.y);
 
