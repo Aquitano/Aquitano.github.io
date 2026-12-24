@@ -53,6 +53,7 @@ export function initSmoothScroll() {
 
     document.addEventListener('click', followAnchor);
     window.addEventListener('keydown', letKeysScroll);
+    window.addEventListener('keydown', tabFromHere);
     window.addEventListener('popstate', focusRestored);
 }
 
@@ -66,18 +67,29 @@ function letKeysScroll({ key, defaultPrevented }: KeyboardEvent) {
     lenis.scrollTo(window.scrollY, { immediate: true });
 }
 
-const placeNow = () => {
+const placeAt = (scrollY: number) => {
     const stops = stopsOnPage();
 
-    return stops[stopAt(stops, view.y)]?.el;
+    return stops[stopAt(stops, scrollY)]?.el;
 };
 
-/** Whoever scrolls during a jump stays around here, and Tab must not go on from where the jump would have ended. */
-function leaveJump() {
-    const place = jumpUnderWay()?.place;
-    const here = placeNow();
+/** The destination of the last jump that somebody left by scrolling. The focus went there ahead of the page. */
+let abandoned: HTMLElement | undefined;
 
-    if (place && here && document.activeElement === place) focusOn(here);
+function leaveJump() {
+    abandoned = jumpUnderWay()?.place ?? abandoned;
+}
+
+/** After such a jump Tab goes on from what is on the screen, not from where the jump would have ended. */
+function tabFromHere({ key }: KeyboardEvent) {
+    if (key !== 'Tab' || !abandoned || jumpUnderWay()) return;
+
+    // What begins in the upper half of the screen is what somebody is looking at.
+    const here = placeAt(view.y + view.height / 2);
+
+    if (here && document.activeElement === abandoned) focusOn(here);
+
+    abandoned = undefined;
 }
 
 /**
@@ -94,7 +106,11 @@ function followAnchor(e: MouseEvent) {
 
     e.preventDefault();
 
-    if (jumpUnderWay()?.place === target) return;
+    if (jumpUnderWay()?.place === target) {
+        focusOn(target);
+
+        return;
+    }
 
     rememberCutShort();
     neverReached.delete(target);
@@ -133,7 +149,7 @@ function focusRestored() {
 
         readView();
         // Above the first stop of a page there is only what a link has led to.
-        const place = placeNow() ?? named;
+        const place = placeAt(view.y) ?? named;
 
         if (place) focusOn(place);
     });
