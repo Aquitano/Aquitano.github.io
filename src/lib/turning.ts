@@ -9,7 +9,7 @@ export type Way = { from?: Block; to?: Block; lag: number; colors: string[] };
 
 type Point = { x: number; y: number };
 
-const { clamp, interpolate, mapRange } = gsap.utils;
+const { clamp, mapRange, splitColor } = gsap.utils;
 
 const clamp01 = clamp(0, 1);
 
@@ -28,8 +28,13 @@ const SHADES = 6;
 export const movedAt = (share: number, lag: number, isLoose = false) =>
     isLoose ? arrives(share) : smooth(clamp01((share - lag * WAVE) / (1 - WAVE)));
 
-const mixed = (own: string, next: string) =>
-    Array.from({ length: SHADES }, (_, i) => interpolate(own, next, i / (SHADES - 1)));
+const mixed = (own: number[], next: number[]) =>
+    Array.from({ length: SHADES }, (_, i) => {
+        const share = i / (SHADES - 1);
+        const [red, green, blue] = own.map((channel, j) => Math.round(channel + (next[j] - channel) * share));
+
+        return `rgb(${red} ${green} ${blue})`;
+    });
 
 /**
  * Gives every block of both sides a way to the other side. Both are read from left to right, and each block goes to the
@@ -55,18 +60,37 @@ export function pairUp(from: Block[], to: Block[], placeOf: (block: Block) => Po
     const lagAt = mapRange(reach.from, reach.to, 0, 1);
     const count = Math.max(from.length, to.length);
     const shades = new Map<string, string[]>();
+    const channels = new Map<string, number[]>();
 
-    return Array.from({ length: count }, (_, i) => {
+    // Reading every colour once is much quicker than letting GSAP read both of them for each shade.
+    const channelsOf = (color: string) => {
+        const read = channels.get(color) ?? splitColor(color);
+        channels.set(color, read);
+
+        return read;
+    };
+
+    const ways: Way[] = [];
+
+    // Thousands of blocks go through here at once, which is why nothing in it makes a list of its own.
+    for (let i = 0; i < count; i++) {
         const start = starts.at(Math.floor((i * from.length) / count));
         const end = ends.at(Math.floor((i * to.length) / count));
-        const [own, next] = [start ?? end, end ?? start].map((place) => place?.block.pixel.color ?? '');
-        const key = `${own} ${next}`;
-        const colors = shades.get(key) ?? mixed(own, next);
-        shades.set(key, colors);
+        const [own, next] = [start ?? end, end ?? start];
 
-        const [a, b] = [start ?? end, end ?? start].map((place) => lagAt(place?.[side] ?? 0));
-        const lag = (a + b) / 2;
+        if (!own || !next) break;
 
-        return { from: start?.block, to: end?.block, lag: to.length ? lag : 1 - lag, colors };
-    });
+        const key = `${own.block.pixel.color} ${next.block.pixel.color}`;
+        let colors = shades.get(key);
+
+        if (!colors) {
+            colors = mixed(channelsOf(own.block.pixel.color), channelsOf(next.block.pixel.color));
+            shades.set(key, colors);
+        }
+
+        const lag = (lagAt(own[side]) + lagAt(next[side])) / 2;
+        ways.push({ from: start?.block, to: end?.block, lag: to.length ? lag : 1 - lag, colors });
+    }
+
+    return ways;
 }
