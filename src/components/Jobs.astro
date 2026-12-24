@@ -272,8 +272,12 @@ import { demos, headings, jobs } from '../lib/data';
         translate: 0 var(--dot);
     }
 
+    /* The clouds drift in the room below everything that has to be read. */
     .inside {
         --most-tall: max(52svh, 16rem);
+        background: url('../assets/cloud/hole-clouds.png') 100% calc(100% - 7 * var(--cell)) / calc(480 * var(--cell))
+            calc(20 * var(--cell)) repeat-x;
+        image-rendering: pixelated;
         display: grid;
         grid-template-columns: minmax(0, 45fr) minmax(0, 52fr);
         align-items: center;
@@ -387,13 +391,6 @@ import { demos, headings, jobs } from '../lib/data';
             grid-template-columns: minmax(0, 1fr);
             row-gap: calc(20 * var(--dot));
             padding-top: calc(8 * var(--dot));
-        }
-
-        /* The clouds in it are on the right, and here there are words. */
-        details::before {
-            background-position:
-                0 0,
-                0 100%;
         }
 
         /* It comes right below the number that it changes. */
