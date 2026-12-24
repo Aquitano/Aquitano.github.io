@@ -127,7 +127,7 @@ export type Demo = {
     /** Names of the parts of the picture, by where they are in it. */
     labels: Label[];
     /** Where the picture says what it has counted. */
-    tells?: Omit<Label, 'says'>;
+    tells: Omit<Label, 'says'>[];
     /** What it all shows, for whoever cannot see it. */
     shows: string;
 };
@@ -138,10 +138,8 @@ export const demos = new Map<string, Demo>([
         {
             does: 'Run the outage test',
             ways: { before: 'Without compaction', after: 'With compaction' },
-            labels: [
-                { says: 'Buffer', x: 27, y: 100 },
-                { says: 'Events kept', x: 109, y: 100 },
-            ],
+            labels: [{ says: 'Buffer', x: 27, y: 100 }],
+            tells: [{ x: 109, y: 100 }],
             shows: 'In outage tests, the pipeline kept 51% of events without compaction and 77% with it.',
         },
     ],
@@ -152,6 +150,7 @@ export const demos = new Map<string, Demo>([
             ways: { before: 'COBOL', after: 'Java' },
             slides: { names: 'Files in Java', most: 10 },
             labels: [],
+            tells: [{ x: 80, y: 0 }],
             shows: 'The Java version has 40% less code than the COBOL version and follows the same rules.',
         },
     ],
@@ -165,7 +164,10 @@ export const demos = new Map<string, Demo>([
                 { says: 'Queue', x: 98, y: 82 },
                 { says: '150 ms', x: 80, y: 103 },
             ],
-            tells: { x: 34, y: 70 },
+            tells: [
+                { x: 28, y: 52 },
+                { x: 138, y: 103 },
+            ],
             shows: 'With the queue, the first response comes before the provider call has run.',
         },
     ],
@@ -175,8 +177,8 @@ export const demos = new Map<string, Demo>([
             does: 'Draw on the table',
             key: 'Add wrong edits',
             labels: [],
-            tells: { x: 62, y: 66 },
-            shows: 'The check goes through 5,000 edits in under a second and throws out the wrong ones.',
+            tells: [{ x: 62, y: 66 }],
+            shows: 'The check goes through 5,000 edits in under a second and flags the wrong ones.',
         },
     ],
 ]);
@@ -260,7 +262,7 @@ export const cue = 'Scroll to launch';
 export const operations = {
     'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'The restored logo matches the original.' },
     'aqt-health': { does: 'Take the pulse', says: 'Beating', ends: 'The heart rests again.' },
-    'chill-flow': { does: 'Play', says: 'Playing', ends: 'The music has stopped.' },
+    'chill-flow': { does: 'Move the bars', says: 'Moving', ends: 'The bars stand still again.' },
     bettergaming: { does: 'Spin the coin', says: 'Spinning', ends: 'The coin lies still.' },
     'griffin-energy': { does: 'Shake the can', says: 'Shaking', ends: 'The can is empty.' },
     'frontiers-to-space': { does: 'Drag across the chart' },

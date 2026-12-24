@@ -180,28 +180,19 @@ export const createQueue = (calm: boolean): Scene => {
             way = next;
             ask(now);
         },
-        mend: () => {
-            way = 'after';
-            last = { asked: -Infinity, way };
-        },
         greet: ask,
         press: ask,
         isBusy: (now) => requests.some((request) => endOf(request) > now),
-        reads: (now) => {
-            const age = calm ? Infinity : now - last.asked;
-
-            return `${Math.round(clamp01(age / ANSWERED.after) * 150)} ms`;
-        },
-        times: (now) => {
-            const isLate = last.way === 'before' && (calm || now - last.asked >= ANSWERED.before);
-
-            return isLate ? '2 ×' : '';
-        },
         tells: (now) => {
             const waiting = waitingAt(now).length;
+            const isLate = last.way === 'before' && (calm || now - last.asked >= ANSWERED.before);
 
-            return waiting > 1 ? `${waiting} calls in the queue` : '';
+            return [waiting > 1 ? `${waiting} queued` : '', isLate ? '2 × 150 ms' : ''];
         },
+        says: () =>
+            last.way === 'after'
+                ? 'With the queue, the response came after 150 ms, before the provider call ran.'
+                : 'Without the queue, the response had to wait for the provider call and took 2 × 150 ms.',
         draw: (fill, now) => {
             const age = calm ? Infinity : now - last.asked;
 

@@ -20,13 +20,10 @@ import { demos, headings, jobs } from '../lib/data';
                                 <h3 class="name">{company}</h3>
                                 <span class="role">{role}</span>
                             </span>
-                            <span class="value">
-                                <span data-times class="times" />
-                                <span data-reads>{value}</span>
-                            </span>
+                            <span class="value">{value}</span>
                             <span class="result">
                                 {result}
-                                {compared && <span class="compared">, {compared}</span>}
+                                {compared && <>, {compared}</>}
                             </span>
                             <span class="dates">
                                 <Dates dates={dates} />
@@ -93,6 +90,8 @@ import { demos, headings, jobs } from '../lib/data';
 
     /* A hole that opens in the cloud, with the sky behind it. `--shut` says how much of it is still closed on both sides. */
     details {
+        --number: var(--ember);
+        --aside: var(--ink-soft);
         position: relative;
         isolation: isolate;
         color: var(--ink);
@@ -132,6 +131,8 @@ import { demos, headings, jobs } from '../lib/data';
     }
 
     details[open] {
+        --number: #ffd75e;
+        --aside: #dbe5fd;
         color: #fff;
     }
 
@@ -142,6 +143,8 @@ import { demos, headings, jobs } from '../lib/data';
         }
 
         details:hover {
+            --number: #ffd75e;
+            --aside: #dbe5fd;
             color: #fff;
         }
     }
@@ -152,13 +155,24 @@ import { demos, headings, jobs } from '../lib/data';
             transition: clip-path 120ms steps(5);
         }
 
-        :is(details[open], details:hover)::before,
-        :is(details[open], details:hover)::after {
+        details[open]::before,
+        details[open]::after {
             transition: clip-path 240ms steps(8);
         }
 
         /* The letters turn white once there is sky behind them, and dark again before it has gone. */
-        :is(details[open], details:hover) :is(.row, .value, .role, .dates) {
+        details[open] :is(.row, .value, .role, .dates) {
+            transition: color 0s 90ms;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        details:hover::before,
+        details:hover::after {
+            transition: clip-path 240ms steps(8);
+        }
+
+        details:hover :is(.row, .value, .role, .dates) {
             transition: color 0s 90ms;
         }
     }
@@ -195,33 +209,12 @@ import { demos, headings, jobs } from '../lib/data';
     }
 
     .value {
-        position: relative;
-        color: var(--ember);
-    }
-
-    :is(details[open], details:hover) .value {
-        color: #ffd75e;
-    }
-
-    /* It comes in front of the number, which stays where it is. */
-    .times {
-        --size: calc(var(--big) * 2 / 3);
-        position: absolute;
-        right: calc(100% + 4 * var(--size));
-        bottom: 0;
-        font-size: calc(var(--size) * 56 / 3);
-        line-height: calc(12 * var(--size));
-        padding-bottom: calc(0.5 * var(--big));
-    }
-
-    /* The number is the one from before, and nothing came before that. */
-    details[data-before] .compared {
-        visibility: hidden;
+        color: var(--number);
     }
 
     .role,
     .dates {
-        color: var(--ink-soft);
+        color: var(--aside);
     }
 
     /* The number stands on the same line as the name. */
@@ -238,10 +231,6 @@ import { demos, headings, jobs } from '../lib/data';
 
     .dates {
         text-align: right;
-    }
-
-    :is(details[open], details:hover) :is(.role, .dates) {
-        color: #dbe5fd;
     }
 
     .result {
@@ -411,9 +400,12 @@ import { demos, headings, jobs } from '../lib/data';
 </style>
 
 <script>
-    /** A link to a job leads to its row and opens it. */
+    /** The row that a link leads to. The section around all of them has none of its own. */
+    const rowAt = (hash: string) =>
+        document.getElementById(hash.slice(1))?.querySelector<HTMLDetailsElement>(':scope > [data-job]');
+
     const openRow = () => {
-        const row = document.getElementById(location.hash.slice(1))?.querySelector<HTMLDetailsElement>('[data-job]');
+        const row = rowAt(location.hash);
 
         if (row) row.open = true;
     };
@@ -423,7 +415,7 @@ import { demos, headings, jobs } from '../lib/data';
     window.addEventListener('hashchange', openRow);
 
     for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
-        const row = document.getElementById(link.hash.slice(1))?.querySelector<HTMLDetailsElement>('[data-job]');
+        const row = rowAt(link.hash);
 
         if (row) link.addEventListener('click', () => (row.open = true));
     }

@@ -86,8 +86,6 @@ const drawBuffer = (fill: Fill) => {
 export const createOutage = (calm: boolean): Scene => {
     let way: Way = 'after';
     let began = -Infinity;
-    /** The events that compaction would have kept are being added to the ones that were. */
-    let isMending = false;
 
     const ageAt = (now: number) => (calm ? Infinity : now - began);
 
@@ -154,10 +152,7 @@ export const createOutage = (calm: boolean): Scene => {
         }
     };
 
-    const run = (now: number) => {
-        began = now;
-        isMending = false;
-    };
+    const run = (now: number) => (began = now);
 
     return {
         size: STAGE,
@@ -170,19 +165,13 @@ export const createOutage = (calm: boolean): Scene => {
         press: (now) => {
             if (ageAt(now) >= OVER_AT) run(now);
         },
-        mend: (now) => {
-            way = 'after';
-            isMending = true;
-            began = now - DELIVERS_AT - (KEPT.before / KEPT.after) * TEST.delivers;
-        },
         isBusy: (now) => ageAt(now) < OVER_AT,
-        reads: (now) => {
-            const age = ageAt(now);
-            const arrived = Math.floor(clamp01((age - TEST.clears) / TEST.arrives) * EVENTS);
-            const delivered = Math.floor(clamp01((age - DELIVERS_AT) / TEST.delivers) * KEPT[way]);
+        tells: (now) => {
+            const arrived = Math.floor(clamp01((ageAt(now) - TEST.clears) / TEST.arrives) * EVENTS);
 
-            return `${isMending ? delivered : Math.min(KEPT[way], arrived)}%`;
+            return [`${Math.min(KEPT[way], arrived)}% of events kept`];
         },
+        says: () => `${KEPT[way]}% of events kept ${way === 'after' ? 'with' : 'without'} compaction.`,
         draw: (fill, now) => {
             const age = ageAt(now);
             drawBuffer(fill);

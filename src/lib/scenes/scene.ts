@@ -17,19 +17,15 @@ export type Scene = {
     size: Size;
     draw: (fill: Fill, now: number) => void;
     isBusy: (now: number) => boolean;
-    /** The number of the job right now. */
-    reads: (now: number) => string;
-    /** How many times that number it took, where it was more than once. */
-    times?: (now: number) => string;
-    /** What else there is to say about it, where there is something to count. */
-    tells?: (now: number) => string;
+    /** What it has counted so far, for each of the places that it has for that. */
+    tells: (now: number) => string[];
+    /** What a visitor has brought about, for whoever cannot see it. */
+    says: () => string;
     choose?: (way: Way, now: number) => void;
     /** What it does once when its row opens. It ends the way it has begun. */
     greet: (now: number) => void;
     /** Which of the two it is in, or none while it is somewhere in between. */
     way?: () => Way | undefined;
-    /** Goes back from the way it was before to what I built. */
-    mend?: (now: number) => void;
     /** Somebody has pressed the button, or a place in the picture. */
     press: (now: number, at?: Point) => void;
     /** Whoever drags across the picture does it all along the way. */

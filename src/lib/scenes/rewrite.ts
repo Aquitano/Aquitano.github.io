@@ -46,6 +46,10 @@ export const createRewrite = (calm: boolean): Scene => {
         for (const [index, file] of files.entries()) change(file, isJava, now + index * REWRITES.next);
     };
 
+    const countJava = () => files.filter(({ isJava }) => isJava).length;
+
+    const inJava = () => `${countJava()} of ${files.length} files in Java`;
+
     const fileAt = ({ x }: Point) => files.at(Math.max(0, Math.floor((x - FILE.x + 1) / FILE.across)));
 
     const drawFile = (fill: Fill, file: File, index: number, now: number) => {
@@ -90,7 +94,6 @@ export const createRewrite = (calm: boolean): Scene => {
     return {
         size: STAGE,
         choose: (way, now) => changeAll(way === 'after', now),
-        mend: (now) => changeAll(true, now),
         way: () => {
             if (files.every((file) => file.isJava)) return 'after';
 
@@ -117,17 +120,10 @@ export const createRewrite = (calm: boolean): Scene => {
 
             if (file) change(file, by > 0, now);
         },
-        stands: () => files.filter((one) => one.isJava).length,
+        stands: countJava,
         isBusy: (now) => files.some((file) => changedBy(file, now) < 1),
-        reads: (now) => {
-            const removed = files.map((file, index) => {
-                const share = changedBy(file, now);
-
-                return (file.isJava ? share : 1 - share) * (LINES.before - leftOf(index));
-            });
-
-            return `${Math.round((removed.reduce((sum, own) => sum + own, 0) / (LINES.files * LINES.before)) * 100)}%`;
-        },
+        tells: () => [inJava()],
+        says: inJava,
         draw: (fill, now) => {
             fill(FILE.x - 2, GROUND, LINES.files * FILE.across, 1, COLORS.soft);
 

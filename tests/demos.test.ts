@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { demos, jobs } from '../src/lib/data';
 import { scenes } from '../src/lib/scenes';
+import type { Way } from '../src/lib/scenes/scene';
 
 const sceneOf = (id: string, calm = false) => {
     const scene = scenes.get(id)?.(calm);
@@ -22,14 +23,11 @@ const settle = (scene: ReturnType<typeof sceneOf>, from: number) => {
     return now;
 };
 
-describe.each(jobs)('the demo of $company', ({ id, value }) => {
-    test.each([false, true])('comes back to the number of the job, calm: %p', (calm) => {
+describe.each(jobs)('the demo of $company', ({ id }) => {
+    test.each([false, true])('comes to rest, whatever somebody does with it, calm: %p', (calm) => {
         const scene = sceneOf(id, calm);
-        expect(scene.reads(0)).toBe(value);
-
         scene.greet(1);
         let now = settle(scene, 1);
-        expect(scene.reads(now)).toBe(value);
 
         for (const wait of [0.1, 0.6, 1.4]) {
             scene.choose?.('before', now);
@@ -38,26 +36,55 @@ describe.each(jobs)('the demo of $company', ({ id, value }) => {
             scene.sweep?.(now, { x: 60, y: 44 });
         }
 
-        now = settle(scene, now);
-        scene.mend?.(now);
-        now = settle(scene, now);
-        expect(now).toBeLessThan(30);
-        expect(scene.reads(now)).toBe(value);
-        expect(scene.times?.(now) ?? '').toBe('');
+        scene.choose?.('after', now);
+        expect(settle(scene, now)).toBeLessThan(30);
+        expect(scene.way?.() ?? 'after').toBe('after');
     });
 
-    test('is described', () => {
-        expect(demos.get(id)?.shows).toBeString();
+    test('has a place for everything that it counts', () => {
+        expect(demos.get(id)?.tells).toHaveLength(sceneOf(id).tells(0).length);
     });
 });
 
-test('without what I built, the numbers are the ones from before', () => {
-    const outage = sceneOf('cloudflare');
-    outage.choose?.('before', 0);
-    expect(outage.reads(settle(outage, 0))).toBe('51%');
+/** What a demo shows and what a screen reader hears once somebody has chosen one of the two ways. */
+const outcomeOf = (id: string, way: Way) => {
+    const scene = sceneOf(id);
+    scene.choose?.(way, 0);
+    const now = settle(scene, 0);
 
-    const queue = sceneOf('check24');
-    queue.choose?.('before', 0);
-    const now = settle(queue, 0);
-    expect(`${queue.times?.(now)} ${queue.reads(now)}`).toBe('2 × 150 ms');
+    return { tells: scene.tells(now).filter(Boolean), says: scene.says() };
+};
+
+describe('demos say what they show', () => {
+    test('Cloudflare', () => {
+        expect(outcomeOf('cloudflare', 'before')).toEqual({
+            tells: ['51% of events kept'],
+            says: '51% of events kept without compaction.',
+        });
+        expect(outcomeOf('cloudflare', 'after').says).toBe('77% of events kept with compaction.');
+    });
+
+    test('itestra, file by file', () => {
+        const scene = sceneOf('itestra');
+        scene.choose?.('before', 0);
+        const now = settle(scene, 0);
+        scene.press(now, { x: 12, y: 40 });
+        expect(scene.says()).toBe('1 of 10 files in Java');
+        expect(scene.stands?.()).toBe(1);
+        scene.step?.(now, 1);
+        expect(scene.stands?.()).toBe(2);
+    });
+
+    test('CHECK24', () => {
+        expect(outcomeOf('check24', 'before').tells).toEqual(['2 × 150 ms']);
+        expect(outcomeOf('check24', 'before').says).toStartWith('Without the queue');
+        expect(outcomeOf('check24', 'after').says).toStartWith('With the queue');
+    });
+
+    test('4process flags every wrong edit', () => {
+        const scene = sceneOf('4process');
+        scene.press(0, { x: 40, y: 30 });
+        const now = settle(scene, 0);
+        expect(scene.tells(now)[0]).toMatch(/^\d+ wrong edits flagged$/);
+    });
 });

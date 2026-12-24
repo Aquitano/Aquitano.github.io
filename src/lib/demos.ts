@@ -5,9 +5,6 @@ import type { Fill, Point, Scene } from './scenes/scene';
 /** Pixels that a finger has to go sideways before it draws instead of scrolling the page. */
 const DRAWS_AFTER = 8;
 
-/** Seconds for which it shows how things were before, until it goes back to what I built. */
-const HOLDS = 3.5;
-
 /** The share of it that has to be in sight before it plays by itself. */
 const PLAYS_AT = 0.6;
 
@@ -37,33 +34,32 @@ const setUp = (root: HTMLElement): Demo | undefined => {
 
     const calm = prefersReducedMotion();
     const keys = [...root.querySelectorAll<HTMLButtonElement>('[data-way]')];
-    const told = root.querySelector('[data-tells]');
+    const told = [...root.querySelectorAll('[data-tells]')];
     const status = document.querySelector('[data-operate-status]');
     let scene: Scene = create(calm);
-    let isSeen = false;
+    /** The share of it that is in sight. */
+    let seen = 0;
     let isDrawn = false;
     /** Its row has just opened, and it plays once as soon as somebody can see it. */
     let isNew = false;
     /** Somebody waits for how it ends. */
     let isAsked = false;
-    let endedAt = Infinity;
 
     const fill: Fill = (x, y, width, height, color) => {
         ctx.fillStyle = color;
         ctx.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(width)), height);
     };
 
-    const showNumber = (now: number) => {
-        const times = scene.times?.(now) ?? '';
-        write(row.querySelector('[data-reads]'), scene.reads(now));
-        write(row.querySelector('[data-times]'), times);
-        const way = scene.way?.() ?? '';
-        row.toggleAttribute('data-before', way === 'before');
+    const showState = (now: number) => {
+        for (const [i, text] of scene.tells(now).entries()) write(told[i], text);
 
-        if (scene.stands) canvas.ariaValueNow = String(scene.stands());
+        if (scene.stands) {
+            canvas.ariaValueNow = String(scene.stands());
+            canvas.ariaValueText = scene.says();
+        }
 
         for (const key of keys) {
-            const isOn = String(key.dataset.way === way);
+            const isOn = String(key.dataset.way === scene.way?.());
 
             if (key.ariaPressed !== isOn) key.ariaPressed = isOn;
         }
@@ -72,16 +68,14 @@ const setUp = (root: HTMLElement): Demo | undefined => {
     const draw = (now: number) => {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         scene.draw(fill, now);
-        showNumber(now);
-        write(told, scene.tells?.(now) ?? '');
+        showState(now);
         isDrawn = true;
     };
 
-    /** Whatever it was in the middle of, the number that is true stands in its row again. */
+    /** It starts afresh when its row opens again. */
     const reset = () => {
         scene = create(calm);
         isAsked = false;
-        endedAt = Infinity;
         draw(gsap.ticker.time);
     };
 
@@ -90,7 +84,6 @@ const setUp = (root: HTMLElement): Demo | undefined => {
         isDrawn = false;
         isNew = false;
         isAsked = true;
-        endedAt = Infinity;
         write(status, '');
     };
 
@@ -108,15 +101,9 @@ const setUp = (root: HTMLElement): Demo | undefined => {
         if (!row.open) reset();
     });
 
-    const watch = ([{ isIntersecting, intersectionRatio }]: IntersectionObserverEntry[]) => {
-        if (isSeen && !isIntersecting && row.open) reset();
-
-        isSeen = isIntersecting;
-
-        if (isNew && intersectionRatio >= PLAYS_AT) act(scene.greet);
-    };
-
-    new IntersectionObserver(watch, { threshold: [0, PLAYS_AT] }).observe(canvas);
+    new IntersectionObserver(([{ intersectionRatio }]) => (seen = intersectionRatio), {
+        threshold: [0, 0.01, PLAYS_AT],
+    }).observe(canvas);
 
     for (const key of keys) {
         const way = key.dataset.way === 'before' ? 'before' : 'after';
@@ -175,7 +162,13 @@ const setUp = (root: HTMLElement): Demo | undefined => {
 
     return {
         update: (now) => {
-            if (!isSeen || !row.open) return;
+            if (!seen || !row.open) return;
+
+            if (isNew && seen >= PLAYS_AT) {
+                scene.greet(now);
+                isNew = false;
+                isDrawn = false;
+            }
 
             const isBusy = scene.isBusy(now);
 
@@ -190,18 +183,10 @@ const setUp = (root: HTMLElement): Demo | undefined => {
 
             if (!isAsked) return;
 
-            if (endedAt === Infinity) {
-                endedAt = now;
-                write(status, root.dataset.shows ?? '');
-            }
+            isAsked = false;
 
-            if (scene.way?.() === 'after' || !scene.mend) {
-                isAsked = false;
-            } else if (now - endedAt > HOLDS) {
-                scene.mend(now);
-                isDrawn = false;
-                isAsked = false;
-            }
+            // Whoever moves the slider hears its value anyway.
+            if (document.activeElement !== canvas) write(status, scene.says());
         },
     };
 };

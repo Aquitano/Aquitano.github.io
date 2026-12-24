@@ -15,12 +15,7 @@ const size = scenes.get(id)?.(true).size;
 ---
 
 {/* Something that I built, small enough to play with, in the sky behind the page. */}
-<div
-    data-demo={id}
-    data-shows={shows}
-    class="demo pixel"
-    style={size && `--columns: ${size.columns}; --rows: ${size.rows}`}
->
+<div data-demo={id} class="demo pixel" style={size && `--columns: ${size.columns}; --rows: ${size.rows}`}>
     <div class="stage">
         <canvas
             data-stage
@@ -39,7 +34,9 @@ const size = scenes.get(id)?.(true).size;
                 {says}
             </span>
         ))}
-        {tells && <span data-tells class="label" style={`--x: ${tells.x}; --y: ${tells.y}`} />}
+        {tells.map(({ x, y }) => (
+            <span data-tells aria-hidden="true" class="label" style={`--x: ${x}; --y: ${y}`} />
+        ))}
     </div>
     <div class="controls">
         <p class="does shaded">{does}</p>
