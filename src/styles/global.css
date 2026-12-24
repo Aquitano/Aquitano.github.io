@@ -335,13 +335,8 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         --key-foot: #d99a1c;
     }
 
-    .key[aria-disabled='true'] {
-        --key: #c6d6fb;
-        cursor: default;
-    }
-
     .key:active,
-    .key:is([aria-pressed='true'], [aria-expanded='true'], [aria-disabled='true']),
+    .key:is([aria-pressed='true'], [aria-expanded='true']),
     .operate:active .key,
     .operate[data-busy] .key {
         --deep-by: var(--size);

@@ -1,24 +1,13 @@
 ---
-import Demo from './Demo.astro';
-import { agents, demos, headings } from '../lib/data';
-
-const demo = demos.get('agents');
+import { agents, headings } from '../lib/data';
 ---
 
 <section id="agents" data-section="Agents" data-stop="Agents" class="agents">
     <h2 data-heading class="part-name pixel section-x">
         {headings.agents}
     </h2>
-    <div class="section-x">
-        <p class="text pixel">{agents.text}</p>
-    </div>
-    {demo && (
-        <div class="hole at-work section-x">
-            <Demo id="agents" demo={demo} />
-        </div>
-    )}
     <div class="built section-x pixel">
-        <h3 class="title">{agents.built}</h3>
+        <p class="text">{agents.text}</p>
         <ul>
             {agents.tools.map(({ name, language, does, href }) => (
                 <li class="tool">
@@ -47,52 +36,17 @@ const demo = demos.get('agents');
     }
 
     .text {
-        --size: max(var(--dot), round(down, min(1.5 * var(--dot), 100svh / 300), 0.5px));
-        max-width: calc(440 * var(--size));
-        padding-bottom: calc(14 * var(--dot));
-        text-wrap-style: pretty;
-    }
-
-    /* The names in the picture stand on its clouds, like everything else on the page. */
-    .at-work {
-        --most-tall: max(54svh, 16rem);
-        --keys-at: center;
-        --names: var(--ink);
-        --names-shade: none;
-        padding-block: calc(9 * var(--cell)) calc(18 * var(--cell));
-        color: #fff;
-    }
-
-    /* What the owl says, on a board that the pigeons cannot wash out */
-    .at-work :global([data-tells]:not(:empty)) {
-        z-index: 1;
-        padding: 0 calc(4 * var(--size)) calc(1 * var(--size));
-        background: #fff;
-        color: var(--ink);
-        text-shadow: none;
-    }
-
-    /* Nothing moves in it without a script, and the text above says the same. */
-    @media (scripting: none) {
-        .at-work {
-            display: none;
-        }
+        padding-bottom: calc(12 * var(--dot));
     }
 
     .built {
-        padding-block: calc(24 * var(--dot)) calc(40 * var(--dot));
+        padding-bottom: calc(40 * var(--dot));
     }
 
-    .title,
     .name {
         --size: calc(2 * var(--dot));
         font-size: calc(var(--size) * 56 / 3);
         line-height: calc(12 * var(--size));
-    }
-
-    .title {
-        --size: calc(3 * var(--dot));
-        padding-bottom: calc(12 * var(--dot));
     }
 
     .tool {
@@ -123,14 +77,6 @@ const demo = demos.get('agents');
     }
 
     @media (orientation: portrait) {
-        .text {
-            --size: var(--dot);
-        }
-
-        .title {
-            --size: calc(2 * var(--dot));
-        }
-
         .tool {
             grid-template-columns: minmax(0, 1fr);
             row-gap: calc(3 * var(--dot));

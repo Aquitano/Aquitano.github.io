@@ -19,9 +19,7 @@ I build backend systems that keep working when things break. I study computer sc
 
 ## Working with agents
 
-I write the brief and check the result. In between, several agents work side by side, each in its own checkout, and a reviewer that has not seen the work looks for bugs.
-
-Tools I built for it:
+I built these tools for it:
 
 - [aqt-rig](https://github.com/Aquitano/aqt-rig) (Go): Gives Claude Code and Codex the same instructions, skills and MCP servers on every machine.
 - [Turnstash](https://github.com/Aquitano/aqt/tree/main/apps/turnstash) (TypeScript): Searches past agent sessions and shows what each model request cost.

@@ -9,31 +9,18 @@ interface Props {
 
 const { id, demo } = Astro.props;
 
-const { does, ways, key, spoils, slides, labels, tells, shows } = demo;
+const { does, ways, key, slides, labels, tells, shows } = demo;
 
-const create = scenes.get(id);
-
-const [wide, upright] = [false, true].map((isUpright) => create?.(true, isUpright).size);
-
-const placeOf = ({ x, y, upright: other = { x, y } }: Demo['tells'][number]) =>
-    `--x-wide: ${x}; --y-wide: ${y}; --x-upright: ${other.x}; --y-upright: ${other.y}`;
+const size = scenes.get(id)?.(true).size;
 ---
 
 {/* Something that I built, small enough to play with, in the sky behind the page. */}
-<div
-    data-demo={id}
-    class="demo pixel"
-    style={
-        wide &&
-        upright &&
-        `--columns-wide: ${wide.columns}; --rows-wide: ${wide.rows}; --columns-upright: ${upright.columns}; --rows-upright: ${upright.rows}`
-    }
->
+<div data-demo={id} class="demo pixel" style={size && `--columns: ${size.columns}; --rows: ${size.rows}`}>
     <div class="stage">
         <canvas
             data-stage
-            width={wide?.columns}
-            height={wide?.rows}
+            width={size?.columns}
+            height={size?.rows}
             class="pixels"
             role={slides ? 'slider' : 'img'}
             tabindex={slides && 0}
@@ -42,17 +29,17 @@ const placeOf = ({ x, y, upright: other = { x, y } }: Demo['tells'][number]) =>
             aria-valuemax={slides?.most}
             aria-valuenow={slides?.most}
         ></canvas>
-        {labels.map((label) => (
-            <span aria-hidden="true" class="label names" style={placeOf(label)}>
-                {label.says}
+        {labels.map(({ says, x, y }) => (
+            <span aria-hidden="true" class="label" style={`--x: ${x}; --y: ${y}`}>
+                {says}
             </span>
         ))}
-        {tells.map((tell) => (
-            <span data-tells aria-hidden="true" class="label" style={placeOf(tell)} />
+        {tells.map(({ x, y }) => (
+            <span data-tells aria-hidden="true" class="label" style={`--x: ${x}; --y: ${y}`} />
         ))}
     </div>
     <div class="controls">
-        {does && <p class="does shaded">{does}</p>}
+        <p class="does shaded">{does}</p>
         {ways && (
             <div role="group" aria-label={does} class="keys">
                 {(['before', 'after'] as const).map((way) => (
@@ -63,16 +50,9 @@ const placeOf = ({ x, y, upright: other = { x, y } }: Demo['tells'][number]) =>
             </div>
         )}
         {key && (
-            <div class="keys">
-                <button data-press type="button" class="key">
-                    {key}
-                </button>
-                {spoils && (
-                    <button data-spoil type="button" class="key">
-                        {spoils}
-                    </button>
-                )}
-            </div>
+            <button data-press type="button" class="key">
+                {key}
+            </button>
         )}
     </div>
     <noscript>
@@ -102,8 +82,6 @@ const placeOf = ({ x, y, upright: other = { x, y } }: Demo['tells'][number]) =>
     }
 
     .stage {
-        --columns: var(--columns-wide);
-        --rows: var(--rows-wide);
         --px: round(down, min(100cqw / var(--columns), var(--most-tall) / var(--rows)), var(--step));
         position: relative;
         width: calc(var(--columns) * var(--px));
@@ -123,8 +101,6 @@ const placeOf = ({ x, y, upright: other = { x, y } }: Demo['tells'][number]) =>
 
     /* As large as every other text, up to where two labels side by side would touch. */
     .label {
-        --x: var(--x-wide);
-        --y: var(--y-wide);
         --size: min(var(--dot), 0.75 * var(--px));
         position: absolute;
         top: calc(var(--y) * var(--px));
@@ -136,36 +112,19 @@ const placeOf = ({ x, y, upright: other = { x, y } }: Demo['tells'][number]) =>
         pointer-events: none;
     }
 
-    .names {
-        color: var(--names, inherit);
-        text-shadow: var(--names-shade, inherit);
-    }
-
-    @media (orientation: portrait) {
-        .stage {
-            --columns: var(--columns-upright);
-            --rows: var(--rows-upright);
-        }
-
-        .label {
-            --x: var(--x-upright);
-            --y: var(--y-upright);
-        }
-    }
-
     /* The two longest keys are 272 of its pixels long, with the gap between them. */
     .controls {
         --size: min(var(--dot), 100cqw / 272);
         display: grid;
         font-size: calc(var(--size) * 56 / 3);
-        justify-items: var(--keys-at, center);
+        justify-items: center;
         gap: calc(3 * var(--dot));
         margin-top: calc(10 * var(--dot));
     }
 
     @media (orientation: portrait), (max-width: 68rem) {
         .controls {
-            justify-items: var(--keys-at, start);
+            justify-items: start;
         }
     }
 

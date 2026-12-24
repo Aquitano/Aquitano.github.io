@@ -32,7 +32,7 @@ const FLIES = [
     ['.......', 'wwwwwww', '.gwwwg.', '...w...'],
 ];
 
-export const BIRD_COLORS = new Map([
+const COLORS = new Map([
     ['w', '#ffffff'],
     ['g', '#a9b8de'],
     ['d', '#56638f'],
@@ -102,7 +102,7 @@ const smooth = gsap.parseEase('sine.inOut');
 const drawBird = (paint: Paint, rows: string[], left: number, top: number) => {
     for (const [j, row] of rows.entries()) {
         for (const [i, key] of row.split('').entries()) {
-            const color = BIRD_COLORS.get(key);
+            const color = COLORS.get(key);
 
             if (color) paint(Math.round(left) + i, Math.round(top) + j, color);
         }
@@ -245,7 +245,7 @@ export function createPigeons(
 }
 
 /** A pigeon seen from close by, with its wings up, level and down. Its paper has the colour of a marked text. */
-export const CARRIER = {
+const CARRIER = {
     wings: [
         [
             '.......dll...........',

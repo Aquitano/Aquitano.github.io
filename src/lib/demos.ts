@@ -19,7 +19,7 @@ const STEPS = new Map([
 ]);
 
 type Demo = {
-    /** Draws it and writes what it says, as long as it is in sight and its row is open. */
+    /** Draws it and writes what it says, as long as its row is open and in sight. */
     update: (now: number) => void;
 };
 
@@ -33,15 +33,13 @@ const setUp = (root: HTMLElement): Demo | undefined => {
     const ctx = canvas?.getContext('2d');
     const create = scenes.get(root.dataset.demo ?? '');
 
-    if (!canvas || !ctx || !create) return undefined;
+    if (!canvas || !row || !ctx || !create) return undefined;
 
     const calm = prefersReducedMotion();
-    const upright = matchMedia('(orientation: portrait)');
     const keys = [...root.querySelectorAll<HTMLButtonElement>('[data-way]')];
-    const starts = root.querySelector('[data-press]');
     const told = [...root.querySelectorAll('[data-tells]')];
     const status = document.querySelector('[data-operate-status]');
-    let scene: Scene = create(calm, upright.matches);
+    let scene: Scene = create(calm);
     /** The share of it that is in sight. */
     let seen = 0;
     let isDrawn = false;
@@ -68,10 +66,6 @@ const setUp = (root: HTMLElement): Demo | undefined => {
 
             if (key.ariaPressed !== isOn) key.ariaPressed = isOn;
         }
-
-        const isRunning = scene.isRunning && String(scene.isRunning());
-
-        if (starts && isRunning && starts.ariaDisabled !== isRunning) starts.ariaDisabled = isRunning;
     };
 
     const draw = (now: number) => {
@@ -81,23 +75,12 @@ const setUp = (root: HTMLElement): Demo | undefined => {
         isDrawn = true;
     };
 
-    const fit = () => {
-        canvas.width = scene.size.columns;
-        canvas.height = scene.size.rows;
-    };
-
-    /** It starts afresh when its row opens again, and when a turned screen has room for another picture. */
+    /** It starts afresh when its row opens again. */
     const reset = () => {
-        scene = create(calm, upright.matches);
+        scene = create(calm);
         isAsked = false;
-        fit();
         draw(gsap.ticker.time);
     };
-
-    fit();
-    upright.addEventListener('change', () => {
-        if (create(calm, upright.matches).size.columns !== scene.size.columns) reset();
-    });
 
     const act = (what: (now: number) => void) => {
         what(gsap.ticker.time);
@@ -115,7 +98,7 @@ const setUp = (root: HTMLElement): Demo | undefined => {
 
     const pressAt = (e: MouseEvent) => act((now) => scene.press(now, placeOf(e)));
 
-    row?.addEventListener('toggle', () => {
+    row.addEventListener('toggle', () => {
         isNew = row.open && !calm;
 
         if (!row.open) reset();
@@ -135,8 +118,7 @@ const setUp = (root: HTMLElement): Demo | undefined => {
         key.addEventListener('click', () => act((now) => scene.choose?.(way, now)));
     }
 
-    starts?.addEventListener('click', () => act((now) => scene.press(now)));
-    root.querySelector('[data-spoil]')?.addEventListener('click', () => act((now) => scene.spoil?.(now)));
+    root.querySelector('[data-press]')?.addEventListener('click', () => act((now) => scene.press(now)));
 
     let stroke: { x: number; isDrawing: boolean } | undefined;
     /** The stroke has already done what its click would do. */
@@ -188,7 +170,7 @@ const setUp = (root: HTMLElement): Demo | undefined => {
 
     return {
         update: (now) => {
-            if (!seen || row?.open === false) return;
+            if (!seen || !row.open) return;
 
             if (isNew && seen >= PLAYS_AT) {
                 scene.greet(now);
@@ -217,7 +199,7 @@ const setUp = (root: HTMLElement): Demo | undefined => {
     };
 };
 
-/** Everything beside the jobs and the text about agents that a visitor can try out. */
+/** Everything beside the jobs that a visitor can try out. */
 export function setUpDemos() {
     const demos = [...document.querySelectorAll<HTMLElement>('[data-demo]')].flatMap((root) => setUp(root) ?? []);
 
