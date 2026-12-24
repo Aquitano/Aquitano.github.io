@@ -46,9 +46,17 @@ const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - 
         scroll-margin-top: calc(var(--header) - 60 * var(--dot));
     }
 
+    /* All groups share the two columns, and the first one has room for the longest heading. */
+    dl {
+        display: grid;
+        grid-template-columns: minmax(max-content, 30fr) minmax(0, 70fr);
+        column-gap: calc(10 * var(--dot));
+    }
+
     .group {
         display: grid;
-        grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
         align-items: start;
         padding-block: calc(13 * var(--dot)) calc(4 * var(--dot));
         background: repeating-linear-gradient(
@@ -131,8 +139,11 @@ const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - 
     }
 
     @media (orientation: portrait) {
-        .group {
+        dl {
             grid-template-columns: minmax(0, 1fr);
+        }
+
+        .group {
             row-gap: calc(8 * var(--dot));
         }
     }
