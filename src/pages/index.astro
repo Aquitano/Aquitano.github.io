@@ -70,10 +70,10 @@ const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${h
 </style>
 
 <script>
-    import { letHop } from '../lib/hops';
+    import { letHeadingsAnswer } from '../lib/headings';
     import { setUpToys } from '../lib/toys';
 
     setUpToys();
 
-    letHop(document.querySelectorAll<HTMLElement>('[data-heading]'));
+    letHeadingsAnswer();
 </script>

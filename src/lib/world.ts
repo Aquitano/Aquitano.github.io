@@ -72,7 +72,7 @@ export const touchSomething = () => {
 
         hasAnswered = false;
 
-        for (const type of ['pointerdown', 'pointerup'])
+        for (const type of ['pointerdown', 'pointerup', 'click'])
             target.dispatchEvent(
                 new PointerEvent(type, {
                     bubbles: true,
