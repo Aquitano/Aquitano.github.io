@@ -1,7 +1,7 @@
 import type { Act } from './acts';
 import { bayer } from './balloon';
 import type { Operation } from './operations';
-import { isInside, type Box } from './quiet';
+import { isInside, type Box } from './places';
 
 export type Pixel = { x: number; y: number; color: string };
 

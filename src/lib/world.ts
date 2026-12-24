@@ -39,6 +39,9 @@ const KEEPS =
 /** What does something of its own. */
 const OPERATED = 'a, button, input, summary, dialog, nav, [role="slider"], [data-toy], [data-demo], [data-header]';
 
+/** What answers.ts has an answer for. */
+const ANSWERS_ITSELF = '[data-answers]';
+
 /** The clouds are letters that nobody can hurt. */
 const CLOUDS = '[data-sky-words]';
 
@@ -53,16 +56,21 @@ const touch = (at: Point, target: Element) => {
     return LAYERS.some((layer) => answers.get(layer)?.some((answer) => answer(at, target)));
 };
 
-/** Places that a key tries until one of them is free. */
+/** Places that a key tries until one of them answers. */
 const TRIES = 30;
 
-/** Touches the page somewhere, for whoever has no pointer. */
+/** Whether the world has answered the last click. */
+let hasAnswered = false;
+
+/** Touches the page here and there until something answers, for whoever has no pointer. */
 export const touchSomething = () => {
     for (let i = 0; i < TRIES; i++) {
         const [x, y] = [Math.random() * window.innerWidth, Math.random() * window.innerHeight];
         const target = document.elementFromPoint(x, y);
 
         if (!target || target.closest(OPERATED)) continue;
+
+        hasAnswered = false;
 
         for (const type of ['pointerdown', 'pointerup'])
             target.dispatchEvent(
@@ -75,7 +83,7 @@ export const touchSomething = () => {
                 }),
             );
 
-        return;
+        if (hasAnswered || target.closest(ANSWERS_ITSELF)) return;
     }
 };
 
@@ -103,6 +111,6 @@ if (typeof window !== 'undefined') {
 
         if (timeStamp - start.at > CLICK.ms || Math.hypot(x - start.x, y - start.y) > CLICK.px) return;
 
-        touch({ x, y }, target);
+        hasAnswered = touch({ x, y }, target);
     });
 }

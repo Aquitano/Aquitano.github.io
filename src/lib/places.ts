@@ -45,6 +45,9 @@ export function boxOf(element: HTMLElement): Box {
     return { x, y: hangs ? y : y - view.y + stuck, width, height };
 }
 
+export const isInside = ({ x, y, width, height }: Box, pointX: number, pointY: number, margin = 0) =>
+    pointX > x - margin && pointX < x + width + margin && pointY > y - margin && pointY < y + height + margin;
+
 export const bottomOf = (element: HTMLElement) => {
     const { y, height } = boxOf(element);
 

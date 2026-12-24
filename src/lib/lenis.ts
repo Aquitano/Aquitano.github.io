@@ -79,15 +79,21 @@ function focusOn(target: HTMLElement) {
     target.focus({ preventScroll: true });
 }
 
+/** Has to come before anything else scrolls the page, or a glide that is still under way pulls it back. */
+export const stopGlide = () => lenis?.reset();
+
 /** Back and Forward restore where the page was scrolled to, but not where the keyboard was. */
 function focusRestored() {
+    stopGlide();
+
     // The browser scrolls after it has fired the event.
     requestAnimationFrame(() => {
         readView();
         const stops = stopsOnPage();
-        const stop = stops.at(stopAt(stops, view.y));
+        // Above the first stop of a page there is only what a link has led to.
+        const place = stops[stopAt(stops, view.y)]?.el ?? document.getElementById(location.hash.slice(1));
 
-        if (stop) focusOn(stop.el);
+        if (place) focusOn(place);
     });
 }
 
