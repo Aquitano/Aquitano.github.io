@@ -465,7 +465,6 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.webp');
                                     </p>
                                     <form
                                         action="#"
-                                        onsubmit="event.preventDefault()"
                                         method="post"
                                         id="mc-embedded-subscribe-form"
                                         name="mc-embedded-subscribe-form"
@@ -557,6 +556,7 @@ const homeBackgroundUrl = getGriffinAsset('images/home2_bg2.webp');
                 }
             };
             document.addEventListener('DOMContentLoaded', () => {
+                document.getElementById('mc-embedded-subscribe-form').addEventListener('submit', (e) => e.preventDefault());
                 setTimeout(() => {
                     setMainSlider();
                 }, 500);
