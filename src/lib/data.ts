@@ -161,14 +161,14 @@ export const demos = new Map<string, Demo>([
             ways: { before: 'Without queue', after: 'With queue' },
             labels: [
                 { says: 'Provider', x: 141, y: 82 },
-                { says: 'Queue', x: 98, y: 82 },
                 { says: '150 ms', x: 80, y: 103 },
             ],
             tells: [
                 { x: 28, y: 52 },
                 { x: 138, y: 103 },
+                { x: 98, y: 82 },
             ],
-            shows: 'With the queue, the first response comes before the provider call has run.',
+            shows: 'With the queue, the first response comes before the provider call has run. Without it, the response waits for that call.',
         },
     ],
     [

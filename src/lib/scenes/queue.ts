@@ -187,7 +187,7 @@ export const createQueue = (calm: boolean): Scene => {
             const waiting = waitingAt(now).length;
             const isLate = last.way === 'before' && (calm || now - last.asked >= ANSWERED.before);
 
-            return [waiting > 1 ? `${waiting} queued` : '', isLate ? '2 × 150 ms' : ''];
+            return [waiting > 1 ? `${waiting} queued` : '', isLate ? '2 × 150 ms' : '', way === 'after' ? 'Queue' : ''];
         },
         says: () =>
             last.way === 'after'
@@ -198,9 +198,10 @@ export const createQueue = (calm: boolean): Scene => {
 
             for (let x = BROWSER_DOOR.x + 3; x < SERVICE.x - 2; x += 4) fill(x, LANE + 2, 2, 1, COLORS.soft);
 
-            for (let y = SERVICE_FOOT.y - 1; y < PLACES.y - 4; y += 4) fill(SERVICE_FOOT.x + 2, y, 1, 2, COLORS.soft);
-
             if (way === 'after') {
+                for (let y = SERVICE_FOOT.y - 1; y < PLACES.y - 4; y += 4)
+                    fill(SERVICE_FOOT.x + 2, y, 1, 2, COLORS.soft);
+
                 fill(PLACES.x - 2, PLACES.y + 6, PLACES.most * PLACES.pitch + 2, 1, COLORS.pale);
                 fill(PLACES.x - 2, PLACES.y - 2, 1, 8, COLORS.pale);
             }
