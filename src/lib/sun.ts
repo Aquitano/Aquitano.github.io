@@ -127,7 +127,10 @@ const measureRadius = () => {
 
 let radius = measureRadius();
 
-window.addEventListener('resize', () => (radius = measureRadius()));
+/** This file hears of a new size before Sky.astro has measured the page again, so it waits for the frame that follows. */
+const onceResized = (react: () => void) => window.addEventListener('resize', () => gsap.ticker.add(react, true, true));
+
+onceResized(() => (radius = measureRadius()));
 
 const header = document.querySelector<HTMLElement>('[data-header]');
 
@@ -142,8 +145,14 @@ const litAt = ({ y }: Point) =>
 
 const at = overTheTown();
 
-/** The sun's place as the sky has noticed it so far. */
-const trail = { ...at, time: gsap.ticker.time };
+/** The sun's place as the sky has noticed it so far, and how firmly the moon thinks that the visitor holds it. */
+const trail = { ...at, time: gsap.ticker.time, share: 0 };
+
+/** Puts the sun back to its rest at once, because every other place belonged to a screen of another size. */
+const settle = () => {
+    Object.assign(at, overTheTown());
+    Object.assign(trail, at);
+};
 
 const season = { night: 0 };
 
@@ -166,11 +175,13 @@ const readLight = () => {
 
     // The visitor's moon stands across from the sun, and never higher than where the sun rests, which is below the words.
     // By itself it takes the place that the sun has left.
+    // When it is let go it stays there until the last of its light is gone.
+    trail.share = night > DARK_ENOUGH ? Math.max(trail.share, hold.share) : hold.share;
     const moonrise = view.height * interpolate(MOON.rises, MOON.stands, night);
 
     const risen = {
-        x: interpolate(rest.x, view.width - trail.x, hold.share),
-        y: interpolate(rest.y, Math.max(rest.y, moonrise), hold.share),
+        x: interpolate(rest.x, view.width - trail.x, trail.share),
+        y: interpolate(rest.y, Math.max(rest.y, moonrise), trail.share),
     };
 
     const seen = falls ? interpolate(litAt(rest), 1, held) : 1;
@@ -278,6 +289,9 @@ const TAKES_AFTER = 24;
 /** How slowly the sun begins to follow a pointer that has just taken it, and how many seconds it stays slower than usual. */
 const FIRST_TAKE = { speed: 0.3, lasts: 2.5 };
 
+/** A height that has changed by less, as a share of the screen, is the toolbar of a phone. */
+const TOOLBAR = 0.2;
+
 /** From behind the hills up to its place below the words. */
 const rise = (seconds: number) =>
     gsap
@@ -368,11 +382,22 @@ if (hero && !still) {
         },
         { passive: true },
     );
-    // A finger that scrolls ends in `pointercancel`, so only a tap moves the sun.
-    window.addEventListener('pointerup', ({ clientX: x, clientY: y }) => isOpening() || moveTo({ x, y }));
     root.addEventListener('pointerleave', () => isTaken && letGo());
-    window.addEventListener('resize', () => alone.isActive() || letGo());
-}
+
+    let screen = { ...view };
+
+    onceResized(() => {
+        if (isTaken) return letGo();
+
+        const { width, height } = screen;
+
+        if (view.width === width && Math.abs(view.height - height) < height * TOOLBAR) return;
+
+        screen = { ...view };
+        alone.invalidate().time(OPENS_IN);
+        settle();
+    });
+} else onceResized(settle);
 
 // Some seasons need a dark sky, wherever the sun is.
 new MutationObserver(() => {
