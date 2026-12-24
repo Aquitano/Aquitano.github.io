@@ -42,6 +42,15 @@ export function initSmoothScroll() {
     lenis = instance;
 
     document.addEventListener('click', followAnchor);
+    window.addEventListener('keydown', letKeysScroll);
+}
+
+const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+
+/** The browser scrolls for these keys, and a glide that is still under way would pull the page back from there. */
+function letKeysScroll({ key, defaultPrevented }: KeyboardEvent) {
+    if (!defaultPrevented && lenis?.isScrolling === 'smooth' && SCROLL_KEYS.has(key))
+        lenis.scrollTo(window.scrollY, { immediate: true });
 }
 
 /**
