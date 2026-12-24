@@ -191,6 +191,7 @@ uniform float uTime;
 uniform float uHeader;
 uniform vec4 uQuiet[QUIET_BOXES];
 uniform sampler2D uNoise;
+uniform sampler2D uWords;
 
 out vec4 color;
 
@@ -224,6 +225,10 @@ float bayer(vec2 p) {
     int y = c.y;
     int v = ((x & 1) << 5) | ((y & 1) << 4) | ((x & 2) << 2) | ((y & 2) << 1) | ((x & 4) >> 1) | ((y & 4) >> 2);
     return (float(v) + 0.5) / 64.0;
+}
+
+vec4 words(vec2 cell) {
+    return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
 }
 
 // Cells between here and the nearest text.
@@ -374,7 +379,7 @@ void main() {
 
 /**
  * The clouds far away, in fewer texels than there are cells: how far each one is inside of an edge (red), how light it is
- * there (green), and the noise of the high bands (blue).
+ * there (green), the noise of the high bands (blue), and how much of the sun the letters take away (alpha).
  */
 const cloudFragment = /* glsl */ `${common}
 uniform float uCover;
@@ -404,10 +409,24 @@ float cumulus(vec2 cell) {
     return fbm(p + fbm(p * 1.7) * 0.35);
 }
 
+// How much of the last stretch towards the sun is behind letters. Every cell looks at another part of the disk, which
+// makes the edges of the shadows soft.
+float shadow(vec2 cell, float away) {
+    vec2 toSun = (uSun.xy - cell) / max(away, 1.0);
+    vec2 aside = vec2(-toSun.y, toSun.x) * (bayer(cell.yx + 3.0) - 0.5) * uCells.x * 0.025;
+    vec2 ray = (uSun.xy + aside - cell) * min(1.0, 84.0 / max(away, 1.0));
+    float start = bayer(cell);
+    float sum = 0.0;
+    for (int i = 0; i < 12; i++) sum += words(cell + ray * (float(i) + start) / 12.0).r;
+    return sum / 12.0;
+}
+
 void main() {
     vec2 cell = vec2(gl_FragCoord.x, uCells.y / float(CLOUD_CELLS) - gl_FragCoord.y) * float(CLOUD_CELLS);
     float clear = fromText(cell);
     color = vec4(0.0);
+
+    if (uSun.z > 0.0) color.a = shadow(cell, distance(cell, uSun.xy));
 
     if (uWisps > 0.0) {
         // Bands of high cloud, which sink past while the balloon climbs through them.
@@ -439,7 +458,6 @@ uniform float uWisps;
 uniform float uStars;
 uniform float uRise;
 uniform float uHorizon;
-uniform sampler2D uWords;
 uniform sampler2D uClouds;
 uniform float uNight;
 uniform float uDusk;
@@ -449,10 +467,6 @@ uniform vec3 uDisk;
 uniform vec3 uMoon;
 // The words closest to the sun
 uniform vec4 uVeils[${VEILS}];
-
-vec4 words(vec2 cell) {
-    return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
-}
 
 // How much cloud there is at least a few cells to every side.
 float depth(vec2 cell, float reach) {
@@ -470,18 +484,6 @@ float redness(vec2 cell) {
     return uDisk.z * (1.0 - smoothstep(0.2, 1.3, off / uDisk.x));
 }
 
-// How much of the last stretch towards the sun is behind letters. Every cell looks at another part of the disk, which
-// makes the edges of the shadows soft.
-float shadow(vec2 cell, float away) {
-    vec2 toSun = (uSun.xy - cell) / max(away, 1.0);
-    vec2 aside = vec2(-toSun.y, toSun.x) * (bayer(cell.yx + 3.0) - 0.5) * uCells.x * 0.025;
-    vec2 ray = (uSun.xy + aside - cell) * min(1.0, 84.0 / max(away, 1.0));
-    float start = bayer(cell);
-    float sum = 0.0;
-    for (int i = 0; i < 12; i++) sum += words(cell + ray * (float(i) + start) / 12.0).r;
-    return sum / 12.0;
-}
-
 void main() {
     // Cells count from the top left, like the page.
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
@@ -497,6 +499,8 @@ void main() {
     vec4 letter = words(cell);
     bool isOpen = letter.r < 1.0;
 
+    vec4 far = textureLod(uClouds, gl_FragCoord.xy / float(CLOUD_CELLS) / vec2(textureSize(uClouds, 0)), 0.0);
+
     if (isOpen && uStars > 0.0 && clear > 3.0) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
         float pick = hash(at);
@@ -507,12 +511,10 @@ void main() {
 
     if (isOpen && uSun.z > 0.0) {
         shade += uSun.z * 1.6 * exp(-away / 62.0);
-        shade -= near * shadow(cell, away) * 3.4;
+        shade -= near * far.a * 3.4;
     }
 
     if (isOpen) {
-        // The distance to a cloud's edge, its light, and the bands of high cloud
-        vec3 far = textureLod(uClouds, gl_FragCoord.xy / float(CLOUD_CELLS) / vec2(textureSize(uClouds, 0)), 0.0).rgb;
         float band = smoothstep(0.5, 0.74, far.b) * 1.7 + smoothstep(0.62, 0.8, far.b) * 2.6;
         shade += band * uWisps * smoothstep(20.0, 40.0, cell.y);
         cloud = smoothstep(0.1, 0.17, far.r * 0.3);
@@ -797,6 +799,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uTime: { value: 0 },
         uHeader: { value: 0 },
         uQuiet: { value: [[0, 0, 0, 0]] },
+        uWords: { value: letters.texture },
         uNoise: {
             value: new Texture(gl, {
                 image: drawNoise(),
@@ -835,7 +838,6 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uStars: { value: 0 },
         uRise: { value: 0 },
         uHorizon: { value: -1000 },
-        uWords: { value: letters.texture },
         uClouds: { value: clouds.texture },
         uNight: { value: 0 },
         uDusk: { value: 0 },
