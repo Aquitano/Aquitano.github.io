@@ -206,6 +206,8 @@
 
             for (const heading of headings) heading.words = drawWords(heading.el, cell);
 
+            sky.take([...headings.flatMap(({ words }) => words), ...clouds.map(({ picture }) => picture)]);
+
             shown = '';
         };
 

@@ -747,6 +747,8 @@ type SkyState = Light & {
 export type Sky = {
     /** All three in cells. The header lies over the top of the sky. */
     resize: (columns: number, rows: number, header: number) => void;
+    /** Hands over all words and clouds there are, in place of the ones before. None is uploaded in the middle of a movement. */
+    take: (words: Word[]) => void;
     render: (state: SkyState) => void;
 };
 
@@ -762,26 +764,27 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const clouds = new RenderTarget(gl, { width: 1, height: 1, depth: false });
     const textures = new Map<Word, Texture>();
 
-    const textureOf = (word: Word) => {
-        const known = textures.get(word);
+    const take = (words: Word[]) => {
+        for (const { texture } of textures.values()) gl.deleteTexture(texture);
 
-        if (known) return known;
+        textures.clear();
 
-        const texture = new Texture(gl, {
-            image: word.texels,
-            width: word.columns,
-            height: word.rows,
-            format: context.RG,
-            internalFormat: context.RG8,
-            unpackAlignment: 1,
-            generateMipmaps: false,
-            minFilter: gl.LINEAR,
-            flipY: false,
-        });
+        for (const word of words) {
+            const texture = new Texture(gl, {
+                image: word.texels,
+                width: word.columns,
+                height: word.rows,
+                format: context.RG,
+                internalFormat: context.RG8,
+                unpackAlignment: 1,
+                generateMipmaps: false,
+                minFilter: gl.LINEAR,
+                flipY: false,
+            });
 
-        textures.set(word, texture);
-
-        return texture;
+            texture.update();
+            textures.set(word, texture);
+        }
     };
 
     const heads = new Texture(gl, {
@@ -902,11 +905,13 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         gl.clear(gl.COLOR_BUFFER_BIT);
 
         for (const spelling of words) {
-            if (!isSeen(spelling)) continue;
+            const texture = textures.get(spelling.word);
+
+            if (!texture || !isSeen(spelling)) continue;
 
             const { word, x, y, scale, scatter, turn = 0, drifts = false, keepsOff = [] } = spelling;
             const angle = (turn / 180) * Math.PI;
-            wordUniforms.uWord.value = textureOf(word);
+            wordUniforms.uWord.value = texture;
             wordUniforms.uPlace.value = [x, y, scale, word.size];
             wordUniforms.uSize.value = [word.columns, word.rows];
             wordUniforms.uShows.value = word.shows;
@@ -922,17 +927,10 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
     return {
         resize,
+        take,
         render({ seconds, km, rise, horizon, headings, passing, quiet, dusk, night, sun, moon }) {
             const air = airAt(km);
             const words = [...passing, ...headings.flat()];
-
-            // Every word is drawn anew after a resize, and the pictures of the old size would pile up.
-            for (const [word, texture] of textures) {
-                if (words.some((spelling) => spelling.word === word)) continue;
-
-                gl.deleteTexture(texture.texture);
-                textures.delete(word);
-            }
 
             if (seconds !== shared.uTime.value) {
                 shared.uTime.value = seconds;
