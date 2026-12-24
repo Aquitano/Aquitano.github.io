@@ -162,7 +162,10 @@ import { demos, headings, jobs } from '../lib/data';
 
         /* The letters turn white once there is sky behind them, and dark again before it has gone. */
         details[open] :is(.row, .value, .role, .dates) {
-            transition: color 0s 90ms;
+            transition:
+                color 0s 90ms,
+                padding 160ms steps(4),
+                min-height 160ms steps(4);
         }
     }
 
@@ -340,6 +343,13 @@ import { demos, headings, jobs } from '../lib/data';
 
         .job {
             --big: calc(2 * var(--dot));
+        }
+
+        /* The edge of the hole hangs down to where the letters begin. */
+        details[open] .row {
+            --hangs: calc(6 * var(--cell));
+            min-height: calc(var(--row) + var(--hangs));
+            padding-top: calc(5 * var(--dot) + var(--hangs));
         }
 
         .value {
