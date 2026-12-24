@@ -1,4 +1,5 @@
 import { gsap, prefersReducedMotion } from './gsap';
+import { bringIntoView } from './lenis';
 import { scenes } from './scenes';
 import type { Fill, Point, Scene } from './scenes/scene';
 
@@ -104,6 +105,11 @@ const setUp = (root: HTMLElement): Demo | undefined => {
     new IntersectionObserver(([{ intersectionRatio }]) => (seen = intersectionRatio), {
         threshold: [0, 0.01, PLAYS_AT],
     }).observe(canvas);
+
+    // Whoever gets here with the keyboard has to see what the keys do.
+    root.addEventListener('focusin', ({ target }) => {
+        if (target instanceof Element && target.matches(':focus-visible')) bringIntoView(root);
+    });
 
     for (const key of keys) {
         const way = key.dataset.way === 'before' ? 'before' : 'after';

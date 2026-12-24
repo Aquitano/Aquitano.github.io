@@ -66,6 +66,7 @@ const size = scenes.get(id)?.(true).size;
         --step: 1px;
         container-type: inline-size;
         width: 100%;
+        scroll-margin-block: calc(var(--header) + 10 * var(--dot)) calc(10 * var(--dot));
     }
 
     @media (min-resolution: 2dppx) {
