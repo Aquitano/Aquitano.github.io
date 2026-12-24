@@ -74,6 +74,24 @@ const FLUTTERS = 1.1;
 
 const EATS = 4;
 
+/** Whether a pigeon has got on the balloon. */
+let isAboard = false;
+
+const drawRows = (paint: Paint, rows: string[], x: number, y: number) => {
+    for (const [j, row] of rows.entries()) {
+        for (const [i, key] of Array.from(row).entries()) {
+            const color = COLORS.get(key);
+
+            if (color) paint(x + i, y + j, color);
+        }
+    }
+};
+
+/** The pigeon on the balloon where the sky shows through the cloud, if somebody has fed one. Its feet are there. */
+export const drawAboard = (paint: Paint, { x, y }: Point) => {
+    if (isAboard) drawRows(paint, SITS.ahead, Math.round(x) - 4, Math.round(y) - SITS.ahead.length + 1);
+};
+
 /**
  * A pigeon that somebody has fed. It leaves on the balloon, and it comes back from space on the parachute.
  */
@@ -88,7 +106,10 @@ export function createPassenger() {
         isThere: () => bird !== undefined,
         isFlying: () => bird !== undefined && isAway,
         /** It gets on from there. */
-        join: ({ x, y }: Point) => (bird ??= { x, y, vx: 0, vy: 0, rest: 0 }),
+        join: ({ x, y }: Point) => {
+            isAboard = true;
+            bird ??= { x, y, vx: 0, vy: 0, rest: 0 };
+        },
         /** It goes on out of sight, and is wherever it belongs once somebody sees it again. */
         hide: () => (isHidden = true),
         fright: () => (frightAt = gsap.ticker.time),
@@ -131,30 +152,21 @@ export function createPassenger() {
             const at = isAway ? bird : perch;
             const corner = { x: Math.round(at.x) - 4, y: Math.round(at.y) - rows.length + 1 };
 
-            const drawRows = (all: string[], x: number, y: number) => {
-                for (const [j, row] of all.entries()) {
-                    for (const [i, key] of Array.from(row).entries()) {
-                        const color = COLORS.get(key);
-                        const cell = { x: x + i, y: y + j };
+            const paintBehindLetters: Paint = (x, y, color) => isBehindLetter(x, y) || paint(x, y, color);
 
-                        if (color && !isBehindLetter(cell.x, cell.y)) paint(cell.x, cell.y, color);
-                    }
-                }
-            };
-
-            drawRows(rows, corner.x, corner.y);
+            drawRows(paintBehindLetters, rows, corner.x, corner.y);
 
             if (comesFrom === 'town') return;
 
             // It has put it down next to where it has landed.
             if (comesFrom === 'ground') {
-                drawRows(HELMET, Math.round(sits.x) - 14, Math.round(sits.y) - HELMET.length + 1);
+                drawRows(paintBehindLetters, HELMET, Math.round(sits.x) - 14, Math.round(sits.y) - HELMET.length + 1);
 
                 return;
             }
 
             const head = isAway ? { x: 3, y: -1 } : { x: looksBack ? -1 : 2, y: -2 };
-            drawRows(HELMET, corner.x + head.x, corner.y + head.y);
+            drawRows(paintBehindLetters, HELMET, corner.x + head.x, corner.y + head.y);
         },
     };
 }

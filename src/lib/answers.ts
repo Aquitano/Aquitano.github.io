@@ -1,3 +1,4 @@
+import { dig } from './holes';
 import { cellNow } from './layout';
 import { touchScenery } from './scenery';
 import { view } from './view';
@@ -165,6 +166,8 @@ export function createAnswers() {
         const name = place?.dataset.answers;
 
         if (isAnswer(name)) sendAnswer(name, x, y);
+
+        if (place?.hasAttribute('data-cloud')) dig(place, { x, y });
     });
 
     return {
