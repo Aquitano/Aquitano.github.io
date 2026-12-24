@@ -227,6 +227,13 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
             --most-tall: 56svh;
         }
     }
+
+    /* Without a script nothing brings a card back that the focus has gone to below another one. */
+    @media (scripting: none) {
+        .card {
+            position: static;
+        }
+    }
 </style>
 
 <script>
