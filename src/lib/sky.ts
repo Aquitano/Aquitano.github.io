@@ -443,6 +443,7 @@ uniform float uWisps;
 uniform float uStars;
 uniform float uRise;
 uniform float uHorizon;
+uniform float uEarth;
 uniform sampler2D uClouds;
 uniform float uNight;
 uniform float uDusk;
@@ -523,7 +524,7 @@ void main() {
             // Far enough below the edge the view is inside the air again.
             shade = mix(12.6 * exp(above / 60.0) + veil * 2.4 - 1.0, shade, smoothstep(30.0, 72.0, -above));
         }
-        shade = mix(air, shade, smoothstep(0.0, 0.4, uStars));
+        shade = mix(air, shade, smoothstep(0.0, 0.4, uStars) * uEarth);
     }
 
 #endif
@@ -708,6 +709,8 @@ type SkyState = Light & {
     rise: number;
     /** Height of the Earth's edge above the bottom of the screen, in cells. */
     horizon: number;
+    /** How bright the Earth is, from 0 to 1. */
+    earth: number;
     /** The words of each heading. */
     headings: Spelling[][];
     /** Where somebody has let the wind blow, and how strongly, from 0 to 1. */
@@ -825,6 +828,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uStars: { value: 0 },
         uRise: { value: 0 },
         uHorizon: { value: -1000 },
+        uEarth: { value: 1 },
         uClouds: { value: clouds.texture },
         uNight: { value: 0 },
         uDusk: { value: 0 },
@@ -914,7 +918,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     return {
         resize,
         take,
-        render({ seconds, km, rise, horizon, headings, gusts, dusk, night, sun, moon }) {
+        render({ seconds, km, rise, horizon, earth, headings, gusts, dusk, night, sun, moon }) {
             const air = airAt(km);
             const words = headings.flat();
 
@@ -952,6 +956,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uStars.value = Math.max(air.stars, night);
             uniforms.uRise.value = rise;
             uniforms.uHorizon.value = horizon;
+            uniforms.uEarth.value = earth;
             uniforms.uNight.value = night;
             uniforms.uDusk.value = dusk;
             uniforms.uSun.value = [sun.x, sun.y, sun.strength, sun.behind];
