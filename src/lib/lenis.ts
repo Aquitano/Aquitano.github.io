@@ -13,7 +13,15 @@ const jumpEase = gsap.parseEase('power2.inOut');
 
 let lenis: Lenis | null = null;
 
-const jumpDestinations = new WeakMap<object, number>();
+type Jump = { top: number; place?: HTMLElement };
+
+const jumps = new WeakMap<object, Jump>();
+
+/** The jump that the page is still gliding along, if there is one. */
+export const jumpUnderWay = () => (lenis?.isScrolling ? jumps.get(lenis.userData) : undefined);
+
+/** Places that somebody left for before the page had reached them, so the browser cannot restore them. */
+const neverReached = new Set<HTMLElement>();
 
 /**
  * Starts Lenis and drives it from the GSAP ticker so smooth scroll and
@@ -68,6 +76,8 @@ function followAnchor(e: MouseEvent) {
     if (!link || !target || link.host !== location.host || link.pathname !== location.pathname) return;
 
     e.preventDefault();
+    rememberCutShort();
+    neverReached.delete(target);
     history.pushState(null, '', link.hash);
     scrollToTarget(target);
     focusOn(target);
@@ -82,16 +92,27 @@ function focusOn(target: HTMLElement) {
 /** Has to come before anything else scrolls the page, or a glide that is still under way pulls it back. */
 export const stopGlide = () => lenis?.reset();
 
+function rememberCutShort() {
+    const place = jumpUnderWay()?.place;
+
+    if (place) neverReached.add(place);
+}
+
 /** Back and Forward restore where the page was scrolled to, but not where the keyboard was. */
 function focusRestored() {
+    rememberCutShort();
     stopGlide();
 
     // The browser scrolls after it has fired the event.
     requestAnimationFrame(() => {
+        const named = document.getElementById(location.hash.slice(1));
+
+        if (named && neverReached.delete(named)) named.scrollIntoView({ behavior: 'instant' });
+
         readView();
         const stops = stopsOnPage();
         // Above the first stop of a page there is only what a link has led to.
-        const place = stops[stopAt(stops, view.y)]?.el ?? document.getElementById(location.hash.slice(1));
+        const place = stops[stopAt(stops, view.y)]?.el ?? named;
 
         if (place) focusOn(place);
     });
@@ -101,15 +122,13 @@ function focusRestored() {
  * Where the page is heading rather than where it is mid-animation, so repeated
  * relative jumps chain instead of re-targeting the same stop. Lenis reports the
  * in-flight value as `targetScroll` during programmatic scrolls, so each jump's
- * `userData` object keys its destination here. Lenis replaces that object as
+ * `userData` object keys its destination in `jumps`. Lenis replaces that object as
  * soon as any other scroll (wheel, anchor, another jump) takes over.
  */
 export function targetScrollY() {
     if (!lenis) return window.scrollY;
 
-    const destination = jumpDestinations.get(lenis.userData);
-
-    return lenis.isScrolling && destination !== undefined ? destination : lenis.targetScroll;
+    return jumpUnderWay()?.top ?? lenis.targetScroll;
 }
 
 /**
@@ -129,7 +148,7 @@ export function scrollToTarget(target: number | HTMLElement, { immediate = false
 
         const destination = clamp(0, lenis.limit, top);
         const duration = jumpSeconds(Math.abs(destination - window.scrollY));
-        jumpDestinations.set(userData, destination);
+        jumps.set(userData, { top: destination, place: target instanceof HTMLElement ? target : undefined });
         lenis.scrollTo(destination, { immediate, duration, easing: jumpEase, userData });
 
         return;
