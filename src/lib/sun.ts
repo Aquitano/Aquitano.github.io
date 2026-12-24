@@ -16,7 +16,10 @@ const eased = (share: number) => share * share * (3 - 2 * share);
 const between = ({ from, to }: { from: number; to: number }, at: number) => clamp01((at - from) / (to - from));
 
 /** Seconds the sun takes to catch up with the pointer. */
-const FOLLOWS = 0.9;
+const FOLLOWS = 0.5;
+
+/** Seconds that the light of the sky and the moon are behind the sun, so that a quick move does not turn day into night. */
+const TRAILS = 1.3;
 
 /** How far down the screen the sun is when dusk begins and when it is complete, and the same for the night. */
 const SETS = { from: 0.34, to: 0.6 };
@@ -139,6 +142,9 @@ const litAt = ({ y }: Point) =>
 
 const at = overTheTown();
 
+/** The sun's place as the sky has noticed it so far. */
+const trail = { ...at, time: gsap.ticker.time };
+
 const season = { night: 0 };
 
 /** How firmly the visitor holds the sun, from 0 to 1. */
@@ -150,7 +156,7 @@ const readLight = () => {
     const held = still ? 0 : falls ? hold.share : 1;
     const rest = falls ? overTheField() : overTheTown();
     const sunk = falls || still ? 0 : view.height * SINKS.by * eased(clamp01(course / SINKS.until));
-    const low = at.y / view.height;
+    const low = trail.y / view.height;
     const night = eased(between(DARKENS, low)) * held;
 
     const sun = {
@@ -163,7 +169,7 @@ const readLight = () => {
     const moonrise = view.height * interpolate(MOON.rises, MOON.stands, night);
 
     const risen = {
-        x: interpolate(rest.x, view.width - sun.x, hold.share),
+        x: interpolate(rest.x, view.width - trail.x, hold.share),
         y: interpolate(rest.y, Math.max(rest.y, moonrise), hold.share),
     };
 
@@ -190,13 +196,27 @@ const readLight = () => {
     };
 };
 
+/** Goes the rest of the way in about so many seconds. It arrives at last, so that a sky at rest has nothing to draw. */
+const comeTo = (value: number, goal: number, within: number, seconds: number, near = 0.002) => {
+    const rest = still ? 0 : (value - goal) * Math.exp(-seconds / within);
+
+    return Math.abs(rest) < near ? goal : goal + rest;
+};
+
 let known: { frame: number; light: ReturnType<typeof readLight> } | undefined;
 
 /** The sun and the moon in CSS pixels, and everything else the light depends on, from 0 to 1. Read once for each frame. */
 export function sunlight() {
     const { frame } = gsap.ticker;
 
-    if (known?.frame !== frame) known = { frame, light: readLight() };
+    if (known?.frame !== frame) {
+        const { time } = gsap.ticker;
+        const seconds = time - trail.time;
+        trail.time = time;
+        trail.x = comeTo(trail.x, at.x, TRAILS, seconds, 0.5);
+        trail.y = comeTo(trail.y, at.y, TRAILS, seconds, 0.5);
+        known = { frame, light: readLight() };
+    }
 
     return known.light;
 }
@@ -219,13 +239,6 @@ export function lightFrom({ x, y }: Point) {
 
     return { x: from('x'), y: from('y') };
 }
-
-/** Goes the rest of the way in about so many seconds. It arrives at last, so that a sky at rest has nothing to draw. */
-const comeTo = (value: number, goal: number, within: number, seconds: number) => {
-    const rest = still ? 0 : (value - goal) * Math.exp(-seconds / within);
-
-    return Math.abs(rest) < 0.002 ? goal : goal + rest;
-};
 
 /** Takes note of the words that hang in the sky right now. */
 export function hangBefore(words: Veil[], seconds: number) {
@@ -302,6 +315,8 @@ if (hero && !still) {
     const alone = gsap.timeline().add(comeOut()).add(passDays());
 
     if (window.scrollY > window.innerHeight * 0.5) alone.time(OPENS_IN);
+
+    Object.assign(trail, at);
 
     const isOpening = () => alone.time() < OPENS_IN && alone.isActive();
 
