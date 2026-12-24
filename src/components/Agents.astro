@@ -63,6 +63,15 @@ const demo = demos.get('agents');
         color: #fff;
     }
 
+    /* What the owl says, on a board that the pigeons cannot wash out */
+    .at-work :global([data-tells]:not(:empty)) {
+        z-index: 1;
+        padding: 0 calc(4 * var(--size)) calc(1 * var(--size));
+        background: #fff;
+        color: var(--ink);
+        text-shadow: none;
+    }
+
     /* Nothing moves in it without a script, and the text above says the same. */
     @media (scripting: none) {
         .at-work {
