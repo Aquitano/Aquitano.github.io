@@ -259,6 +259,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         position: absolute;
         inset: 0 0 calc(-8 * var(--cell));
         z-index: -1;
+        pointer-events: none;
         background: var(--sky);
         mask:
             var(--fades) 0 100% / calc(4 * var(--cell)) calc(8 * var(--cell)) repeat-x,
