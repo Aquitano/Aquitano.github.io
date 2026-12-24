@@ -268,6 +268,9 @@ const SHORTCUTS = [
 
             if (dialog.open) return;
 
+            // Rows that open and close move everything below them.
+            measure();
+
             switch (e.key) {
                 case 'j':
                     e.preventDefault();
