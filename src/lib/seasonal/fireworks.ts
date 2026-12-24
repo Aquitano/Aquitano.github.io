@@ -132,12 +132,7 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
         return;
     }
 
-    let visible = true;
     let nextLaunch = onLoad ? 2.4 : 0.2;
-
-    const observer = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
-    observer.observe(host);
-    signal.addEventListener('abort', () => observer.disconnect());
 
     // Solves the launch velocity so the rocket peaks out exactly at the target when its fuse ends.
     const launch = ({ x: toX, y: toY, reach }: Spot, flight: number) => {
@@ -151,9 +146,12 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
     onEmptyClick((e) => launch(clickSpot(e), CLICK_FLIGHT_S));
 
     everyFrame(signal, (_, dt) => {
+        // Hero.astro hides it behind the clouds, where it is still on the screen.
+        if (host.style.visibility) return;
+
         nextLaunch -= dt;
 
-        if (visible && stage.width && nextLaunch <= 0) {
+        if (stage.width && nextLaunch <= 0) {
             launch(anySpot(), FLIGHT_S);
             nextLaunch = random(0.6, 2.2);
         }
