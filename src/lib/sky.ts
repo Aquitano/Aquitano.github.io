@@ -162,6 +162,20 @@ const drawNoise = () => {
     );
 };
 
+/** How many heads of cloud there are next to each other and below each other until they repeat. */
+const HEADS = { columns: 64, rows: 32 };
+
+/** Two angles for each head, from which it starts to circle around its place. */
+const HEAD_STARTS = Array.from({ length: HEADS.columns * HEADS.rows }, (_, i) => {
+    const [x, y] = [i % HEADS.columns, Math.floor(i / HEADS.columns)];
+
+    return [hash(x, y) * 6.28, hash(x + 5.3, y + 5.3) * 6.28];
+}).flat();
+
+/** Where each head is within its own square at a time, from 0 to 255 along both sides. */
+const drawHeads = (seconds: number) =>
+    Uint8Array.from(HEAD_STARTS, (start) => (0.5 + 0.38 * Math.sin(start + seconds * 0.35)) * 255);
+
 const common = /* glsl */ `#version 300 es
 precision highp float;
 
@@ -242,6 +256,7 @@ void main() {
  */
 const wordFragment = /* glsl */ `${common}
 uniform sampler2D uWord;
+uniform sampler2D uHeads;
 // The word's corner in cells, its scale, and its font size in cells before scaling
 uniform vec4 uPlace;
 uniform vec2 uSize;
@@ -261,7 +276,7 @@ float heads(vec2 p) {
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
             vec2 at = i + vec2(x, y);
-            vec2 away = at + 0.5 + 0.38 * sin(vec2(hash(at), hash(at + 5.3)) * 6.28 + uTime * 0.35) - p;
+            vec2 away = at + texelFetch(uHeads, ivec2(at) & ivec2(${HEADS.columns - 1}, ${HEADS.rows - 1}), 0).rg - p;
             nearest = min(nearest, dot(away, away));
         }
     }
@@ -716,6 +731,16 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         return texture;
     };
 
+    const heads = new Texture(gl, {
+        image: drawHeads(0),
+        width: HEADS.columns,
+        height: HEADS.rows,
+        format: context.RG,
+        internalFormat: context.RG8,
+        generateMipmaps: false,
+        flipY: false,
+    });
+
     const shared = {
         uCells: { value: [1, 1] },
         uTime: { value: 0 },
@@ -739,6 +764,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const wordUniforms = {
         ...shared,
         uWord: { value: new Texture(gl) },
+        uHeads: { value: heads },
         uPlace: { value: [0, 0, 1, 1] },
         uSize: { value: [1, 1] },
         uTurn: { value: [1, 0] },
@@ -846,7 +872,11 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                 textures.delete(word);
             }
 
-            shared.uTime.value = seconds;
+            if (seconds !== shared.uTime.value) {
+                shared.uTime.value = seconds;
+                heads.image = drawHeads(seconds);
+            }
+
             shared.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => centred(quiet[i] ?? NOWHERE));
             writeLetters(words);
 
