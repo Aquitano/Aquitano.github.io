@@ -1,4 +1,6 @@
+import { dig } from './holes';
 import { cellNow } from './layout';
+import { touchScenery } from './scenery';
 import { view } from './view';
 
 type Paint = (x: number, y: number, color: string) => void;
@@ -30,6 +32,15 @@ const ANSWERS = {
         falls: -6,
         keeps: 0.03,
         lasts: 0.75,
+    },
+    dust: {
+        drawn: [['.w.', 'wws', '.s.'], ['ws'], ['w']],
+        colors: { w: '#ffffff', s: '#a9b7ea' },
+        count: 6,
+        speed: 26,
+        falls: 30,
+        keeps: 0.05,
+        lasts: 0.4,
     },
     ice: {
         drawn: [['ww', 'wi'], ['w'], ['.w', 'wi', 'id']],
@@ -117,30 +128,31 @@ const TRAIL = 26;
 
 const now = () => performance.now() / 1000;
 
+let flying: Flying[] = [];
+
+/** Lets something fly up at a place on the screen. */
+export const sendAnswer = (name: AnswerName, x: number, y: number) => {
+    const answer: Answer = ANSWERS[name];
+
+    const bits = Array.from({ length: answer.count }, (_, i): Bit => {
+        const turn = answer.rises ? Math.PI * (1.15 + Math.random() * 0.7) : (i / answer.count) * Math.PI * 2;
+        const angle = answer.shoots ? Math.PI * (0.12 + Math.random() * 0.1) : turn;
+        const speed = answer.speed * (answer.shoots ? 1 : 0.45 + Math.random() * 0.75);
+
+        return {
+            drawn: answer.drawn[i % answer.drawn.length],
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            late: answer.shoots ? 0 : Math.random() * 0.08,
+        };
+    });
+
+    const cell = cellNow();
+    flying = [...flying.slice(-5), { answer, bits, at: now(), x: x / cell, y: y / cell, scrolled: view.y }];
+};
+
 /** Small things that fly up wherever somebody touches the page. */
 export function createAnswers() {
-    let flying: Flying[] = [];
-
-    const send = (name: AnswerName, x: number, y: number) => {
-        const answer: Answer = ANSWERS[name];
-
-        const bits = Array.from({ length: answer.count }, (_, i): Bit => {
-            const turn = answer.rises ? Math.PI * (1.15 + Math.random() * 0.7) : (i / answer.count) * Math.PI * 2;
-            const angle = answer.shoots ? Math.PI * (0.12 + Math.random() * 0.1) : turn;
-            const speed = answer.speed * (answer.shoots ? 1 : 0.45 + Math.random() * 0.75);
-
-            return {
-                drawn: answer.drawn[i % answer.drawn.length],
-                vx: Math.cos(angle) * speed,
-                vy: Math.sin(angle) * speed,
-                late: answer.shoots ? 0 : Math.random() * 0.08,
-            };
-        });
-
-        const cell = cellNow();
-        flying = [...flying.slice(-5), { answer, bits, at: now(), x: x / cell, y: y / cell, scrolled: view.y }];
-    };
-
     document.addEventListener('pointerup', (e) => {
         const { target, clientX: x, clientY: y, button } = e;
 
@@ -148,13 +160,17 @@ export function createAnswers() {
 
         if (getSelection()?.isCollapsed === false) return;
 
-        const name = target.closest<HTMLElement>('[data-answers]')?.dataset.answers;
+        if (touchScenery(target, { x, y })) return;
 
-        if (isAnswer(name)) send(name, x, y);
+        const place = target.closest<HTMLElement>('[data-answers]');
+        const name = place?.dataset.answers;
+
+        if (isAnswer(name)) sendAnswer(name, x, y);
+
+        if (place?.hasAttribute('data-cloud')) dig(place, { x, y });
     });
 
     return {
-        send,
         isFlying: () => flying.length > 0,
         draw: (paint: Paint, fill: Fill, cell: number) => {
             const seconds = now();
