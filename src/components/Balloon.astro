@@ -834,13 +834,17 @@
             const { time } = gsap.ticker;
             const radius = Math.round(columns * (isWide() ? RAINBOW.wide : RAINBOW.upright));
             const middle = { x: Math.round(columns * RAINBOW.at), y: Math.round(at.y / cell) + radius + RAINBOW.below };
+            const { y: scrolled } = view;
 
             if (!still) effects.rain(inCells(at), field);
 
             if (sunlight().night > 0.3 || time - rainbowAt < RAINBOW.apart) return;
 
             rainbowAt = time;
-            gsap.delayedCall(still ? 0 : RAINBOW.waits, () => effects.rainbow(middle, radius, !still, field));
+            gsap.delayedCall(still ? 0 : RAINBOW.waits, () => {
+                const y = middle.y - Math.round((view.y - scrolled) / cell);
+                effects.rainbow({ ...middle, y }, radius, !still, field);
+            });
         };
 
         answerTo('front', (at) => {

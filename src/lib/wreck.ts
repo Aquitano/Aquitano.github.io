@@ -29,6 +29,8 @@ let wreck: gsap.core.Timeline | undefined;
 const letAllBreak = () => {
     if (wreck?.isActive()) return;
 
+    // The heading above may be pressing one of the names down, and what is split comes back as it was.
+    gsap.set('[data-job] h3', { clearProps: 'transform' });
     const texts = SplitText.create(seen(TEXTS), { type: 'words', aria: 'none' });
     const parts = [...texts.words, ...seen(PIECES)];
     const falls = parts.map((part) => window.innerHeight - part.getBoundingClientRect().bottom);

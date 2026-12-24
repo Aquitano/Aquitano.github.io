@@ -95,6 +95,7 @@ const visit: Play = (letters, heading, calm) => {
     gsap.set(me, { transformOrigin: `50% ${own.line - me.getBoundingClientRect().top}px`, color: EMBER });
 
     const high = sizeOf(heading) * 0.22;
+    const scrolled = window.scrollY;
     let from = HOME;
     let at = 0;
 
@@ -103,7 +104,7 @@ const visit: Play = (letters, heading, calm) => {
         timeline
             .add(leap(me, from, { x, y }, high, takes), at)
             .set(me, { scale }, at + takes / 2)
-            .call(() => sendAnswer('dust', place.x, place.y), undefined, at + takes)
+            .call(() => sendAnswer('dust', place.x, place.y + scrolled - window.scrollY), undefined, at + takes)
             .set(name, { y: pixelOf(name) }, at + takes)
             .set(name, { clearProps: 'transform' }, at + takes + 0.11);
         from = { x, y };
@@ -220,7 +221,10 @@ const BUILDS = { word: 0.75, falls: 0.12, waits: 0.3, mends: 0.3 };
 
 /** "Working with agents": all words are built side by side. One letter is upside down, and the review puts it right. */
 const build: Play = (letters, heading, calm) => {
-    const words = [...Map.groupBy(letters, ({ parentElement }) => parentElement).values()];
+    const words = [...new Set(letters.map(({ parentElement }) => parentElement))].map((word) =>
+        letters.filter(({ parentElement }) => parentElement === word),
+    );
+
     const wrong = words.at(-1)?.find(({ textContent }) => textContent === 'e') ?? letters[0];
     const timeline = gsap.timeline();
 

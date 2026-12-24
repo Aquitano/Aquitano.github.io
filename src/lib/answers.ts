@@ -151,6 +151,19 @@ export const sendAnswer = (name: AnswerName, x: number, y: number) => {
     flying = [...flying.slice(-5), { answer, bits, at: now(), x: x / cell, y: y / cell, scrolled: view.y }];
 };
 
+/** Several clicks on a text select it. */
+const isOnText = (target: Element, { x, y }: { x: number; y: number }) =>
+    [...target.childNodes].some((node) => {
+        if (!(node instanceof Text)) return false;
+
+        const range = document.createRange();
+        range.selectNodeContents(node);
+
+        return [...range.getClientRects()].some(
+            ({ left, right, top, bottom }) => x > left && x < right && y > top && y < bottom,
+        );
+    });
+
 /** Small things that fly up wherever somebody touches the page. */
 export function createAnswers() {
     document.addEventListener('pointerup', (e) => {
@@ -167,7 +180,7 @@ export function createAnswers() {
 
         if (isAnswer(name)) sendAnswer(name, x, y);
 
-        if (place?.hasAttribute('data-cloud')) dig(place, { x, y });
+        if (place?.hasAttribute('data-cloud') && !isOnText(target, { x, y })) dig(place, { x, y });
     });
 
     return {

@@ -62,7 +62,7 @@ const LAMPS = [0x4fd1c5, 0xffb84d, 0xffd76a];
 const hexOf = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
 /** Where the houses in front begin, and how far from a window somebody can click. */
-const STREET = { from: 246, reach: 9 };
+const STREET = { from: 246 };
 
 type Pane = Point & {
     color: number;
@@ -140,7 +140,7 @@ const city: Scene = {
 
                 const pane = panes.toSorted((a, b) => away(a) - away(b)).at(0);
 
-                if (!pane || away(pane) > STREET.reach) return;
+                if (!pane) return;
 
                 const isOn = (changed.get(pane)?.color ?? pane.color) !== DARK;
                 changed.set(pane, { color: isOn ? DARK : random(LAMPS), isHome: !isOn && Math.random() < 0.3 });
@@ -208,7 +208,12 @@ const COIN_COLORS = new Map([
 
 /** Somebody hits a block from below, and what comes out of it goes to the coin in front, which spins for it. */
 const blocks: Scene = {
-    answers: (at) => blockAt(at) !== undefined,
+    answers: (at) => {
+        const block = blockAt(at);
+
+        // Without motion the others have nothing to show.
+        return block !== undefined && (block.pays === true || !prefersReducedMotion());
+    },
     create: ({ ctx, drawing, calm, operate, middle }) => {
         const hits = new Map<(typeof BLOCKS)[number], number>();
         let coins: { from: Point; to: Point; began: number }[] = [];
