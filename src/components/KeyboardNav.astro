@@ -12,6 +12,7 @@ const SHORTCUTS = [
 
 <dialog
     data-kbd-dialog
+    data-lenis-prevent
     aria-label="Keyboard shortcuts"
     class="kbd-dialog pixel m-auto w-[min(calc(210*var(--dot)),calc(100vw-2rem))] bg-deep p-0 text-fg"
 >
@@ -214,10 +215,24 @@ const SHORTCUTS = [
         window.addEventListener('load', measure);
         document.fonts?.ready.then(measure);
 
+        /** Whether the dialog has a use for it. The backdrop is the dialog as well. */
+        const scrolls = ({ target }: Event) =>
+            target !== dialog &&
+            target instanceof Node &&
+            dialog.contains(target) &&
+            dialog.scrollHeight > dialog.clientHeight;
+
+        const keepStill = (e: Event) => {
+            if (!scrolls(e)) e.preventDefault();
+        };
+
         const open = () => {
             if (dialog.open) return;
             dialog.showModal();
             pauseScroll();
+
+            // On the window, because the browser does not wait for a listener on the dialog above its backdrop.
+            for (const type of ['wheel', 'touchmove']) window.addEventListener(type, keepStill, { passive: false });
         };
 
         const close = () => dialog.open && dialog.close();
@@ -313,23 +328,22 @@ const SHORTCUTS = [
         dialog.addEventListener('keyup', letGo);
         dialog.addEventListener('close', letGo);
         dialog.querySelector('[data-kbd-close]')?.addEventListener('click', close);
-        dialog.addEventListener('close', resumeScroll);
+        dialog.addEventListener('close', () => {
+            resumeScroll();
+
+            for (const type of ['wheel', 'touchmove']) window.removeEventListener(type, keepStill);
+        });
         // The panel fills the dialog box, so only a backdrop click targets the dialog itself.
         dialog.addEventListener('click', (e) => {
             if (e.target === dialog) close();
         });
 
-        // Lenis stops wheel and touch behind the dialog; keys and the no-Lenis path need their own guard.
         const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
         dialog.addEventListener('keydown', (e) => {
             const activatesButton = e.key === ' ' && e.target instanceof HTMLButtonElement;
 
-            if (SCROLL_KEYS.has(e.key) && !activatesButton) e.preventDefault();
+            if (SCROLL_KEYS.has(e.key) && !activatesButton) keepStill(e);
         });
-
-        for (const type of ['wheel', 'touchmove']) {
-            dialog.addEventListener(type, (e) => e.preventDefault(), { passive: false });
-        }
 
         if (hint) {
             hint.addEventListener('click', open);
