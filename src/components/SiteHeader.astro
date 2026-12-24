@@ -314,6 +314,9 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     /** From where the lower end of the cloud is no longer closed down to the last of it, in cells. */
     const BUMPS = 20;
 
+    /** From where the page's own cloud has closed up to where its highest heads come close to the letters, in cells. */
+    const CRESTS = 50;
+
     const DARK = 0.3;
 
     const isHome = document.querySelector('[data-cloud]') !== null;
@@ -327,11 +330,12 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
             const edges = cloudEdges(cell);
             const { height } = boxOf(header);
             const isAbove = edges === undefined || edges.bottom + BUMPS * cell <= height * 0.6;
-            const isInside = !isAbove && edges.top < height * 0.4;
+            const isNight = sunlight().night > DARK;
+            // The heads of this cloud stay white at night, and so would the letters in front of them.
+            const isInside = !isAbove && edges.top - (isNight ? CRESTS * cell : 0) < height * 0.4;
 
             // Without motion there is no fog, and at night it is as dark as the letters would be.
-            const isOnCloud =
-                still || sunlight().night > DARK ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
+            const isOnCloud = still || isNight ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
 
             const isCovered = isInside || (still && view.y >= 24);
 
