@@ -59,8 +59,9 @@
 
     const measure = () => {
         // The page is longer or shorter once a phone has been turned, and whoever holds it wants to read on where they were.
-        const hasTurned = coursePlaces().length > 0 && view.width !== window.innerWidth;
+        const hasTurned = view.width !== window.innerWidth;
         const course = courseAt(view.y);
+        const share = view.y / maxScroll();
         readView();
         forgetPlaces();
         measureFlight();
@@ -70,10 +71,12 @@
         if (!hasTurned) return;
 
         const place = jumpUnderWay()?.place;
+        // Most pages have a single place, which does not say where somebody is.
+        const top = coursePlaces().length > 1 ? scrollFor(course) : share * maxScroll();
         stopGlide();
 
         if (place) place.scrollIntoView({ behavior: 'instant' });
-        else window.scrollTo({ top: scrollFor(course), behavior: 'instant' });
+        else window.scrollTo({ top, behavior: 'instant' });
 
         readView();
     };
