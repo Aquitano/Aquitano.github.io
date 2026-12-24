@@ -52,13 +52,13 @@ const operable = isOperable(id) ? id : undefined;
     /* `--most` is the room there is for the picture, as wide and as tall as it may be. */
     .toy {
         --block: min(var(--most-wide) / var(--w), var(--most-tall) / var(--h));
-        --key: calc(17 * var(--dot));
+        --key-tall: calc(17 * var(--dot));
         position: relative;
         isolation: isolate;
         display: grid;
         justify-items: center;
         width: fit-content;
-        padding-bottom: calc(var(--key) + 8 * var(--dot));
+        padding-bottom: calc(var(--key-tall) + 8 * var(--dot));
     }
 
     .stand {
