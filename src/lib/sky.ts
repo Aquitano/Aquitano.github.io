@@ -139,6 +139,29 @@ const KEPT = 16;
 /** How many words the sun can be behind at once. */
 const VEILS = 10;
 
+/** How many hashes the noise texture has along each side before it repeats. */
+const NOISE_SIDE = 512;
+
+const fract = (value: number) => value - Math.floor(value);
+
+/** The same formula as `hash` in the shader. */
+const hash = (x: number, y: number) => {
+    const [across, down] = [fract(x * 0.1031), fract(y * 0.1031)];
+    const shift = across * (down + 33.33) + down * (across + 33.33) + across * (across + 33.33);
+
+    return fract((across + down + shift * 2) * (across + shift));
+};
+
+/** One random number for each corner of the noise. The second half of each side is what lies before zero. */
+const drawNoise = () => {
+    const wrapped = (i: number) => (i < NOISE_SIDE / 2 ? i : i - NOISE_SIDE);
+
+    return Uint8Array.from(
+        { length: NOISE_SIDE ** 2 },
+        (_, i) => hash(wrapped(i % NOISE_SIDE), wrapped(Math.floor(i / NOISE_SIDE))) * 255,
+    );
+};
+
 const common = /* glsl */ `#version 300 es
 precision highp float;
 
@@ -149,6 +172,7 @@ uniform vec2 uCells;
 uniform float uTime;
 uniform float uHeader;
 uniform vec4 uQuiet[QUIET_BOXES];
+uniform sampler2D uNoise;
 
 out vec4 color;
 
@@ -158,15 +182,11 @@ float hash(vec2 p) {
     return fract((q.x + q.y) * q.z);
 }
 
+// The texture filter mixes four hashes at once.
 float noise(vec2 p) {
     vec2 i = floor(p);
-    vec2 f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(
-        mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-        mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-        f.y
-    );
+    vec2 f = p - i;
+    return textureLod(uNoise, (i + f * f * (3.0 - 2.0 * f) + 0.5) / ${NOISE_SIDE}.0, 0.0).r;
 }
 
 float fbm(vec2 p) {
@@ -701,6 +721,19 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uTime: { value: 0 },
         uHeader: { value: 0 },
         uQuiet: { value: [[0, 0, 0, 0]] },
+        uNoise: {
+            value: new Texture(gl, {
+                image: drawNoise(),
+                width: NOISE_SIDE,
+                height: NOISE_SIDE,
+                format: context.RED,
+                internalFormat: context.R8,
+                wrapS: gl.REPEAT,
+                wrapT: gl.REPEAT,
+                generateMipmaps: false,
+                flipY: false,
+            }),
+        },
     };
 
     const wordUniforms = {
