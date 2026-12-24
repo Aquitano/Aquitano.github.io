@@ -216,8 +216,43 @@ const push: Play = (letters, heading, calm) => {
     return timeline;
 };
 
+const BUILDS = { word: 0.75, falls: 0.12, waits: 0.3, mends: 0.3 };
+
+/** "Working with agents": all words are built side by side. One letter is upside down, and the review puts it right. */
+const build: Play = (letters, heading, calm) => {
+    const words = [...Map.groupBy(letters, ({ parentElement }) => parentElement).values()];
+    const wrong = words.at(-1)?.find(({ textContent }) => textContent === 'e') ?? letters[0];
+    const timeline = gsap.timeline();
+
+    if (calm) return timeline.set(wrong, { color: EMBER }).set(wrong, { color: 'inherit' }, STAYS);
+
+    const pixel = pixelOf(heading);
+    const { line, top } = inkOf(wrong);
+    gsap.set(letters, { autoAlpha: 0 });
+    gsap.set(wrong, {
+        rotation: 180,
+        color: EMBER,
+        transformOrigin: `50% ${(line + top) / 2 - wrong.getBoundingClientRect().top}px`,
+    });
+
+    for (const word of words) {
+        timeline.fromTo(
+            word,
+            { y: -4 * pixel },
+            { y: 0, autoAlpha: 1, duration: BUILDS.falls, ease: 'steps(4)', stagger: BUILDS.word / word.length },
+            0.1,
+        );
+    }
+
+    return timeline
+        .to(wrong, { y: -5 * pixel, duration: BUILDS.mends / 2, ease: 'steps(4)' }, `+=${BUILDS.waits}`)
+        .set(wrong, { rotation: 0, color: 'inherit' })
+        .to(wrong, { y: 0, duration: BUILDS.mends / 2, ease: 'steps(4)' });
+};
+
 const PLAYS = new Map([
     ['Jobs', visit],
+    ['Agents', build],
     ['Projects', toss],
     ['Stack', push],
 ]);
