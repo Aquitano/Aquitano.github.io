@@ -105,6 +105,7 @@ const operable = isOperable(id) ? id : undefined;
 
     /* A swipe up or down still scrolls the page. */
     .slides {
+        scroll-margin-top: var(--header);
         cursor: ew-resize;
         touch-action: pan-y pinch-zoom;
     }
