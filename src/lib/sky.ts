@@ -263,22 +263,30 @@ void main() {
     float size = uPlace.w;
     float grain = clamp(size * uPlace.z / 90.0, 0.3, 1.2);
     vec2 em = local / uPlace.z / size;
-    float below = cell.y + (noise(vec2(cell.x * 0.07, uTime * 0.1)) - 0.5) * uHeader * 0.7;
-    // The header takes a cloud that spells nothing apart from the top.
-    float scatter = max(uScatter, uDrifts * (1.0 - smoothstep(uHeader, uHeader * 1.8, below)));
+    float scatter = uScatter;
+    if (uDrifts > 0.0) {
+        // The header takes a cloud that spells nothing apart from the top.
+        float below = cell.y + (noise(vec2(cell.x * 0.07, uTime * 0.1)) - 0.5) * uHeader * 0.7;
+        scatter = max(scatter, 1.0 - smoothstep(uHeader, uHeader * 1.8, below));
+    }
     vec2 wind = vec2(fbm(vec2(em.x * 3.1 - uTime * 0.06, em.y * 4.5)) - 0.47, noise(em * 5.4 + uTime * 0.05) - 0.5);
     vec2 at = local + wind * (vec2(3.0, 1.6) * grain + scatter * vec2(30.0, 12.0));
     vec2 uv = (at / uPlace.z + ${WORDS_EDGE}.0) / uSize;
     if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
 
     vec2 ink = texture(uWord, uv).rg;
+    // The most that the noise below can add leaves no cloud here, which spares most of the quad all of it.
+    if (ink.r < 0.17 + scatter * 0.21) discard;
+
     vec2 bump = at / uPlace.z / size * 4.6;
     float puff = heads(bump) * 0.66 + heads(bump * 2.3 + 9.0) * 0.34 - 0.74;
     puff *= 1.0 - uDrifts * 0.7;
-    float torn = fbm(bump * 1.7 - vec2(uTime * 0.09, 0.0)) - 0.47;
+    float torn = scatter > 0.0 ? fbm(bump * 1.7 - vec2(uTime * 0.09, 0.0)) - 0.47 : 0.0;
     // The noise eats less into small letters, which have less to give.
     float body = ink.r + puff * 0.5 * min(1.0, grain + 0.3) + torn * scatter * 1.9 - scatter * 1.1;
     float cover = clamp((body - 0.3) / mix(0.1, 0.4, uDrifts), 0.0, 1.0);
+    if (cover == 0.0) discard;
+
     // Whatever drifts thins out before it gets behind a text, along an edge as ragged as its own.
     float beside = fromText(cell);
     float thins = smoothstep(1.0, 14.0, beside + torn * 26.0) * smoothstep(1.0, 5.0, beside);
@@ -288,7 +296,7 @@ void main() {
     float kept = fromKept(cell);
     open = min(open, mix(1.0, smoothstep(2.0, 12.0, kept + torn * 40.0), smoothstep(0.0, 0.5, uScatter)));
     open *= step(mix(3.0, 6.0, smoothstep(0.0, 0.3, uScatter)), kept);
-    if (cover == 0.0 || bayer(cell) > open) discard;
+    if (bayer(cell) > open) discard;
 
     // A letter's stroke is as thick as it is wide, so the slope of its flanks is the same at every size.
     float thick = min(1.0, size * uPlace.z / 90.0);
@@ -382,7 +390,10 @@ void main() {
     // Whatever the sun is behind, from 0 to 1.
     float cloud = 0.0;
 
-    if (uStars > 0.0 && clear > 3.0) {
+    vec4 letter = words(cell);
+    bool isOpen = letter.r < 1.0;
+
+    if (isOpen && uStars > 0.0 && clear > 3.0) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
         float pick = hash(at);
         float born = step(0.9972, pick) * step(1.0 - uStars, hash(at + 7.7));
@@ -390,12 +401,12 @@ void main() {
         shade += born * (4.0 + 11.0 * pow(hash(at + 1.3), 2.0) * twinkle);
     }
 
-    if (uSun.z > 0.0) {
+    if (isOpen && uSun.z > 0.0) {
         shade += uSun.z * 1.6 * exp(-away / 62.0);
         shade -= near * shadow(cell, toSun, away) * 3.4;
     }
 
-    if (uWisps > 0.0) {
+    if (isOpen && uWisps > 0.0) {
         // Bands of high cloud, which sink past while the balloon climbs through them.
         vec2 p = vec2(cell.x * 0.0052 - uTime * 0.004, (cell.y - uRise * 0.8) * 0.034 + cell.x * 0.003);
         float wisp = fbm(p + fbm(p * 2.0) * 0.6);
@@ -405,22 +416,27 @@ void main() {
         shade += band * uWisps * smoothstep(20.0, 40.0, cell.y);
     }
 
-    if (uCover > 0.0) {
+    if (isOpen && uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, down) * step(uCover, 0.5);
-        // Towards a text less and less of each one is left, so that they end in their own shape.
-        edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(cell, clear)));
-        edge += 0.5 * besideWords(cell);
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
         float here = cumulus(cell);
-        float lit = here - cumulus(cell + toSun * 8.6);
-        float body = smoothstep(edge, edge + 0.07, here);
-        cloud = body;
-        shade = mix(shade, clamp(13.6 + lit * 16.0, 11.4, 15.0), body);
+
+        if (here > edge) {
+            // Towards a text less and less of each one is left, so that they end in their own shape.
+            edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(cell, clear)));
+            edge += 0.5 * besideWords(cell);
+        }
+
+        if (here > edge) {
+            float lit = here - cumulus(cell + toSun * 8.6);
+            cloud = smoothstep(edge, edge + 0.07, here);
+            shade = mix(shade, clamp(13.6 + lit * 16.0, 11.4, 15.0), cloud);
+        }
     }
 
     // The Earth's edge shows from as high up as the stars do.
-    if (uHorizon > -200.0 && uStars > 0.0) {
+    if (isOpen && uHorizon > -200.0 && uStars > 0.0) {
         float air = shade;
         float reach = (cell.x - uCells.x * 0.5) / uCells.x;
         float line = uCells.y - uHorizon + reach * reach * uCells.y * 0.34;
@@ -453,13 +469,12 @@ void main() {
         }
     }
 
-    vec4 letter = words(cell);
     float marked = step(0.625, letter.a);
     // Letters in front of the moon or a yellow sun are dark, or they would be as bright as what is behind them. A sun
     // that the visitor holds behind them is dark and red instead, and they stay as light as the rest of their word.
     float reads = step(0.65 + bayer(cell) * 0.2, letter.a * 2.0 - marked);
     float beforeSun = reads * letter.r * uSun.z * uDisk.y * (1.0 - smoothstep(0.92, 1.16, away / uDisk.x));
-    float red = redness(cell);
+    float red = uDisk.z > 0.0 ? redness(cell) : 0.0;
     float backlit = beforeSun * red;
     beforeSun *= 1.0 - red;
     float beforeMoon = reads * letter.r * uMoon.z * (1.0 - smoothstep(0.95, 1.4, toMoon / moonDisk));
