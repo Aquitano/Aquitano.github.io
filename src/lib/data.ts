@@ -49,7 +49,7 @@ export type Job = {
     company: string;
     role: string;
     dates: string;
-    /** The one measured number. Its row opens to a picture of it, drawn from as many pixels as it counts. */
+    /** The one measured number. */
     value: string;
     /** What the number counts. The two are read as one sentence, and `compared` ends it. */
     result: string;
@@ -111,6 +111,75 @@ export const jobs: Job[] = [
         ],
     },
 ];
+
+type Label = { says: string; x: number; y: number };
+
+/** What a visitor can do beside a job. */
+export type Demo = {
+    /** One line that says what to do. */
+    does: string;
+    /** The same thing without what I built and with it. */
+    ways?: { before: string; after: string };
+    /** What a single key does. */
+    key?: string;
+    /** What the arrow keys change in the picture, and how far that goes. */
+    slides?: { names: string; most: number };
+    /** Names of the parts of the picture, by where they are in it. */
+    labels: Label[];
+    /** Where the picture says what it has counted. */
+    tells?: Omit<Label, 'says'>;
+    /** What it all shows, for whoever cannot see it. */
+    shows: string;
+};
+
+export const demos = new Map<string, Demo>([
+    [
+        'cloudflare',
+        {
+            does: 'Run the outage test',
+            ways: { before: 'Without compaction', after: 'With compaction' },
+            labels: [
+                { says: 'Buffer', x: 27, y: 100 },
+                { says: 'Events kept', x: 109, y: 100 },
+            ],
+            shows: 'In outage tests, the pipeline kept 51% of events without compaction and 77% with it.',
+        },
+    ],
+    [
+        'itestra',
+        {
+            does: 'Pick a file',
+            ways: { before: 'COBOL', after: 'Java' },
+            slides: { names: 'Files in Java', most: 10 },
+            labels: [],
+            shows: 'The Java version has 40% less code than the COBOL version and follows the same rules.',
+        },
+    ],
+    [
+        'check24',
+        {
+            does: 'Send a request',
+            ways: { before: 'Without queue', after: 'With queue' },
+            labels: [
+                { says: 'Provider', x: 141, y: 82 },
+                { says: 'Queue', x: 98, y: 82 },
+                { says: '150 ms', x: 80, y: 103 },
+            ],
+            tells: { x: 34, y: 70 },
+            shows: 'With the queue, the first response comes before the provider call has run.',
+        },
+    ],
+    [
+        '4process',
+        {
+            does: 'Draw on the table',
+            key: 'Add wrong edits',
+            labels: [],
+            tells: { x: 62, y: 66 },
+            shows: 'The check goes through 5,000 edits in under a second and throws out the wrong ones.',
+        },
+    ],
+]);
 
 /** From the first year in the dates of a job to the last. */
 export const yearsOf = (dates: string) => {
@@ -189,18 +258,6 @@ export const cue = 'Scroll to launch';
 
 /** What the keys below the pictures say: what a visitor can do, what is going on then, and how it ends, which is only read aloud. */
 export const operations = {
-    cloudflare: {
-        does: 'Try without compaction',
-        says: 'Without compaction',
-        ends: 'In outage tests, the pipeline kept 51% of events without compaction and 77% with it.',
-    },
-    check24: {
-        does: 'Send a request',
-        says: 'Send another',
-        ends: 'The first response came before the queued provider call ran.',
-    },
-    itestra: { does: 'Cut the code', says: 'Cutting', ends: 'The same rules are left with 40% less code.' },
-    '4process': { does: 'Add wrong edits', says: 'Checking', ends: 'The check caught the wrong edits.' },
     'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'The restored logo matches the original.' },
     'aqt-health': { does: 'Take the pulse', says: 'Beating', ends: 'The heart rests again.' },
     'chill-flow': { does: 'Play', says: 'Playing', ends: 'The music has stopped.' },

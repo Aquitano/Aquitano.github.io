@@ -283,6 +283,59 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
     }
 
+    /* A key, lit from above in whole pixels. It stays down while what it does is going on, and turns yellow if it is one
+       of two. */
+    .key {
+        --deep-by: calc(2 * var(--size));
+        padding: 0 calc(6 * var(--size)) var(--deep-by);
+        background: var(--key, #fff);
+        color: var(--ink);
+        line-height: calc(15 * var(--size));
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow: inset 0 calc(-1 * var(--deep-by)) var(--key-foot, #93bdfb);
+        clip-path: polygon(
+            0 var(--size),
+            var(--size) var(--size),
+            var(--size) 0,
+            calc(100% - var(--size)) 0,
+            calc(100% - var(--size)) var(--size),
+            100% var(--size),
+            100% calc(100% - var(--size)),
+            calc(100% - var(--size)) calc(100% - var(--size)),
+            calc(100% - var(--size)) 100%,
+            var(--size) 100%,
+            var(--size) calc(100% - var(--size)),
+            0 calc(100% - var(--size))
+        );
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .key:hover,
+        .operate:hover .key {
+            --key: #fff3c4;
+        }
+    }
+
+    /* Its shape would cut off a ring around it. */
+    .key:focus-visible {
+        outline: var(--size) solid var(--ink);
+        outline-offset: calc(-2 * var(--size));
+    }
+
+    .key[aria-pressed='true'] {
+        --key: #ffd75e;
+        --key-foot: #d99a1c;
+    }
+
+    .key:active,
+    .key[aria-pressed='true'],
+    .operate:active .key,
+    .operate[data-busy] .key {
+        --deep-by: var(--size);
+        padding-top: var(--size);
+    }
+
     /* The board of a hiking sign. Everything that shows the way is one of these: it points where a click leads. */
     .sign {
         --board: var(--cell);

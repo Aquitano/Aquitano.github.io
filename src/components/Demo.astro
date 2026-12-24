@@ -1,0 +1,149 @@
+---
+import type { Demo } from '../lib/data';
+import { scenes } from '../lib/scenes';
+
+interface Props {
+    id: string;
+    demo: Demo;
+}
+
+const { id, demo } = Astro.props;
+
+const { does, ways, key, slides, labels, tells, shows } = demo;
+
+const size = scenes.get(id)?.(true).size;
+---
+
+{/* Something that I built, small enough to play with, in the sky behind the page. */}
+<div
+    data-demo={id}
+    data-shows={shows}
+    class="demo pixel"
+    style={size && `--columns: ${size.columns}; --rows: ${size.rows}`}
+>
+    <div class="stage">
+        <canvas
+            data-stage
+            width={size?.columns}
+            height={size?.rows}
+            class="pixels"
+            role={slides ? 'slider' : 'img'}
+            tabindex={slides && 0}
+            aria-label={slides?.names ?? shows}
+            aria-valuemin={slides && 0}
+            aria-valuemax={slides?.most}
+            aria-valuenow={slides?.most}
+        ></canvas>
+        {labels.map(({ says, x, y }) => (
+            <span aria-hidden="true" class="label" style={`--x: ${x}; --y: ${y}`}>
+                {says}
+            </span>
+        ))}
+        {tells && <span data-tells class="label" style={`--x: ${tells.x}; --y: ${tells.y}`} />}
+    </div>
+    <div class="controls">
+        <p class="does shaded">{does}</p>
+        {ways && (
+            <div role="group" aria-label={does} class="keys">
+                {(['before', 'after'] as const).map((way) => (
+                    <button data-way={way} type="button" aria-pressed={way === 'after' ? 'true' : 'false'} class="key">
+                        {ways[way]}
+                    </button>
+                ))}
+            </div>
+        )}
+        {key && (
+            <button data-press type="button" class="key">
+                {key}
+            </button>
+        )}
+    </div>
+    <noscript>
+        <p>{shows}</p>
+    </noscript>
+</div>
+
+<style>
+    /* `--px` is a pixel of the picture, in whole pixels of the screen. */
+    .demo {
+        --step: 1px;
+        container-type: inline-size;
+        width: 100%;
+    }
+
+    @media (min-resolution: 2dppx) {
+        .demo {
+            --step: 0.5px;
+        }
+    }
+
+    @media (min-resolution: 3dppx) {
+        .demo {
+            --step: calc(1px / 3);
+        }
+    }
+
+    .stage {
+        --px: round(down, min(100cqw / var(--columns), var(--most-tall) / var(--rows)), var(--step));
+        position: relative;
+        width: calc(var(--columns) * var(--px));
+        margin-inline: auto;
+        height: calc(var(--rows) * var(--px));
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    canvas {
+        width: 100%;
+        height: 100%;
+        cursor: pointer;
+        /* A swipe up or down still scrolls the page. */
+        touch-action: pan-y;
+    }
+
+    .label {
+        --size: min(0.5 * var(--px), var(--dot));
+        position: absolute;
+        top: calc(var(--y) * var(--px));
+        left: calc(var(--x) * var(--px));
+        font-size: calc(var(--size) * 56 / 3);
+        line-height: calc(14 * var(--size));
+        white-space: nowrap;
+        translate: -50% 0;
+        pointer-events: none;
+    }
+
+    /* The two longest keys are 272 of its pixels long, with the gap between them. */
+    .controls {
+        --size: min(var(--dot), 100cqw / 272);
+        display: grid;
+        font-size: calc(var(--size) * 56 / 3);
+        justify-items: center;
+        gap: calc(3 * var(--dot));
+        margin-top: calc(10 * var(--dot));
+    }
+
+    @media (orientation: portrait), (max-width: 68rem) {
+        .controls {
+            justify-items: start;
+        }
+    }
+
+    .keys {
+        display: flex;
+        gap: calc(3 * var(--dot));
+    }
+
+    @media (scripting: none) {
+        .stage,
+        .controls {
+            display: none;
+        }
+    }
+</style>
+
+<script>
+    import { setUpDemos } from '../lib/demos';
+
+    setUpDemos();
+</script>

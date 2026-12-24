@@ -1,13 +1,10 @@
-import { actFor, restOf, shaded } from './acts';
+import { actFor } from './acts';
 import { readingOf } from './data';
 import { clockOf, readingAfter } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
 import { operationFor } from './operations';
 import { createPicture, readArt, type Frame, type Picture } from './picture';
 import { view } from './view';
-
-/** Fired on a balloon in the page that somebody has popped. */
-export const POPS = 'balloon-pops';
 
 type Point = { x: number; y: number };
 
@@ -130,19 +127,16 @@ const setUp = async (root: HTMLElement): Promise<Toy | undefined> => {
     if (!stand || !image || !canvas) return undefined;
 
     const still = prefersReducedMotion();
-    const isJob = root.closest('[data-job]') !== null;
-    const own = await readArt(image);
-    const drawing = isJob ? shaded(own) : own;
-    const art = restOf(id, drawing);
-    const act = actFor(id, drawing);
+    const art = await readArt(image);
+    const act = actFor(id, art);
 
     const picture = createPicture(canvas, {
         art,
         act,
         operation: operationFor(id, art, act, still),
         played: still,
-        // A number has to be read, and so has the chart while somebody drags across it.
-        stirs: !isJob && !still && operate?.getAttribute('role') !== 'slider',
+        // The chart has to be read while somebody drags across it.
+        stirs: !still && operate?.getAttribute('role') !== 'slider',
     });
 
     if (!picture) return undefined;
@@ -150,12 +144,8 @@ const setUp = async (root: HTMLElement): Promise<Toy | undefined> => {
     const frame = { x: 0, top: 0, width: 0, height: 0 };
     const toy: Toy = { stand, operate, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
 
-    // Its row can be shut, and then it gets its size once that opens.
     new ResizeObserver(([{ contentRect }]) => {
         const { width, height } = contentRect;
-
-        if (!width) return;
-
         picture.resize();
         Object.assign(frame, { x: width * (0.5 + AROUND), top: height * AROUND, width, height });
         toy.shown = '';
@@ -224,40 +214,4 @@ export function setUpToys() {
             picture.draw(frame, pointer && onCanvas(toy, pointer), stir.share);
         }
     });
-
-    for (const balloon of document.querySelectorAll<HTMLElement>('[data-pops]')) letPop(balloon);
 }
-
-const POP = { taps: 3, within: 0.8, away: 0.9 };
-
-/** A balloon that holds a number bobs when it is tapped. The third tap in a row is too much for it. */
-const letPop = (balloon: HTMLElement) => {
-    let taps = { count: 0, at: -Infinity };
-
-    balloon.addEventListener('click', () => {
-        const now = gsap.ticker.time;
-
-        if (prefersReducedMotion() || now - taps.at < 0.05) return;
-
-        taps = { count: now - taps.at < POP.within ? taps.count + 1 : 1, at: now };
-        gsap.killTweensOf(balloon);
-
-        if (taps.count < POP.taps) {
-            const side = taps.count % 2 ? -1 : 1;
-            gsap.timeline()
-                .to(balloon, { y: -balloon.offsetHeight * 0.12, x: side * 14, duration: 0.16, ease: 'power2.out' })
-                .to(balloon, { y: 0, x: 0, duration: 0.7, ease: 'elastic.out(1, 0.45)' });
-
-            return;
-        }
-
-        taps = { count: 0, at: now + POP.away };
-        balloon.dispatchEvent(new Event(POPS, { bubbles: true }));
-        gsap.set(balloon, { autoAlpha: 0, x: 0, y: 0 });
-        gsap.fromTo(
-            balloon,
-            { scale: 0.1, transformOrigin: '50% 100%' },
-            { autoAlpha: 1, scale: 1, duration: 0.5, delay: POP.away, ease: 'steps(6)', immediateRender: false },
-        );
-    });
-};

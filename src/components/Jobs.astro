@@ -1,9 +1,7 @@
 ---
 import Dates from './Dates.astro';
-import Toy from './Toy.astro';
-import { headings, jobs } from '../lib/data';
-
-const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
+import Demo from './Demo.astro';
+import { demos, headings, jobs } from '../lib/data';
 ---
 
 <section id="experience" data-section="Experience" data-stop="Jobs" data-utc="08:59" class="jobs">
@@ -12,7 +10,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     </h2>
     <ol>
         {jobs.map(({ id, company, role, dates, value, result, compared, did }) => {
-            const number = drawings[`../assets/figures/${id}.png`]?.default;
+            const demo = demos.get(id);
             return (
                 <li id={id} data-stop={company} class="job">
                     {/* Without a script it opens as well. */}
@@ -22,15 +20,18 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                                 <h3 class="name">{company}</h3>
                                 <span class="role">{role}</span>
                             </span>
-                            <span class="value">{value}</span>
+                            <span class="value">
+                                <span data-times class="times" />
+                                <span data-reads>{value}</span>
+                            </span>
                             <span class="result">
                                 {result}
-                                {compared && <>, {compared}</>}
+                                {compared && <span class="compared">, {compared}</span>}
                             </span>
                             <span class="dates">
                                 <Dates dates={dates} />
                             </span>
-                            <span class="opens" aria-hidden="true" />
+                            <span class="opens key" aria-hidden="true" />
                         </summary>
                         <div data-answers="puff" class="inside section-x">
                             <ul class="did pixel shaded">
@@ -38,7 +39,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                                     <li>{text}</li>
                                 ))}
                             </ul>
-                            {number && <Toy id={id} art={number} hangs />}
+                            {demo && <Demo id={id} demo={demo} />}
                         </div>
                     </details>
                 </li>
@@ -62,7 +63,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     .job {
         --big: min(3 * var(--dot), round(down, (100vw - 2 * var(--gutter) - 302 * var(--dot)) / 113, 1px));
         position: relative;
-        scroll-margin-top: var(--header);
+        scroll-margin-top: calc(var(--header) + 10 * var(--dot));
     }
 
     /* A dotted line in the shade of the cloud */
@@ -194,11 +195,28 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     }
 
     .value {
+        position: relative;
         color: var(--ember);
     }
 
     :is(details[open], details:hover) .value {
         color: #ffd75e;
+    }
+
+    /* It comes in front of the number, which stays where it is. */
+    .times {
+        --size: calc(var(--big) * 2 / 3);
+        position: absolute;
+        right: calc(100% + 4 * var(--size));
+        bottom: 0;
+        font-size: calc(var(--size) * 56 / 3);
+        line-height: calc(12 * var(--size));
+        padding-bottom: calc(0.5 * var(--big));
+    }
+
+    /* The number is the one from before, and nothing came before that. */
+    details[data-before] .compared {
+        visibility: hidden;
     }
 
     .role,
@@ -230,24 +248,27 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         text-wrap-style: balance;
     }
 
-    /* A plus of nine pixels, whose upright part goes once the row is open */
+    /* A key with a plus of seven pixels, whose upright part goes once the row is open */
     .opens {
+        --key: #ffd75e;
+        --key-foot: #d99a1c;
+        --deep-by: calc(2 * var(--size));
         position: relative;
-        width: calc(9 * var(--dot));
-        height: calc(9 * var(--dot));
-        margin-left: calc(6 * var(--dot));
+        width: calc(17 * var(--dot));
+        height: calc(17 * var(--dot));
+        padding: 0;
     }
 
     .opens::before,
     .opens::after {
         content: '';
         position: absolute;
-        inset: calc(3 * var(--dot)) 0;
+        inset: calc(6 * var(--dot)) calc(5 * var(--dot)) calc(8 * var(--dot));
         background: currentColor;
     }
 
     .opens::after {
-        inset: 0 calc(3 * var(--dot));
+        inset: calc(4 * var(--dot)) calc(7 * var(--dot)) calc(6 * var(--dot));
     }
 
     details[open] .opens::after {
@@ -255,10 +276,12 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     }
 
     .row:active .opens {
+        --deep-by: var(--size);
         translate: 0 var(--dot);
     }
 
     .inside {
+        --most-tall: max(52svh, 16rem);
         display: grid;
         grid-template-columns: minmax(0, 45fr) minmax(0, 52fr);
         align-items: center;
@@ -288,12 +311,6 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         width: calc(4 * var(--dot));
         height: calc(4 * var(--dot));
         background: #ffd75e;
-    }
-
-    .inside > :global(.toy) {
-        --most-wide: min(38vw, 270 * var(--dot));
-        --most-tall: 34svh;
-        justify-self: center;
     }
 
     @supports (interpolate-size: allow-keywords) {
@@ -357,7 +374,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 
         .dates {
             order: 2;
-            padding-right: calc(14 * var(--dot));
+            padding-right: calc(22 * var(--dot));
             text-align: left;
         }
 
@@ -380,9 +397,9 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                 0 100%;
         }
 
-        .inside > :global(.toy) {
-            --most-wide: 76vw;
-            --most-tall: 28svh;
+        /* It comes right below the number that it changes. */
+        .did {
+            order: 1;
         }
     }
 

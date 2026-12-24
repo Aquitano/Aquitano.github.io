@@ -12,7 +12,7 @@ const TEXTS = '[data-heading], .row > :not(.opens), .did li, .title, .aside, .su
 
 /** What comes down in one piece. */
 const PIECES =
-    '[data-header] .name, [data-nav-link], [data-header-links] > a, .sign, .links > a, [data-toy-stand], .key, [data-pops], .tile, .address, .stone, .hut';
+    '[data-header] .name, [data-nav-link], [data-header-links] > a, .sign, .links > a, [data-toy-stand], [data-demo] > .stage, .key, .tile, .address, .stone, .hut';
 
 gsap.registerPlugin(SplitText);
 

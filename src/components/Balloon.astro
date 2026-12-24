@@ -86,7 +86,6 @@
     import { bottomOf, boxOf, maxScroll } from '../lib/places';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
-    import { POPS } from '../lib/toys';
     import { view } from '../lib/view';
     import { WRECKED } from '../lib/wreck';
 
@@ -657,13 +656,6 @@
 
         document.addEventListener(WRECKED, () => {
             if (isOnTheWayUp()) pop(gsap.ticker.time);
-        });
-
-        document.addEventListener(POPS, ({ target }) => {
-            if (!(target instanceof HTMLElement)) return;
-
-            const { left, top, width, height } = target.getBoundingClientRect();
-            answers.pop(left + width / 2, top + height / 2, width / 2);
         });
 
         let leftAt = Infinity;

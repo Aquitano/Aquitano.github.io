@@ -1,28 +1,20 @@
 ---
 import type { ImageMetadata } from 'astro';
-import balloon from '../assets/pixel/balloon-large.png';
 import { isOperable, operations } from '../lib/data';
 
 interface Props {
     id: string;
     art: ImageMetadata;
-    /** It hangs from a balloon, like everything that came out of a job. */
-    hangs?: boolean;
 }
 
-const { id, art, hangs = false } = Astro.props;
+const { id, art } = Astro.props;
 
 const operable = isOperable(id) ? id : undefined;
 ---
 
 {/* A picture made of blocks, and the key below it that says what a visitor can do with it. The key and the picture are
     one button. A flight has a place that somebody chooses, and everything else only happens. */}
-<div data-toy={id} class:list={['toy', hangs && 'hangs']} style={`--w: ${art.width}; --h: ${art.height}`}>
-    {hangs && (
-        <span data-pops class="balloon" aria-hidden="true">
-            <img src={balloon.src} width={balloon.width} height={balloon.height} alt="" class="pixels" />
-        </span>
-    )}
+<div data-toy={id} class="toy" style={`--w: ${art.width}; --h: ${art.height}`}>
     <div data-toy-stand class="stand">
         <img data-toy-art src={art.src} width={art.width} height={art.height} alt="" class="pixels art" />
         <canvas aria-hidden="true"></canvas>
@@ -94,33 +86,6 @@ const operable = isOperable(id) ? id : undefined;
         visibility: hidden;
     }
 
-    /* The rope from the balloon down to the key, which the number hangs on */
-    .hangs::before {
-        content: '';
-        position: absolute;
-        inset: calc(33 * var(--cell)) auto var(--key) calc(50% - var(--cell) / 2);
-        z-index: -1;
-        width: var(--cell);
-        background: #e8eeff;
-        box-shadow: calc(-1 * var(--cell)) 0 rgb(52 68 140 / 0.5);
-    }
-
-    .balloon {
-        position: relative;
-        z-index: 2;
-        display: block;
-        margin-bottom: calc(10 * var(--cell));
-        cursor: pointer;
-        user-select: none;
-        -webkit-tap-highlight-color: transparent;
-    }
-
-    .balloon img {
-        width: calc(29 * var(--cell));
-        height: calc(33 * var(--cell));
-        max-width: none;
-    }
-
     .operate {
         position: absolute;
         inset: 0;
@@ -130,10 +95,6 @@ const operable = isOperable(id) ? id : undefined;
         cursor: pointer;
         user-select: none;
         -webkit-tap-highlight-color: transparent;
-    }
-
-    .hangs .operate {
-        top: calc(43 * var(--cell));
     }
 
     @media (scripting: enabled) {
@@ -149,33 +110,12 @@ const operable = isOperable(id) ? id : undefined;
     }
 
     .key {
-        --deep-by: calc(2 * var(--size));
         position: absolute;
         bottom: 0;
         left: 50%;
         display: grid;
-        padding: 0 calc(6 * var(--size)) var(--deep-by);
-        background: #fff;
-        color: var(--ink);
-        line-height: calc(15 * var(--size));
         text-align: center;
-        white-space: nowrap;
         translate: -50% 0;
-        box-shadow: inset 0 calc(-1 * var(--deep-by)) #93bdfb;
-        clip-path: polygon(
-            0 var(--size),
-            var(--size) var(--size),
-            var(--size) 0,
-            calc(100% - var(--size)) 0,
-            calc(100% - var(--size)) var(--size),
-            100% var(--size),
-            100% calc(100% - var(--size)),
-            calc(100% - var(--size)) calc(100% - var(--size)),
-            calc(100% - var(--size)) 100%,
-            var(--size) 100%,
-            var(--size) calc(100% - var(--size)),
-            0 calc(100% - var(--size))
-        );
     }
 
     .key > span {
@@ -185,18 +125,5 @@ const operable = isOperable(id) ? id : undefined;
     .operate:not([data-busy]) .says,
     .operate[data-busy] .does {
         visibility: hidden;
-    }
-
-    @media (hover: hover) and (pointer: fine) {
-        .operate:hover .key {
-            background: #fff3c4;
-        }
-    }
-
-    /* Pressed down, and it stays there for as long as something is going on. */
-    .operate:active .key,
-    .operate[data-busy] .key {
-        --deep-by: var(--size);
-        padding-top: var(--size);
     }
 </style>

@@ -1,4 +1,3 @@
-import { drawShards, makeShards, SHARD_SECONDS } from './balloon';
 import { cellNow } from './layout';
 import { view } from './view';
 
@@ -111,16 +110,16 @@ type Flying = { answer: Answer; bits: Bit[]; at: number; x: number; y: number; s
 type Bit = { drawn: string[]; vx: number; vy: number; late: number };
 
 /** Whatever is operated answers in its own way. */
-const OPERATED = 'a, button, summary, input, dialog, [role="slider"], [popover], [data-toy], [data-heading]';
+const OPERATED =
+    'a, button, summary, input, dialog, [role="slider"], [popover], [data-toy], [data-demo], [data-heading]';
 
 const TRAIL = 26;
 
 const now = () => performance.now() / 1000;
 
-/** Small things that fly up wherever somebody touches the page, and the scraps of a balloon that has been popped. */
+/** Small things that fly up wherever somebody touches the page. */
 export function createAnswers() {
     let flying: Flying[] = [];
-    let popped: { shards: ReturnType<typeof makeShards>; at: number; x: number; y: number; radius: number }[] = [];
 
     const send = (name: AnswerName, x: number, y: number) => {
         const answer: Answer = ANSWERS[name];
@@ -142,15 +141,6 @@ export function createAnswers() {
         flying = [...flying.slice(-5), { answer, bits, at: now(), x: x / cell, y: y / cell, scrolled: view.y }];
     };
 
-    /** Pops a balloon in the page, all in CSS pixels. */
-    const pop = (x: number, y: number, radius: number) => {
-        const cell = cellNow();
-        popped = [
-            ...popped,
-            { shards: makeShards(70), at: now(), x: x / cell, y: y / cell, radius: Math.round(radius / cell) },
-        ];
-    };
-
     document.addEventListener('pointerup', (e) => {
         const { target, clientX: x, clientY: y, button } = e;
 
@@ -165,14 +155,10 @@ export function createAnswers() {
 
     return {
         send,
-        pop,
-        isFlying: () => flying.length + popped.length > 0,
+        isFlying: () => flying.length > 0,
         draw: (paint: Paint, fill: Fill, cell: number) => {
             const seconds = now();
             flying = flying.filter(({ at, answer }) => seconds - at < answer.lasts + 0.1);
-            popped = popped.filter(({ at }) => seconds - at < SHARD_SECONDS);
-
-            for (const { shards, at, ...balloon } of popped) drawShards(fill, shards, balloon, seconds - at);
 
             for (const { answer, bits, at, x, y, scrolled } of flying) {
                 const moved = (scrolled - view.y) / cell;
