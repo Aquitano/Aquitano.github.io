@@ -448,7 +448,11 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 if (away === gone) return;
 
                 gone = away;
-                stage.style.visibility = hidesSky(cell) || away > 2 ? 'hidden' : '';
+                const isHidden = hidesSky(cell) || away > 2;
+
+                if (isHidden && stage.style.visibility) return;
+
+                stage.style.visibility = isHidden ? 'hidden' : '';
 
                 if (status) status.style.opacity = String(Math.max(0, 1 - away / STATUS_GONE));
 
@@ -456,7 +460,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                     const { land, fog } = layer.dataset;
                     const moved = (fog ? -Number(fog) : Number(land)) * away * view.height;
 
-                    if (fog) layer.style.visibility = away > 0 && !stage.style.visibility ? 'visible' : '';
+                    if (fog) layer.style.visibility = away > 0 && !isHidden ? 'visible' : '';
 
                     layer.style.transform = `translateY(${Math.round(moved / cell) * cell}px)`;
                 }

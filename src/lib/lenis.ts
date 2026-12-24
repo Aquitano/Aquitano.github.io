@@ -1,7 +1,7 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
-import { readView, view } from './view';
+import { readView } from './view';
 
 const { clamp, mapRange, pipe } = gsap.utils;
 
@@ -78,9 +78,6 @@ export function targetScrollY() {
 
     return lenis.isScrolling && destination !== undefined ? destination : lenis.targetScroll;
 }
-
-/** Where the page comes to rest if nobody does anything more. Only what Lenis moves says so before it is there. */
-export const headsFor = () => (lenis?.isScrolling === 'smooth' ? targetScrollY() : view.y);
 
 /**
  * Scrolls via Lenis when it is running, otherwise falls back to the native API

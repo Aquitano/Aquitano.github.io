@@ -184,15 +184,22 @@
         };
 
         let lastSeconds = 0;
+        let isHidden = false;
 
         const paint = (seconds: number) => {
-            if (hidesSky(cell)) return;
+            if (hidesSky(cell)) {
+                isHidden = true;
+
+                return;
+            }
 
             const { altitude } = currentReading();
             const km = altitude / 1000;
             const spellings = spelled();
-            const delta = Math.min(0.1, seconds - lastSeconds);
+            // The light has changed for as long as nobody could see it.
+            const delta = isHidden ? seconds - lastSeconds : Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
+            isHidden = false;
 
             const words = spellings.flat().map((spelling) => {
                 const { word, x: left, y: top, scale, scatter } = spelling;
@@ -242,7 +249,7 @@
             if (key === shown) return;
 
             shown = key;
-            sky.render({ ...state, headings: spellings, passing: [] });
+            sky.render({ ...state, headings: spellings });
             tint(skyColor(km, { dusk, night }, behind * strength));
         };
 

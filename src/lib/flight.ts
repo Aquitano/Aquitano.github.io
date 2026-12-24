@@ -92,19 +92,7 @@ function timeAt(scrollY: number) {
     return mix(from.time, to.time, (scrollY - from.y) / (to.y - from.y));
 }
 
-export const readingAtScroll = (scrollY: number) => readingAt(timeAt(scrollY));
-
-/** The scroll position at which the page passes a moment of the flight. */
-export function scrollAt(time: number) {
-    const next = waypoints.findIndex((waypoint) => waypoint.time > time);
-
-    if (next <= 0) return (next === 0 ? waypoints[0] : waypoints.at(-1))?.y ?? 0;
-
-    const from = waypoints[next - 1];
-    const to = waypoints[next];
-
-    return mix(from.y, to.y, (time - from.time) / (to.time - from.time));
-}
+const readingAtScroll = (scrollY: number) => readingAt(timeAt(scrollY));
 
 let cached: { scrollY: number; reading: Reading } | undefined;
 

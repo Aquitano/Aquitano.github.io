@@ -269,40 +269,6 @@ export const drawPerson = (paint: Paint, member: number, x: number, bottom: numb
 export const drawReceiver = (paint: Paint, x: number, bottom: number) =>
     drawSprite(paint, RECEIVER, Math.round(x) - 6, Math.round(bottom));
 
-const PLANE = [
-    'oo........................',
-    'ooo.......................',
-    '.ooo......................',
-    '.wwwwwwwwwwwwwwwwwwwww....',
-    'wwwdwdwdwdwdwdwdwdwwddw...',
-    'gwwwwwwwwwwwwwwwwwwwwwwww.',
-    '.ggggwwwdddddgggggggggg...',
-    '.......dddd...............',
-    '......ddd.................',
-];
-
-export const PLANE_LENGTH = PLANE[0].length;
-
-/** An airliner on its way to the right, and the trail it leaves from where it came in. */
-export function drawPlane(paint: Paint, nose: number, y: number, columns: number, fade: number) {
-    const tail = Math.round(nose) - PLANE_LENGTH;
-
-    for (let x = 0; x < Math.min(tail, columns); x++) {
-        const age = (tail - x) / columns;
-        // It breaks into lumps and spreads as it gets older.
-        const lumps = (Math.sin(x * 0.19) + Math.sin(x * 0.071 + 2)) * age * 0.3;
-
-        for (const row of [-1, 0, 1, 2]) {
-            const core = row === 0 || row === 1;
-            const left = ((core ? 1 - age * 0.85 : age * 0.8 - age * age * 0.6) + lumps) * fade;
-
-            if (bayer(x, y + row) < left) paint(x, y - row, core ? '#ffffff' : '#bbd6fe');
-        }
-    }
-
-    drawSprite(paint, PLANE, tail, y + 3);
-}
-
 type Shard = { angle: number; reach: number; size: number; spin: number; color: string };
 
 export const makeShards = (count: number): Shard[] =>

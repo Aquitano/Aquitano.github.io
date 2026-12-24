@@ -136,9 +136,6 @@ const BLOCKS = 3;
 /** The clouds far away are so soft that one value for as many cells along each side is enough to draw them from. */
 const CLOUD_CELLS = 3;
 
-/** How many words a cloud can keep off while it comes apart. */
-const KEPT = 16;
-
 /** How many words the sun can be behind at once. */
 const VEILS = 10;
 
@@ -271,13 +268,12 @@ uniform vec2 uSize;
 uniform vec4 uShows;
 uniform vec2 uTurn;
 uniform float uScatter;
-uniform float uDrifts;
 
 ${wordPlace}
 void main() {
     vec2 middle = middleOfWord();
     // The wind carries nothing further than half of its strength.
-    vec2 reach = windReach(max(uScatter, uDrifts)) * 0.5 + 1.0;
+    vec2 reach = windReach(uScatter) * 0.5 + 1.0;
     vec2 local = mix(uShows.xy * uPlace.z - reach, uShows.zw * uPlace.z + reach, position);
     vec2 cell = uPlace.xy + middle + mat2(uTurn.x, uTurn.y, -uTurn.y, uTurn.x) * (local - middle);
     gl_Position = vec4(cell.x / uCells.x * 2.0 - 1.0, 1.0 - cell.y / uCells.y * 2.0, 0.0, 1.0);
@@ -298,11 +294,7 @@ uniform vec2 uSize;
 // The cosine and the sine of how far the word has tipped over
 uniform vec2 uTurn;
 uniform float uScatter;
-// 1 for a cloud that spells nothing
-uniform float uDrifts;
 uniform float uMarked;
-// The words that its remains keep off
-uniform vec4 uKept[${KEPT}];
 
 ${wordPlace}
 // Round heads of cloud with creases between them. The nearest one is almost always in the closest four squares.
@@ -319,15 +311,6 @@ float heads(vec2 p) {
     return 1.0 - nearest;
 }
 
-float fromKept(vec2 cell) {
-    float nearest = 1000.0;
-    for (int i = 0; i < ${KEPT}; i++) {
-        if (uKept[i].z == 0.0) break;
-        nearest = min(nearest, length(max(abs(cell - uKept[i].xy) - uKept[i].zw, 0.0)));
-    }
-    return nearest;
-}
-
 void main() {
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
     vec2 middle = middleOfWord();
@@ -336,11 +319,6 @@ void main() {
     float grain = grainOfWord();
     vec2 em = local / uPlace.z / size;
     float scatter = uScatter;
-    if (uDrifts > 0.0) {
-        // The header takes a cloud that spells nothing apart from the top.
-        float below = cell.y + (noise(vec2(cell.x * 0.07, uTime * 0.1)) - 0.5) * uHeader * 0.7;
-        scatter = max(scatter, 1.0 - smoothstep(uHeader, uHeader * 1.8, below));
-    }
     vec2 wind = vec2(fbm(vec2(em.x * 3.1 - uTime * 0.06, em.y * 4.5)) - 0.47, noise(em * 5.4 + uTime * 0.05) - 0.5);
     vec2 at = local + wind * windReach(scatter);
     vec2 uv = (at / uPlace.z + ${WORDS_EDGE}.0) / uSize;
@@ -351,29 +329,24 @@ void main() {
 
     vec2 bump = at / uPlace.z / size * 4.6;
     float puff = heads(bump) * 0.66 + heads(bump * 2.3 + 9.0) * 0.34 - 0.74;
-    puff *= 1.0 - uDrifts * 0.7;
     float torn = scatter > 0.0 ? fbm(bump * 1.7 - vec2(uTime * 0.09, 0.0)) - 0.47 : 0.0;
     // The noise eats less into small letters, which have less to give.
     float body = ink.r + puff * 0.5 * min(1.0, grain + 0.3) + torn * scatter * 1.9 - scatter * 1.1;
-    float cover = clamp((body - 0.3) / mix(0.1, 0.4, uDrifts), 0.0, 1.0);
+    float cover = clamp((body - 0.3) / 0.1, 0.0, 1.0);
     if (cover == 0.0) discard;
 
-    // Whatever drifts thins out before it gets behind a text, along an edge as ragged as its own.
+    // What the wind has taken thins out before it gets behind a text, along an edge as ragged as its own.
     float beside = fromText(cell);
     float thins = smoothstep(1.0, 14.0, beside + torn * 26.0) * smoothstep(1.0, 5.0, beside);
     float open = mix(1.0, thins, smoothstep(0.0, 0.05, uScatter));
     open = min(open, mix(1.0, belowHeader(cell), smoothstep(0.0, 0.05, scatter)));
-    // The words that take its place push it away in front of them.
-    float kept = fromKept(cell);
-    open = min(open, mix(1.0, smoothstep(2.0, 12.0, kept + torn * 40.0), smoothstep(0.0, 0.5, uScatter)));
-    open *= step(mix(3.0, 6.0, smoothstep(0.0, 0.3, uScatter)), kept);
     if (bayer(cell) > open) discard;
 
     // A letter's stroke is as thick as it is wide, so the slope of its flanks is the same at every size.
     float thick = min(1.0, size * uPlace.z / 90.0);
     float height = (ink.g * 0.85 + puff * 0.55) * thick;
     // The last of a word is only cloud again.
-    float reads = 1.0 - max(uDrifts, smoothstep(0.2, 0.6, scatter)) * 0.5;
+    float reads = 1.0 - smoothstep(0.2, 0.6, scatter) * 0.5;
     color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + uMarked) * 0.5);
 }`;
 
@@ -681,10 +654,6 @@ export type Spelling = {
     scatter: number;
     /** How far it has tipped over, in degrees. */
     turn?: number;
-    /** It is only a cloud, with softer edges than a word that has to be read. */
-    drifts?: boolean;
-    /** Words that nothing of it gets close to once it comes apart. */
-    keepsOff?: Spelling[];
 };
 
 /** How much of a word the wind has left standing. */
@@ -731,8 +700,6 @@ type SkyState = Light & {
     horizon: number;
     /** The words of each heading. */
     headings: Spelling[][];
-    /** Clouds that drift past close by, made of the same stuff as the words. */
-    passing: Spelling[];
     /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
     quiet: Box[];
     /**
@@ -754,7 +721,7 @@ type SkyState = Light & {
 export type Sky = {
     /** All three in cells. The header lies over the top of the sky. */
     resize: (columns: number, rows: number, header: number) => void;
-    /** Hands over all words and clouds there are, in place of the ones before. None is uploaded in the middle of a movement. */
+    /** Hands over all words there are, in place of the ones before. None is uploaded in the middle of a movement. */
     take: (words: Word[]) => void;
     render: (state: SkyState) => void;
 };
@@ -836,9 +803,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uShows: { value: [0, 0, 1, 1] },
         uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
-        uDrifts: { value: 0 },
         uMarked: { value: 0 },
-        uKept: { value: [[0, 0, 0, 0]] },
     };
 
     const uniforms = {
@@ -923,7 +888,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             if (!texture || !isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, turn = 0, drifts = false, keepsOff = [] } = spelling;
+            const { word, x, y, scale, scatter, turn = 0 } = spelling;
             const angle = (turn / 180) * Math.PI;
             wordUniforms.uWord.value = texture;
             wordUniforms.uPlace.value = [x, y, scale, word.size];
@@ -931,10 +896,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uShows.value = word.shows;
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
-            wordUniforms.uDrifts.value = drifts ? 1 : 0;
             wordUniforms.uMarked.value = word.marked ? 1 : 0;
-            const kept = keepsOff.map(inkOf);
-            wordUniforms.uKept.value = Array.from({ length: KEPT }, (_, i) => centred(kept[i] ?? NOWHERE));
             renderer.render({ scene: quad, target: letters, sort: false, frustumCull: false });
         }
     };
@@ -942,9 +904,9 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     return {
         resize,
         take,
-        render({ seconds, km, rise, horizon, headings, passing, quiet, dusk, night, sun, moon }) {
+        render({ seconds, km, rise, horizon, headings, quiet, dusk, night, sun, moon }) {
             const air = airAt(km);
-            const words = [...passing, ...headings.flat()];
+            const words = headings.flat();
 
             if (seconds !== shared.uTime.value) {
                 shared.uTime.value = seconds;

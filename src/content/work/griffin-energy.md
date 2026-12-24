@@ -23,7 +23,6 @@ imageQuality: 50
 imageAlt: 'A hand holding a Griffin Energy can against a dark gym.'
 imageCaption: 'Blender render and photo composite from the original 2020 site.'
 order: 5
-compact: true
 ---
 
 As part of a school project, I created Griffin Energy as a fictional product from scratch, taking it from the brand concept and design to a finished website.

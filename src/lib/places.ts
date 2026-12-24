@@ -51,15 +51,6 @@ export const bottomOf = (element: HTMLElement) => {
     return y + height;
 };
 
-/** The boxes of the single lines of a text where it has its place, however far it has been moved from there. */
-export function linesOf(text: HTMLElement): Box[] {
-    const range = document.createRange();
-    range.selectNodeContents(text);
-    const moved = text.getBoundingClientRect().y - boxOf(text).y;
-
-    return [...range.getClientRects()].map(({ x, y, width, height }) => ({ x, y: y - moved, width, height }));
-}
-
 /** How far the page can scroll, in CSS pixels. */
 export const maxScroll = () => Math.max(1, (pageHeight ??= document.documentElement.scrollHeight) - view.height);
 

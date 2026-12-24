@@ -365,13 +365,14 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         background: var(--stands-in) 0 0 / 100% 100%;
     }
 
-    /* The name of a part of the home page. The longest one is 119 pixels of the type long. */
+    /* The name of a part of the home page, as large as it fits. `--wide` is its length in pixels of the type. */
     .part-name {
-        --size: min(5 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / 119, 0.25px));
+        --size: min(5 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / var(--wide, 62), 0.25px));
         padding-block: calc(min(22 * var(--dot), 3.4svh)) calc(10 * var(--dot));
         color: var(--ink);
         line-height: calc(12 * var(--size));
         white-space: nowrap;
+        cursor: default;
     }
 
     .section-y {
@@ -470,18 +471,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         /* The header's tap padding reaches past the top of the screen, which would clip an outside ring. */
         [data-header] .touch-target:focus-visible {
             outline-offset: -4px;
-        }
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-        .intro-fade {
-            animation: intro-fade 0.9s var(--ease-out-strong) var(--intro-delay, 0ms) both;
-        }
-    }
-
-    @keyframes intro-fade {
-        from {
-            opacity: 0;
         }
     }
 

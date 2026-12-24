@@ -83,7 +83,7 @@
     import { letBreakOnce } from '../lib/loose';
     import { createPendulum } from '../lib/pendulum';
     import { createCarrier, createPigeons } from '../lib/pigeons';
-    import { bottomOf, maxScroll } from '../lib/places';
+    import { bottomOf, boxOf, maxScroll } from '../lib/places';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { POPS } from '../lib/toys';
@@ -139,6 +139,9 @@
     /** The rope, and the shade beside it that shows it in front of a white cloud. */
     const ROPE = { lit: '#e8eeff', shade: 'rgb(52 68 140 / 0.7)' };
 
+    /** Cells between the parachute and the last words in the sky at which the wind begins to carry it around them. */
+    const EVADES = 34;
+
     /** The line that the parachute comes down on, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.72);
 
@@ -159,6 +162,8 @@
     const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
 
     const field = document.querySelector<HTMLElement>('[data-field]');
+
+    const closing = document.querySelector<HTMLElement>('[data-ground] [data-sky-words]');
 
     if (canvas && axis && grip && ctx && meadow && field) {
         const still = prefersReducedMotion();
@@ -189,6 +194,8 @@
         let columns = 1;
         let rows = 1;
         let axisAt = 0;
+        /** Where the longest line of the closing words ends, in CSS pixels. */
+        let wordsEnd = 0;
         let landedAt: number | undefined;
         let partyAt = -Infinity;
         let lead = 0;
@@ -208,6 +215,12 @@
             rows = line.height / cell;
             axisAt = line.left / cell;
             lastKey = '';
+
+            if (!closing) return;
+
+            const words = document.createRange();
+            words.selectNodeContents(closing);
+            wordsEnd = words.getBoundingClientRect().right;
         };
 
         const fill = (x: number, y: number, width: number, height: number, color: string) => {
@@ -369,6 +382,18 @@
 
         const groundNow = () => bottomOf(field) / cell - WHEAT;
 
+        /** Where a parachute at this place has to be so that nobody reads the words through it. */
+        const besideWords = ({ x, y }: Point) => {
+            if (!closing) return x;
+
+            const { y: top, height } = boxOf(closing);
+            const above = top / cell - y - CANOPY_LINES - PROBE_HEIGHT;
+            const apart = Math.max(0, above, y - CANOPY_RADIUS - (top + height) / cell);
+            const aside = Math.max(x, wordsEnd / cell + CANOPY_RADIUS + 5);
+
+            return interpolate(x, aside, smooth(clamp01(1 - apart / EVADES)));
+        };
+
         /** The way down from the cloud into the wheat. */
         const fall = (seconds: number, delta: number, cloudEnds: number) => {
             const ground = groundNow();
@@ -383,7 +408,8 @@
                 share,
             );
 
-            const x = columns * comesDownAt();
+            const home = columns * comesDownAt();
+            const x = besideWords({ x: home, y: away });
 
             if (away >= landsAt || left < 2) landedAt ??= seconds;
             else if (away < landsAt - 6) landedAt = undefined;
@@ -391,11 +417,12 @@
             const body = { x: x + pull.x + Math.sin(seconds * 0.9) * 1.6, y: Math.min(away + pull.y, landsAt) };
             const knot = hang(body, CANOPY_LINES, delta, 0.6);
 
-            if (ground < rows + 30) drawField({ x, y: 0 }, ground, seconds, delta);
+            if (ground < rows + 30) drawField({ x: home, y: 0 }, ground, seconds, delta);
 
             if (landedAt === undefined) drawParachute(body, knot);
 
-            grabbed = landedAt === undefined ? { ...body, radius: CANOPY_RADIUS } : { x, y: ground - 8, radius: 26 };
+            grabbed =
+                landedAt === undefined ? { ...body, radius: CANOPY_RADIUS } : { x: home, y: ground - 8, radius: 26 };
         };
 
         /** Without motion the balloon stands on the meadow and scrolls along with it, and the probe has landed. */
@@ -650,6 +677,7 @@
 
         resize();
         window.addEventListener('resize', resize);
+        document.fonts.ready.then(resize, () => {});
         gsap.ticker.add(draw);
     }
 </script>

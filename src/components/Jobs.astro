@@ -53,6 +53,10 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         padding-bottom: calc(40 * var(--dot));
     }
 
+    .part-name {
+        --wide: 119;
+    }
+
     .job {
         position: relative;
         scroll-margin-top: var(--header);
@@ -153,6 +157,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         position: relative;
         display: grid;
         grid-template-columns: minmax(0, 42fr) minmax(0, 26fr) minmax(0, 32fr) minmax(0, 30fr) auto;
+        align-content: center;
         align-items: center;
         column-gap: calc(10 * var(--dot));
         min-height: var(--row);
@@ -175,7 +180,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     .value {
         --size: calc(3 * var(--dot));
         font-size: calc(var(--size) * 56 / 3);
-        line-height: calc(14 * var(--size));
+        line-height: calc(12 * var(--size));
         white-space: nowrap;
     }
 
@@ -192,9 +197,15 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         color: var(--ink-soft);
     }
 
+    /* The number stands on the same line as the name. */
+    .who,
+    .value {
+        align-self: first baseline;
+    }
+
     .role {
         display: block;
-        padding-bottom: calc(6 * var(--dot));
+        padding-bottom: calc(3 * var(--dot));
     }
 
     .dates {

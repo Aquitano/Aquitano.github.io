@@ -21,7 +21,6 @@ accent: '#4fd1c5'
 image: ../../assets/work/chill-flow.webp
 imagePosition: center
 order: 3
-compact: true
 ---
 
 I built ChillFlow as a terminal player for focused work. It plays lo‑fi from a hosted catalog or from YouTube, layers ambient sound underneath, and runs a focus timer. It is written in Rust with Ratatui and ships as a single `chill` binary for macOS and Windows, with installers and an in-place `chill update`.
