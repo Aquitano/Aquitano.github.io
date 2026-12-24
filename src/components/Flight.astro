@@ -89,10 +89,11 @@
         envelopeDrop,
         makeShards,
     } from '../lib/balloon';
-    import { createBoards } from '../lib/boards';
+    import { createBoard } from '../lib/board';
     import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
+    import { createCaptions } from '../lib/captions';
     import { createCargo, readArt, type Art, type Cargo, type Frame, type Placed } from '../lib/cargo';
-    import { courseAt, coursePlaces, riseAt, shownAt, turnedAt, way } from '../lib/course';
+    import { courseAt, coursePlaces, riseAt } from '../lib/course';
     import { currentReading, flight, scrollAt } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createKeys } from '../lib/keys';
@@ -105,7 +106,8 @@
     import { bottomOf, boxOf, linesOf, maxScroll } from '../lib/places';
     import { carried, forgetBoxes, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
-    import { PROBE_HEIGHT, flightPath, radiusWithBoards, type Rig } from '../lib/rig';
+    import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
+    import { LOOSE, SENTENCE, TURNS, approach, createTurn, isPassing, shownAt, stopNow, wayBack } from '../lib/scene';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { view } from '../lib/view';
@@ -139,19 +141,16 @@
     const SWELLS = 1.1;
 
     /**
-     * Once it has burst it stays burst. On the way between there and the stop before, the balloon that flies until then
-     * and what is left of it take turns.
+     * Once it has burst it stays burst. Between there and the stop before, the balloon that flies until then leaves the
+     * picture first, and what is left of it comes after this share of the change.
      */
-    const RELAY = { balloon: { from: 0.05, to: 0.62 }, parachute: { from: 0.62, to: 0.95 } };
+    const RELAY = 0.6;
 
     /** The share of the screen that each of them has to go until it is out of sight. */
     const OUT = { balloon: 0.95, parachute: 0.75 };
 
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
-
-    /** At this many CSS pixels per second a picture is gone before its act is over, so the act waits. */
-    const TOO_FAST = 500;
 
     /** Until this share of its change a picture is still where it was, and no cloud passes there. */
     const STILL_THERE = 0.6;
@@ -242,9 +241,9 @@
 
     const field = document.querySelector<HTMLElement>('[data-field]');
 
-    const list = document.querySelector<HTMLElement>('[data-boards]');
+    const heading = document.querySelector<HTMLElement>('[data-board]');
 
-    const listStop = list?.closest<HTMLElement>('[data-stop]');
+    const listStop = heading?.closest<HTMLElement>('[data-stop]');
 
     /** The address on the hill. The icon behind it takes another part of its width. */
     const address = document.querySelector<HTMLElement>('[data-copy-email]');
@@ -263,18 +262,22 @@
         claim &&
         proof &&
         field &&
-        list &&
+        heading &&
         listStop
     ) {
         const still = prefersReducedMotion();
         const { clamp, interpolate } = gsap.utils;
         const clamp01 = clamp(0, 1);
         const smooth = gsap.parseEase('sine.inOut');
+        const arrives = gsap.parseEase('power2.out');
         const shards = makeShards(150);
         const hang = createPendulum();
         const pigeons = town && cueSign && greeting ? createPigeons(town, cueSign, greeting) : undefined;
         const carrier = createCarrier();
-        const boards = createBoards(list, listStop);
+        const board = createBoard(heading);
+        const captions = createCaptions();
+        /** What the balloon carries. */
+        const load = createTurn();
         /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         /** The same for what hangs below it. */
@@ -299,13 +302,15 @@
             }),
         );
 
+        const loadOf = (index: number) => loads.find(({ indices }) => indices.includes(index));
+
+        const loadAt = (stop: number) => loads.find((own) => own.stop === coursePlaces().at(stop)?.el);
+
         let cargo: Cargo | undefined;
         /** The pictures that somebody can operate right now. */
         let operable: Hung[] = [];
         let pointer: Point | undefined;
         let rigAt: ((course: number) => Rig) | undefined;
-        /** Works out the way of the balloon for the size that the screen has now. */
-        let chart: () => (course: number) => Rig;
         let held: { x: number; y: number; pointer: number; from: Point; since: number } | undefined;
         let cell = 3;
         let columns = 1;
@@ -316,7 +321,7 @@
         let landedAt: number | undefined;
         let partyAt = -Infinity;
         let lead = 0;
-        let shown = '';
+        let lastKey = '';
         let wasWriting = false;
         let covers: Box[] = [];
         let grabbed = { x: 0, y: 0, radius: 0 };
@@ -325,7 +330,7 @@
 
         const burstStop = () => coursePlaces().findIndex(({ el }) => el === apex);
 
-        const boardsStop = () => coursePlaces().findIndex(({ el }) => el === listStop);
+        const listAt = () => coursePlaces().findIndex(({ el }) => el === listStop);
 
         let preparing: gsap.core.Tween | undefined;
 
@@ -350,16 +355,34 @@
             frames.clear();
             rests.clear();
             header = (document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64) / cell;
-            const screen = { axis: axisAt, columns, rows, header, wide: isWide() };
-            const withBoards = boards.carriedBy(radiusWithBoards(screen), cell);
             rigAt = undefined;
-            chart = () => flightPath(screen, withBoards, burstStop());
             written = undefined;
             cargo?.resize();
-            shown = '';
+            lastKey = '';
         };
 
-        const pathNow = () => (rigAt ??= chart());
+        const pathNow = () =>
+            (rigAt ??= flightPath({ axis: axisAt, columns, rows, header, wide: isWide() }, burstStop()));
+
+        /** The balloon as it was last drawn, with the end of its rope and of those to the pictures. */
+        let drawn: { rig: Rig; end: Point; hooks: Point[] } | undefined;
+        /** The same from when a change cut another one short. */
+        let cutShort = drawn;
+
+        /** The balloon on its way from one stop to another. */
+        const rigNow = (course: number): Rig => {
+            const { from, to, share } = load.now;
+            const at = (stop: number) => pathNow()(stop === SENTENCE ? Math.min(course, SENTENCE) : stop);
+            const goal = at(to);
+
+            if (share === 1) return goal;
+
+            const own = from === LOOSE ? (cutShort?.rig ?? goal) : at(from);
+            const gone = (from === LOOSE ? arrives : smooth)(share);
+            const mixed = (key: keyof Rig) => interpolate(own[key], goal[key], gone);
+
+            return { x: goal.x, y: mixed('y'), radius: mixed('radius'), rope: mixed('rope') };
+        };
 
         const fill = (x: number, y: number, width: number, height: number, color: string) => {
             ctx.fillStyle = color;
@@ -506,6 +529,12 @@
 
         const hasKey = (index: number) => keys.ids.includes(idOf(index));
 
+        /** From a picture down to its key, with the caption between them. */
+        const keyBelow = (id: string) => captions.heightOf(id) + KEY_ROPE * cell;
+
+        const roomBelow = (id: string) =>
+            keys.ids.includes(id) ? keyBelow(id) + keys.heightOf(id) : captions.heightOf(id);
+
         const restAt = (stop: number) => {
             const rest = rests.get(stop) ?? ropeEnd(knotOf(pathNow()(stop)));
             rests.set(stop, rest);
@@ -515,17 +544,16 @@
 
         /** The places for a stop's pictures around the end of the rope, above the text where that is not beside them. */
         const framesFor = (hangers: Cargo, stop: number): Frame[] => {
-            const load = loads.find((own) => own.stop === coursePlaces().at(stop)?.el);
+            const own = loadAt(stop);
 
-            if (!load) return [];
+            if (!own) return [];
 
-            const { indices, isJob } = load;
+            const { indices, isJob } = own;
             const { middle, floors } = stageNow();
             const end = restAt(stop);
             const top = end.y * cell;
-            const keyed = indices.length === 1 && hasKey(indices[0]);
             const bottom = isWide() ? rows * cell * 0.95 : isJob ? floors.job : floors.project;
-            const height = bottom - top - (keyed ? keys.roomFor(idOf(indices[0]), KEY_ROPE * cell) : 0);
+            const height = bottom - top - (indices.length === 1 ? roomBelow(idOf(indices[0])) : 0);
 
             if (height < LOWEST_FRAME) return [];
 
@@ -543,7 +571,7 @@
             const places = frames.get(stop) ?? framesFor(hangers, stop);
             frames.set(stop, places);
 
-            const indices = loads.find((own) => own.stop === coursePlaces().at(stop)?.el)?.indices ?? [];
+            const indices = loadAt(stop)?.indices ?? [];
 
             return places.map(({ x, top, width, height }, i) => {
                 const index = indices[i];
@@ -562,7 +590,9 @@
 
             if (!cargo || stop >= burstStop()) return;
 
-            cargo.prepare(hungAt(cargo, stop, AT_REST), hungAt(cargo, stop + 1, AT_REST));
+            const [own, next] = [hungAt(cargo, stop, AT_REST), hungAt(cargo, stop + 1, AT_REST)];
+            cargo.prepare(own, next);
+            cargo.prepare(next, own);
             preparing = gsap.delayedCall(PREPARES.pause, prepare, [stop + 1]);
         };
 
@@ -571,105 +601,127 @@
             preparing = still ? undefined : gsap.delayedCall(PREPARES.after, prepare, [0]);
         };
 
-        /** The boards and the ropes that they hang by. */
-        const hangBoards = (course: number, probe: Point, moved: Point) => {
-            const start = { x: (probe.x + 0.5) * cell, y: (probe.y + PROBE_HEIGHT - 1) * cell };
-
-            for (const { from, to } of boards.hang(course - boardsStop(), start, moved)) {
-                const [top, bottom] = [from, to].map(({ x, y }) => ({
-                    x: Math.floor(x / cell),
-                    y: Math.floor(y / cell),
-                }));
-
-                drawTwine(paint, top, bottom);
-            }
-        };
-
         const ropePainter = (hangers: Cargo) => (x: number, y: number, color: string) =>
             hangers.fill(Math.round(x) * cell, Math.round(y) * cell, cell, cell, color);
 
-        /** The ropes from the probe to the pictures. On the way to the next ones they follow what they hold. */
-        const drawRopes = (hangers: Cargo, probe: Point, from: Hung[], to: Hung[], share: number) => {
-            const start = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
+        /** The cells that the ropes to some pictures end at. */
+        const hooksOf = (hung: Hung[]) =>
+            hung.map(({ rope }) => ({ x: rope.x / cell - 0.5, y: Math.floor(rope.top / cell) }));
+
+        /** On the way to the next pictures the ropes follow what they hold. Without a picture they end at the probe. */
+        const hooksBetween = (start: Point, from: Point[], to: Point[], share: number) => {
             const count = Math.max(from.length, to.length);
 
-            const hookOf = (hung: Hung[], i: number) => {
-                const rope = hung.at(Math.floor((i * hung.length) / count))?.rope;
+            return Array.from({ length: count }, (_, i) => {
+                const [own, next] = [from, to].map(
+                    (hooks) => hooks.at(Math.floor((i * hooks.length) / count)) ?? start,
+                );
 
-                return rope ? { x: rope.x / cell - 0.5, y: Math.floor(rope.top / cell) } : start;
-            };
-
-            for (let i = 0; i < count; i++) {
-                const [own, next] = [hookOf(from, i), hookOf(to, i)];
-                const at = { x: interpolate(own.x, next.x, share), y: interpolate(own.y, next.y, share) };
-                drawTwine(ropePainter(hangers), start, at);
-            }
+                return { x: interpolate(own.x, next.x, share), y: interpolate(own.y, next.y, share) };
+            });
         };
 
-        /** The piece of rope from a picture down to its key. */
-        const drawKeyRopes = (hangers: Cargo, hung: Hung[], share: number) => {
-            for (const { box, index, rope } of share > 0.5 ? hung : []) {
-                if (!hasKey(index)) continue;
+        const hangBoard = (rig: Rig, probe: Point, pulled: Point, isHeld: boolean, delta: number) => {
+            const { x, y } = ropeEnd(knotOf(rig));
+            const top = board.hang({ x: (x + pulled.x + 0.5) * cell, y: (y + pulled.y) * cell }, isHeld, delta);
+            const start = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
 
-                const x = rope.x / cell - 0.5;
-                const below = Math.floor((box.y + box.height) / cell) + KEY_ROPE;
-                drawTwine(ropePainter(hangers), { x, y: Math.floor(rope.bottom / cell) - 1 }, { x, y: below });
-            }
+            if (top) drawTwine(paint, start, { x: Math.floor(top.x / cell), y: Math.floor(top.y / cell) });
         };
 
-        const hangKeys = (all: { hung: Hung; share: number }[]) =>
+        const drawRopes = (hangers: Cargo, start: Point, hooks: Point[]) => {
+            for (const hook of hooks) drawTwine(ropePainter(hangers), start, hook);
+        };
+
+        /** The rope from a picture down to its key, which leaves out the caption. */
+        const drawKeyRope = (hangers: Cargo, { box, index, rope }: Hung) => {
+            if (!hasKey(index)) return;
+
+            const x = rope.x / cell - 0.5;
+            const foot = box.y + box.height;
+            const below = Math.floor((foot + keyBelow(idOf(index))) / cell);
+            const paintRope = ropePainter(hangers);
+            drawTwine(paintRope, { x, y: Math.floor(rope.bottom / cell) - 1 }, { x, y: Math.floor(foot / cell) - 1 });
+            drawTwine(paintRope, { x, y: below - KEY_ROPE }, { x, y: below });
+        };
+
+        /** The captions and the keys below the pictures, each as clear as the text of its stop. */
+        const hangBelow = (all: { hung: Hung; shown: number }[]) => {
+            const places = new Map(all.map(({ hung, shown }) => [idOf(hung.index), { ...hung, shown }]));
+            captions.hang(places);
+
             keys.hang(
-                new Map(all.map(({ hung, share }) => [idOf(hung.index), { ...hung, shown: share }])),
-                KEY_ROPE * cell,
+                new Map([...places].map(([id, place]) => [id, { ...place, below: keyBelow(id) }])),
                 (id) => cargo?.isOperating(hungAs(id)?.index ?? 0) ?? false,
             );
+        };
 
         /** What hangs from the balloon: the pictures of a stop, or whatever they are between two of them. */
-        const drawCargo = (course: number, rig: Rig, probe: Point, pulled: Point) => {
+        const drawCargo = (rig: Rig, probe: Point, pulled: Point) => {
             const hangers = cargo;
 
             if (!hangers) return;
 
-            const last = Math.floor(course);
-            const share = turnedAt(course);
+            const { from, to, share } = load.now;
             const end = ropeEnd(knotOf(rig));
+            const start = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
 
-            const placed = [last, last + 1].map((stop) => {
-                const y = (pulled.y + end.y - restAt(stop).y) * cell;
+            const hungFor = (stop: number) =>
+                hungAt(hangers, stop, { x: pulled.x * cell, y: (pulled.y + end.y - restAt(stop).y) * cell });
 
-                return hungAt(hangers, stop, { x: pulled.x * cell, y });
-            });
+            const next = hungFor(to);
+            const own = from === LOOSE || share === 1 ? [] : hungFor(from);
+            const at = { x: pulled.x + end.x, y: pulled.y + end.y };
+            const before = from === LOOSE ? cutShort : undefined;
+            const moved = { x: at.x - (before?.end.x ?? at.x), y: at.y - (before?.end.y ?? at.y) };
+            const hooks = before?.hooks.map(({ x, y }) => ({ x: x + moved.x, y: y + moved.y })) ?? hooksOf(own);
 
-            const [from, to] = placed;
-            const settled = share === 0 ? from : share === 1 ? to : [];
-            const boxes = [share < STILL_THERE ? from : [], share > 1 - STILL_THERE ? to : []].flat();
-            carried.boxes = boxes.map(({ box }) => box);
+            const reached =
+                share === 1
+                    ? hooksOf(next)
+                    : hooksBetween(start, hooks, hooksOf(next), before ? arrives(share) : smooth(share));
 
-            const both = placed.map((hung, i) => ({ hung, share: shownAt(last + i, course) }));
-            drawRopes(hangers, probe, from, to, smooth(share));
+            drawn = { rig, end: at, hooks: reached };
+            carried.boxes = [share < STILL_THERE ? own : [], share > 1 - STILL_THERE ? next : []]
+                .flat()
+                .map(({ box, index }) =>
+                    Object.assign({}, box, { height: box.height + captions.heightOf(idOf(index)) }),
+                );
 
-            for (const own of both) drawKeyRopes(hangers, own.hung, own.share);
+            const all = [
+                ...own.map((hung) => ({ hung, shown: shownAt(from) })),
+                ...next.map((hung) => ({ hung, shown: shownAt(to) })),
+            ].filter(({ hung, shown }) => shown > 0 && loadOf(hung.index)?.indices.length === 1);
 
-            if (settled.length) {
+            drawRopes(hangers, start, reached);
+
+            for (const { hung, shown } of all) if (shown > 0.5) drawKeyRope(hangers, hung);
+
+            if (share === 1) {
                 const links = { x: 0, y: 0, width: columns * cell, height: header * cell };
 
-                for (const own of settled) hangers.draw(own, { clearOf: [...covers, links], pointer });
-            } else if (from.length || to.length) {
-                const hook = { x: (end.x + 0.5 + pulled.x) * cell, y: (end.y + pulled.y) * cell };
-                hangers.turn(from, to, share, hook, pointer);
+                const below = next.map(({ box, index }) => ({
+                    ...box,
+                    y: box.y + box.height,
+                    height: captions.heightOf(idOf(index)),
+                }));
+
+                for (const hung of next) {
+                    hangers.draw(hung, { clearOf: [...covers, ...below, links], pointer });
+
+                    if (!isPassing()) hangers.play(hung.index);
+                }
+            } else if (from === LOOSE || own.length || next.length) {
+                const hook = { x: (at.x + 0.5) * cell, y: at.y * cell };
+                const loose = { carried: { x: moved.x * cell, y: moved.y * cell } };
+                hangers.turn(from === LOOSE ? loose : own, next, share, hook, pointer);
             }
 
+            const settled = share === 1 ? next : [];
             operable = settled.filter(({ index }) => hasKey(index));
-            hangKeys(
-                both.flatMap(({ hung, share: seen }) =>
-                    seen ? hung.flatMap((own) => (hasKey(own.index) ? [{ hung: own, share: seen }] : [])) : [],
-                ),
-            );
+            hangBelow(all);
 
             const pointed = settled.find(({ box }) => pointer && isInside(box, pointer.x, pointer.y));
-
-            if (Math.abs(speed) < TOO_FAST) for (const { index } of settled) hangers.play(index);
-
             const linked = pointed ?? (settled.length === 1 && !operable.length ? settled[0] : undefined);
             spot.style.visibility = linked?.href ? 'visible' : 'hidden';
 
@@ -685,9 +737,6 @@
         };
 
         const burst = { blown: still ? 1 : 0, written: still ? 1 : 0, open: 0 };
-        let burstAt: number | undefined;
-        /** How far the balloon has swollen by itself, from 0 to 1. */
-        let swollen = 0;
         let written: (Scraps & { lines: Box[] }) | undefined;
 
         const breaking = gsap
@@ -718,6 +767,56 @@
             return { x, y, radius: Math.round(radius * 1.1) };
         };
 
+        /**
+         * The page only says when it is time. The balloon bursts a moment after it has come to the stop, or as soon as
+         * the page has passed that height, and whoever flies past does not wait for it.
+         */
+        let burstAt: number | undefined;
+        /** How far the balloon has swollen by itself, from 0 to 1. */
+        let swollen = 0;
+        /** Whether the parachute is what flies here, and how far it has taken over from the balloon, from 0 to 1. */
+        const relay = { isOver: false, share: 0 };
+
+        const letBurst = (seconds: number, isSeen: boolean) => {
+            burstAt = isSeen ? seconds : -Infinity;
+            relay.isOver = true;
+
+            if (isSeen) relay.share = 1;
+
+            if (isSeen) breaking.play();
+            else breaking.progress(1);
+        };
+
+        const cut = () => {
+            cargo?.cut();
+            cutShort = drawn;
+        };
+
+        /** Lets everything that hangs on the balloon follow the stop that the visitor is at. */
+        const goOn = (seconds: number, delta: number) => {
+            const last = burstStop();
+            const stop = stopNow();
+            const isThere = load.goal() === last;
+
+            if (burstAt === undefined) {
+                const waits = isThere && load.now.share === 1 && stop === last;
+                swollen = waits ? Math.min(1, swollen + delta / SWELLS) : 0;
+                const isHigh = currentReading().time >= flight.burst;
+
+                if (swollen === 1 || (isThere && (isHigh || stop > last))) letBurst(seconds, true);
+                else if (stop > last && !isPassing()) letBurst(seconds, false);
+            } else if (!isPassing()) {
+                relay.isOver = stop >= last;
+            }
+
+            relay.share = approach(relay.share, Number(relay.isOver), delta / TURNS);
+            const goal = isPassing() || relay.isOver ? load.goal() : clamp(SENTENCE, last, stop);
+
+            // While it is out of the picture nobody sees what it changes.
+            if (relay.share > RELAY || drawn === undefined) load.set(goal);
+            else load.step(goal, delta, cut);
+        };
+
         const writeProof = () => ({ ...scrapsFor(proof, wholeBalloon(), cell), lines: linesOf(claim) });
 
         /** What the balloon has written, as clearly as the rest of its stop can be seen. */
@@ -725,7 +824,7 @@
             if (!seen || proof.hasAttribute('data-set')) return;
 
             const { lines, top } = (written ??= writeProof());
-            const moved = boxOf(proof).y - top + (still ? 0 : sunkAt(burstStop(), courseAt(view.y)));
+            const moved = boxOf(proof).y - top + (still ? 0 : sunkAt(burstStop()));
 
             const paintAround = (x: number, y: number, color: string) =>
                 lines.some((line) => isInside(line, x * cell, y * cell - moved, -line.height * OVERLAP)) ||
@@ -737,19 +836,14 @@
         };
 
         /** The way up to the burst. The whole of it is `lifted` out of the picture by so many cells. */
-        const climb = (course: number, seconds: number, delta: number, lifted = 0) => {
-            const { y, ...own } = pathNow()(course);
-            const rig = { ...own, y: y - lifted };
+        const climb = (course: number, seconds: number, delta: number, lifted: number) => {
+            const own = rigNow(course);
+            const rig = { ...own, y: own.y - lifted };
             const size = rig.radius * 2 * cell;
             carried.balloon = { x: rig.x * cell - size / 2, y: rig.y * cell - size / 2, width: size, height: size };
-            const over = scrollAt(flight.burst) - coursePlaces()[burstStop()].top;
-            const pushed = clamp01((view.y - coursePlaces()[burstStop()].top) / Math.max(1, over));
-            swollen = course === burstStop() ? Math.min(1, swollen + delta / SWELLS) : 0;
-            const strain = Math.max(pushed, swollen);
-
             // The last breath before it gives way: it swells beyond what the pressure alone would do.
-            const radius = Math.round(rig.radius * (1 + strain ** 2 * 0.1));
-            const shake = strain > 0.55 ? Math.round(Math.sin(seconds * 70) * strain * 1.4) : 0;
+            const radius = Math.round(rig.radius * (1 + swollen ** 2 * 0.1));
+            const shake = swollen > 0.55 ? Math.round(Math.sin(seconds * 70) * swollen * 1.4) : 0;
             // The whole of it drifts by a cell, so that what hangs still hangs in one line.
             const sway = Math.round(Math.sin(seconds * 0.7) * clamp01(course * 3) * 1.2);
             const body = { x: rig.x + pull.x + sway + shake, y: rig.y + pull.y - lead, radius };
@@ -775,13 +869,10 @@
                 pigeons?.draw(paint, cell, seconds, pointer);
             }
 
-            hangBoards(course, knot, { x: towed.x * cell, y: Math.max(towed.y, pull.y - 4) * cell });
-
             // However it is pulled, the load stays below the probe.
-            drawCargo(course, rig, knot, {
-                x: Math.round(sway + towed.x),
-                y: Math.max(towed.y, pull.y - 4) - lead,
-            });
+            const pulled = { x: Math.round(sway + towed.x), y: Math.max(towed.y, pull.y - 4) - lead };
+            hangBoard(rig, knot, pulled, load.goal() === listAt() && !relay.isOver, delta);
+            drawCargo(rig, knot, pulled);
             drawAnyBalloon(body, knot, seconds);
             drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
 
@@ -844,24 +935,15 @@
         };
 
         /** The way down after the burst. The parachute is `sunk` by so many cells. */
-        const fall = (course: number, seconds: number, delta: number, sunk = 0) => {
+        const fall = (course: number, seconds: number, delta: number, sunk: number) => {
             const stops = coursePlaces();
             const began = scrollAt(flight.burst);
             const away = clamp01((view.y - began) / Math.max(1, stops[burstStop() + 1].top - began));
             const whole = wholeBalloon();
 
-            if (burstAt === undefined) {
-                const seen = view.y - began < view.height * 0.8;
-                burstAt = seen ? seconds : -Infinity;
-                swollen = 0;
-
-                if (seen) breaking.timeScale(1).play();
-                else breaking.progress(1);
-            }
-
             const opensAt = whole.y + envelopeDrop(whole.radius) + 14 - CANOPY_LINES;
             // It is out of the way before the words of the next stop form.
-            const drift = smooth(clamp01((away - 0.3) / 0.38));
+            const drift = smooth(clamp01((away - 0.08) / 0.3));
             const ground = bottomOf(field) / cell - WHEAT;
             const finalGround = ground + (view.y - maxScroll()) / cell;
             const last = smooth(clamp01(course - burstStop() - 1));
@@ -876,14 +958,12 @@
 
             const pose = { x: place + aroundAddress({ x: place, y }), y: y + sunk };
 
-            const age = seconds - burstAt;
+            const age = seconds - (burstAt ?? seconds);
             const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;
             const landed = course > burstStop() + 1.2 && pose.y >= landsAt;
 
             if (landed) landedAt ??= seconds;
             else if (pose.y < landsAt - 6) landedAt = undefined;
-
-            drawProof(shownAt(burstStop(), course));
 
             if (age < SHARD_SECONDS) drawShards(fillBehind, shards, whole, age);
 
@@ -907,6 +987,7 @@
             skywriter?.draw(paint, cell, columns, 0, 1);
             const last = coursePlaces().length - 1;
             operable = [];
+            const below: Parameters<typeof hangBelow>[0] = [];
             const ground = bottomOf(field) / cell - WHEAT;
             const launch = Math.round(bottomOf(meadow) / cell) - 15;
 
@@ -937,27 +1018,32 @@
 
                 if (cargo) {
                     const hung = hungAt(cargo, i, { x: 0, y: away * cell });
-                    drawRopes(cargo, knot, hung, [], 0);
-                    drawKeyRopes(cargo, hung, 1);
+                    drawRopes(cargo, { x: knot.x, y: knot.y + PROBE_HEIGHT - 2 }, hooksOf(hung));
 
-                    for (const placed of hung) cargo.draw(placed);
+                    for (const placed of hung) {
+                        if (hung.length === 1) drawKeyRope(cargo, placed);
 
+                        cargo.draw(placed);
+                    }
+
+                    below.push(...hung.map((placed) => ({ hung: placed, shown: 1 })));
                     operable.push(...hung.filter(({ index }) => hasKey(index)));
                 }
 
-                if (el === listStop) hangBoards(i, knot, AT_REST);
+                if (el === listStop) hangBoard({ ...rig, y: body.y }, knot, AT_REST, true, 1);
 
                 drawBalloon(body, knot);
                 drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
             }
 
-            hangKeys(operable.map((hung) => ({ hung, share: 1 })));
+            hangBelow(below);
             written = undefined;
             drawProof(1);
             landedAt = 0;
             drawField({ x: columns * (isWide() ? 0.8 : 0.72), y: 0 }, ground, 0, 0);
         };
 
+        let lastStep = 0;
         let lastSeconds = 0;
         let lastScroll = view.y;
         let speed = 0;
@@ -965,9 +1051,22 @@
         let isBroken = false;
 
         const draw = (seconds: number) => {
+            if (coursePlaces().length < 3) return;
+
             const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
 
+            if (!still) goOn(seconds, Math.min(0.2, seconds - lastStep));
+
+            lastStep = seconds;
+
+            const isChanging =
+                load.now.share < 1 ||
+                relay.share !== Number(relay.isOver) ||
+                board.isMoving() ||
+                shownAt(stopNow()) < 1;
+
             const lively =
+                isChanging ||
                 held ||
                 pull.x ||
                 pull.vx ||
@@ -985,22 +1084,18 @@
 
             const key = `${view.y} ${lively ? seconds : time}`;
 
-            if (key === shown || coursePlaces().length < 3) return;
+            if (key === lastKey) return;
 
             const delta = Math.min(0.1, seconds - lastSeconds);
             const course = courseAt(view.y);
-            const relay = burstAt === undefined ? 0 : course - burstStop() + 1;
-
-            const broken =
-                still || relay > RELAY.parachute.from || currentReading().time >= flight.burst || swollen === 1;
-
+            const broken = still || relay.share > RELAY;
             const now = (view.y - lastScroll) / Math.max(0.008, seconds - lastSeconds);
             speed += (now - speed) * Math.min(1, delta * 9);
             // It runs ahead of the page a little when the visitor scrolls fast, and settles when they stop.
             lead += (clamp(-9, 9, speed * 0.0026) - lead) * Math.min(1, delta * 7);
             lastSeconds = seconds;
             lastScroll = view.y;
-            shown = key;
+            lastKey = key;
             covers = textBoxes();
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             // A phone's letters are few pixels tall, so the finished sentence turns into type there.
@@ -1030,21 +1125,21 @@
 
             isBroken = broken;
 
-            const shareOf = ({ from, to }: { from: number; to: number }) => clamp01((relay - from) / (to - from));
+            // Both halves of the sentence come and go as one, whatever flies beside them.
+            if (burstAt !== undefined) drawProof(shownAt(burstStop()));
 
             if (broken) {
                 spot.style.visibility = 'hidden';
                 operable = [];
-                hangKeys([]);
-                boards.hang(course - boardsStop(), AT_REST, AT_REST);
+                hangBelow([]);
+                board.hang(AT_REST, false, 1);
                 // It sinks away on the way back up, and comes from above on the way on.
-                const away = (1 - shareOf(RELAY.parachute)) ** 2 * OUT.parachute * rows;
-                fall(course, seconds, delta, relay < 1 ? interpolate(-away, away, way.back) : 0);
-            } else if (relay > 0) {
-                breaking.progress(1);
-                climb(burstStop() - 1, seconds, delta, shareOf(RELAY.balloon) ** 2 * OUT.balloon * rows);
+                const away = ((1 - relay.share) / (1 - RELAY)) ** 2 * OUT.parachute * rows;
+                fall(course, seconds, delta, interpolate(-away, away, wayBack()));
             } else {
-                climb(course, seconds, delta);
+                if (relay.share) breaking.progress(1);
+
+                climb(course, seconds, delta, (relay.share / RELAY) ** 2 * OUT.balloon * rows);
             }
 
             carrier.draw(paint, columns, seconds);
@@ -1199,9 +1294,9 @@
 
             /** The pictures of the projects share one size of pixel, except where several of them hang at one stop. */
             const fitting = (index: number, own: Art) => {
-                const load = loads.find(({ indices }) => indices.includes(index));
+                const hung = loadOf(index);
 
-                if (!load || load.isJob || load.indices.length > 1) return own;
+                if (!hung || hung.isJob || hung.indices.length > 1) return own;
 
                 const alike = loads.flatMap(({ indices, isJob }) => (isJob || indices.length > 1 ? [] : indices));
 
@@ -1231,7 +1326,7 @@
             rests.clear();
             document.documentElement.toggleAttribute('data-carried', cargo !== undefined);
             startPreparing();
-            shown = '';
+            lastKey = '';
         };
 
         resize();

@@ -476,22 +476,9 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         .stop[data-job] .stop-text {
             top: var(--job-titles, 30svh);
         }
-    }
 
-    /* A finger flies to one stop at a time, however hard it flicks. The menu flies past them. */
-    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) and (pointer: coarse) and (not (any-pointer: fine)) {
-        html:has([data-hero]):not(.lenis-smooth) {
-            scroll-snap-type: y mandatory;
-        }
-
-        [data-stop] {
-            scroll-snap-align: start;
-            scroll-snap-stop: always;
-        }
-
-        /* As much as one screen of it, or a swipe could end further down in the same stop and change nothing. */
-        .stop {
-            scroll-margin-bottom: calc((1 - var(--screens, 1.1)) * 100svh);
+        .stop-text.all {
+            top: var(--list-titles, 24svh);
         }
     }
 

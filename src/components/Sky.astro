@@ -18,7 +18,7 @@
 
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { courseAt, coursePlaces, grownAt, measureCourse, scrollFor, shownAt, thinnedAt } from '../lib/course';
+    import { courseAt, coursePlaces, grownAt, measureCourse, scrollFor, thinnedAt } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import { fallenBy } from '../lib/loose';
@@ -26,6 +26,7 @@
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { WORDS_EDGE, drawCloud, drawWords, type Word } from '../lib/skyWords';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
+    import { sentenceShown, shownAt } from '../lib/scene';
     import { hangBefore, sunlight } from '../lib/sun';
     import { growTo } from '../lib/tagline';
     import { readView, view } from '../lib/view';
@@ -36,9 +37,6 @@
 
     /** How many of its own font sizes the greeting sinks while it thins out. */
     const SINKS = 0.16;
-
-    /** The stretch of the course in which the sentence sinks out of the picture, where the balloon climbs beside it. */
-    const LEAVES = { from: 1.02, to: 1.55 };
 
     /**
      * On a phone the balloon climbs right through the sentence. Each line makes way for it while it is this far below, as
@@ -139,7 +137,7 @@
         const { clamp, interpolate } = gsap.utils;
         const clamp01 = clamp(0, 1);
         const smooth = gsap.parseEase('sine.inOut');
-        const shareOf = ({ from, to }: typeof LEAVES, at: number) => clamp01((at - from) / (to - from));
+        const shareOf = ({ from, to }: typeof MAKES_WAY, at: number) => clamp01((at - from) / (to - from));
 
         const headings: Heading[] = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
             el,
@@ -227,14 +225,14 @@
         /** How far a line that ends at `bottom` has made way for the balloon. */
         const madeWay = (bottom: number, balloon: Box) => shareOf(MAKES_WAY, (balloon.y - bottom * cell) / view.height);
 
-        /** Each word of the small tagline `grown` of the way to its place in the large one, and on its way out from there. */
-        const spellTagline = (small: Heading, large: Heading, grown: number, course: number): Spelling[] => {
+        /** Each word of the small tagline `grown` of the way to its place in the large one, or `gone` of its way out from there. */
+        const spellTagline = (small: Heading, large: Heading, grown: number, gone: number): Spelling[] => {
             const from = boxOf(small.el);
             const to = boxOf(large.el);
             const right = to.x + Math.max(...large.words.map(({ x, width }) => x + width)) * cell;
             const { balloon } = carried;
             const blocked = balloon && balloon.x < right ? balloon : undefined;
-            const sunk = blocked ? 0 : smooth(shareOf(LEAVES, course)) * rows;
+            const sunk = blocked ? 0 : smooth(gone) * rows;
 
             return large.words.map((word, i) => {
                 const start = small.words[i] ?? word;
@@ -261,7 +259,7 @@
                     y: y + sunk + Math.round(fallen.y * size),
                     turn: fallen.turn,
                     scale,
-                    scatter: Math.max(intro.scatter, blocked ? madeWay(y + size * 1.2, blocked) : 0),
+                    scatter: Math.max(intro.scatter, blocked ? Math.max(gone, madeWay(y + size * 1.2, blocked)) : 0),
                 };
             });
         };
@@ -275,11 +273,10 @@
         /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
         const spelled = (): Spelling[][] => {
             const course = courseAt(view.y);
+            const gone = 1 - sentenceShown();
 
-            if (!still && greeting && tagline && sentence && course < LEAVES.to) {
-                const grown = grownAt(course);
-
-                const words = spellTagline(tagline, sentence, grown, course);
+            if (!still && greeting && tagline && sentence && gone < 1) {
+                const words = spellTagline(tagline, sentence, grownAt(course), gone);
 
                 return [spellGreeting(greeting, words, thinnedAt(course)), words];
             }
@@ -294,7 +291,7 @@
                 // On the flight a heading blows together and apart as a whole, with the text of its stop.
                 if (apex) {
                     const stop = coursePlaces().findIndex(({ el }) => el.contains(heading.el));
-                    const whole = still ? 1 : shownAt(stop, course);
+                    const whole = still ? 1 : shownAt(stop);
 
                     return whole ? [spell(heading, () => LOOSE * (1 - smooth(whole)))] : [];
                 }

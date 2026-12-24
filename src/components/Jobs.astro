@@ -12,20 +12,14 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 
 <section id="experience" data-section="Experience" data-utc="09:06" class="relative scroll-mt-0">
     <Overview />
-    {jobs.map(({ id, company, role, dates, value, result, context, also }) => {
+    {jobs.map(({ id, company, role, dates, value, result, compared, context, also }) => {
         const number = drawings[`../assets/figures/${id}.png`]?.default;
         return (
             <article id={id} data-stop={company} data-job class="stop section-x">
                 <div data-passes data-quiet-sky class="stop-text">
                     <h3 class="stop-title pixel shaded">{company}</h3>
                     <p class="stop-aside pixel shaded">
-                        {role}
-                        <span class="block">
-                            <Dates dates={dates} />
-                        </span>
-                    </p>
-                    <p class="result pixel shaded">
-                        <span class="value">{value}</span> {result}
+                        {role}, <Dates dates={dates} />
                     </p>
                     <div data-deeper class="deeper">
                         <p class="stop-body pixel shaded">{endsTogether(context)}</p>
@@ -40,16 +34,23 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                         </div>
                     )}
                 </div>
-                {number && (
-                    <img
-                        data-cargo-art={id}
-                        src={number.src}
-                        width={number.width}
-                        height={number.height}
-                        alt=""
-                        class="stop-art pixels"
-                    />
-                )}
+                {/* The number is a picture, and what it counts hangs below it. */}
+                <figure class="stop-figure">
+                    {number && (
+                        <img
+                            data-cargo-art={id}
+                            src={number.src}
+                            width={number.width}
+                            height={number.height}
+                            alt=""
+                            class="stop-art pixels"
+                        />
+                    )}
+                    <figcaption data-caption={id} class="caption pixel shaded">
+                        <span class="sr-only">{value} </span>
+                        {[result, compared].filter(Boolean).join(', ')}
+                    </figcaption>
+                </figure>
                 <OperateKey id={id} />
             </article>
         );
@@ -57,21 +58,33 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 </section>
 
 <style>
-    /* The number and what it counts, before anything else about a job */
-    .result {
-        margin-top: calc(8 * var(--dot));
+    .caption {
+        max-width: min(100vw - 2 * var(--gutter), 300 * var(--dot));
+        padding-block: calc(6 * var(--dot)) calc(2 * var(--dot));
+        line-height: calc(16 * var(--dot));
         text-wrap-style: balance;
     }
 
-    .value {
-        color: #ffcf40;
+    @media (orientation: landscape) {
+        .caption {
+            max-width: calc(2 * (28vw - 12 * var(--dot)));
+        }
     }
 
-    @media (orientation: landscape) and (min-height: 30.01rem) {
-        .result {
-            --size: calc(2 * var(--dot));
-            margin-top: calc(10 * var(--dot));
-            line-height: calc(26 * var(--dot));
+    /* src/lib/captions.ts puts it below the number. */
+    @media (scripting: enabled) {
+        .caption {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: 7;
+            text-align: center;
+            pointer-events: none;
+        }
+
+        /* A screen reader reads it wherever the page is. */
+        .caption:not([data-live]) {
+            opacity: 0;
         }
     }
 

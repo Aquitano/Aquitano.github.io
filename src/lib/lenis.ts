@@ -1,63 +1,18 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import { courseAt, isBeside, scrollFor } from './course';
 import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
 import { readView, view } from './view';
 
 const { clamp, mapRange, pipe } = gsap.utils;
 
 /** Long jumps take longer, so the flight in between stays visible, but never so long that a visitor waits for it. */
-const jumpSeconds = pipe(mapRange(0, 9000, 0.9, 2.8), clamp(0.9, 2.8));
-
-/** Back up everybody has seen that flight, and wants to be there. */
-const returnSeconds = pipe(mapRange(0, 9000, 0.7, 1.4), clamp(0.7, 1.4));
+const jumpSeconds = pipe(mapRange(0, 9000, 0.8, 2), clamp(0.8, 2));
 
 const jumpEase = gsap.parseEase('power2.inOut');
-
-const glideEase = gsap.parseEase('sine.inOut');
-
-/**
- * How far the wheel can get ahead of the flight on the way on and on the way back, in screens. Lenis covers about six
- * times what is left in a second, so this limits the speed as well, and the page comes to rest soon after the wheel does.
- */
-const LEAD = { on: 0.28, back: 0.42 };
-
-/** How long the wheel has to be still before the page flies on to a stop, in seconds. */
-const STILL = 0.14;
-
-/** How long a flight over a whole screen takes when nobody scrolls any more, in seconds. */
-const GLIDE = { on: 1.1, back: 0.8 };
 
 let lenis: Lenis | null = null;
 
 const jumpDestinations = new WeakMap<object, number>();
-
-/** The stop that the page has last come to rest at. */
-let restsAt = 0;
-
-/**
- * A picture between two stops is only half turned, so the page does not rest there. It flies on to the stop that it was
- * on its way to. At a new stop it goes to the middle of the room there is for reading, where nothing moves, so that a
- * nudge up and a nudge down both stay there.
- */
-function reachStop() {
-    if (!lenis) return;
-
-    const course = courseAt(lenis.targetScroll);
-    const isBack = lenis.direction < 0;
-    const stop = isBack ? Math.floor(course) : Math.ceil(course);
-    const hasArrived = stop === course;
-
-    if (hasArrived && (stop === restsAt || !isBeside(stop, lenis.targetScroll))) return;
-
-    restsAt = stop;
-    const top = scrollFor(stop);
-    const screens = Math.abs(top - lenis.animatedScroll) / view.height;
-    const duration = Math.max(0.5, screens * (isBack ? GLIDE.back : GLIDE.on));
-    lenis.scrollTo(top, { duration, easing: glideEase });
-}
-
-const reachStopSoon = gsap.delayedCall(STILL, reachStop).pause();
 
 /**
  * Starts Lenis and drives it from the GSAP ticker so smooth scroll and
@@ -67,26 +22,7 @@ const reachStopSoon = gsap.delayedCall(STILL, reachStop).pause();
 export function initSmoothScroll() {
     if (lenis || prefersReducedMotion()) return;
 
-    const isFlight = document.querySelector('[data-hero]') !== null;
-
-    const instance = new Lenis({
-        autoRaf: false,
-        virtualScroll: (data) => {
-            const { event, deltaY } = data;
-
-            if (!isFlight || event.type !== 'wheel' || event.ctrlKey || !deltaY) return true;
-
-            reachStopSoon.restart(true);
-            const lead = (deltaY < 0 ? LEAD.back : LEAD.on) * view.height;
-            const ahead = instance.targetScroll - instance.animatedScroll;
-            data.deltaY = clamp(-lead - ahead, lead - ahead, deltaY);
-
-            // Without a distance Lenis leaves the event to the browser, which would jump.
-            if (!data.deltaY) event.preventDefault();
-
-            return data.deltaY !== 0;
-        },
-    });
+    const instance = new Lenis({ autoRaf: false });
 
     instance.on('scroll', () => ScrollTrigger.update());
 
@@ -104,13 +40,6 @@ export function initSmoothScroll() {
     );
 
     lenis = instance;
-
-    // Keys, the scroll bar and fingers scroll without Lenis.
-    if (isFlight) {
-        window.addEventListener('scrollend', () => {
-            if (instance.isScrolling !== 'smooth') reachStop();
-        });
-    }
 
     document.addEventListener('click', followAnchor);
 }
@@ -150,22 +79,28 @@ export function targetScrollY() {
     return lenis.isScrolling && destination !== undefined ? destination : lenis.targetScroll;
 }
 
+/** Where the page comes to rest if nobody does anything more. Only what Lenis moves says so before it is there. */
+export const headsFor = () => (lenis?.isScrolling === 'smooth' ? targetScrollY() : view.y);
+
 /**
  * Scrolls via Lenis when it is running, otherwise falls back to the native API
  * so reduced-motion and no-JS paths behave as before.
  */
 export function scrollToTarget(target: number | HTMLElement, { immediate = false } = {}) {
     if (lenis) {
-        reachStopSoon.pause();
         const userData = {};
 
-        if (!(target instanceof HTMLElement)) {
-            jumpDestinations.set(userData, Math.max(0, Math.min(target, lenis.limit)));
-        }
+        const top =
+            target instanceof HTMLElement
+                ? target.getBoundingClientRect().top +
+                  window.scrollY -
+                  (parseFloat(getComputedStyle(target).scrollMarginTop) || 0)
+                : target;
 
-        const top = target instanceof HTMLElement ? target.getBoundingClientRect().top : target - window.scrollY;
-        const duration = (top < 0 ? returnSeconds : jumpSeconds)(Math.abs(top));
-        lenis.scrollTo(target, { immediate, duration, easing: jumpEase, userData });
+        const destination = clamp(0, lenis.limit, top);
+        const duration = jumpSeconds(Math.abs(destination - window.scrollY));
+        jumpDestinations.set(userData, destination);
+        lenis.scrollTo(destination, { immediate, duration, easing: jumpEase, userData });
 
         return;
     }

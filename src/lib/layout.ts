@@ -48,9 +48,11 @@ const measure = (): Stage => {
     const floor = screen - (signHeight ? signHeight + 4 * cell : 0) - GAP.sign * dot;
     const texts = [...document.querySelectorAll<HTMLElement>('.stop-text')];
     const list = texts.find((text) => text.matches('.shared'));
+    const all = texts.find((text) => text.matches('.all'));
+    const single = texts.filter((text) => text !== list && text !== all);
 
     const [jobs, projects] = [true, false].map((isJob) =>
-        texts.filter((text) => text !== list && (text.closest('[data-job]') !== null) === isJob),
+        single.filter((text) => (text.closest('[data-job]') !== null) === isJob),
     );
 
     const longestOf = (group: HTMLElement[], measured: (text: HTMLElement) => number = heightOf) =>
@@ -59,7 +61,7 @@ const measure = (): Stage => {
     const titlesFor = (height: number) =>
         isWide() ? header + Math.max(GAP.sign * dot, (floor - header - height) * LIES) : floor - height;
 
-    let titles = titlesFor(longestOf(isWide() ? texts.filter((text) => text !== list) : projects));
+    let titles = titlesFor(longestOf(isWide() ? single : projects));
     const jobTitles = isWide() ? titles : titlesFor(longestOf(jobs, signHeight ? heightAbove : heightOf));
 
     for (const brief of list ? BRIEF : []) {
@@ -77,6 +79,7 @@ const measure = (): Stage => {
 
     root.style.setProperty('--titles', `${Math.round(titles)}px`);
     root.style.setProperty('--job-titles', `${Math.round(jobTitles)}px`);
+    root.style.setProperty('--list-titles', `${Math.round(titlesFor(heightOf(all ?? null)))}px`);
     const floorAbove = (top: number) => (isWide() ? floor : Math.round(top) - GAP.title * dot);
 
     return { middle: (header + floor) / 2, floors: { job: floorAbove(jobTitles), project: floorAbove(titles) } };

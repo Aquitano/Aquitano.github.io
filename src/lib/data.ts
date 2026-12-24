@@ -35,12 +35,14 @@ export const tagline = `${taglineHalves.claim} ${taglineHalves.proof}`;
 /** The end of the second half, which does what it says. */
 export const breaks = 'break.';
 
-/** What stands around the boards that show all jobs at once. */
-export const overview = {
-    heading: "Where I've worked",
-    student: 'I study computer science in Passau, Germany.',
+/** What the board above the list of all jobs says. */
+export const allJobs = "Where I've worked";
+
+/** Who is behind all of it, which stands beside the cloud at home. */
+export const facts = {
     technologies:
         'Java, Quarkus, Jakarta Batch, ActiveMQ, Docker, Cloudflare Workers, Prometheus, Grafana, NixOS, Ansible',
+    student: 'I study computer science in Passau, Germany.',
     languages: 'German, native · English, C1',
 };
 
@@ -51,8 +53,9 @@ export type Job = {
     dates: string;
     /** The one measured number, which the balloon carries past, drawn from as many pixels as it counts. */
     value: string;
-    /** What the number counts. The two are read as one sentence. */
+    /** What the number counts. The two are read as one sentence, and `compared` ends it where there is room. */
     result: string;
+    compared?: string;
     context: string;
     /** What else came out of it, one step deeper. */
     also?: string;
@@ -65,7 +68,8 @@ export const jobs: Job[] = [
         role: 'Software engineering intern',
         dates: 'Jul to Sep 2026',
         value: '77%',
-        result: 'of events kept in outage tests, previously 51%',
+        result: 'of events kept in outage tests',
+        compared: 'previously 51%',
         context:
             'I added compaction to an analytics pipeline that handles 100 million events a second. It combines event summaries when downstream systems fail.',
         also: "I built Docker tests that force pipeline failures and wrote what became my team's standard Cloudflare Workers integration.",
@@ -87,7 +91,8 @@ export const jobs: Job[] = [
         role: 'Software engineering intern',
         dates: 'Aug to Sep 2025',
         value: '150 ms',
-        result: 'to first response in production, down by half',
+        result: 'to first response in production',
+        compared: 'down by half',
         context:
             'I used JMS to queue noncritical provider calls in ActiveMQ. About 95% of requests got a response within that time.',
         also: "I tracked each provider's performance with Prometheus and Grafana in a system handling 1.5 million events a day.",
@@ -103,6 +108,13 @@ export const jobs: Job[] = [
             'I wrote a Java tool that exports SAP Sales Cloud records to Excel and checks every bulk edit before it is applied.',
     },
 ];
+
+/** From the first year in the dates of a job to the last. */
+export const yearsOf = (dates: string) => {
+    const years = dates.match(/\d{4}/g) ?? [];
+
+    return [...new Set([years.at(0), years.at(-1)])].join(' to ');
+};
 
 /** What the switch between the two texts of a job says. */
 export const deeper = { more: 'More', back: 'Back' };

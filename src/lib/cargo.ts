@@ -111,6 +111,15 @@ type Corner = { left: number; top: number; size: number };
 
 const placeIn = ({ left, top, size }: Corner, { x, y }: Point): Point => ({ x: left + x * size, y: top + y * size });
 
+/** Where a block is with its picture in one of these corners. A loose one is where it says. */
+const placeWith =
+    (corners: Map<number, Corner>) =>
+    ({ index, pixel }: Block) => {
+        const corner = corners.get(index);
+
+        return corner ? placeIn(corner, pixel) : pixel;
+    };
+
 const secondsNow = () => performance.now() / 1000;
 
 /** What is left between two blocks of a size. */
@@ -145,6 +154,11 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
 
     /** The ways of all blocks between two sets of pictures. */
     const ways = new Map<string, Way[]>();
+
+    /** Every block as it was last drawn on its way, and the ones that a change has begun with. */
+    const inAir: { x: number; y: number; side: number; color: string }[] = [];
+    let loose: Block[] | undefined;
+    let looseWays: Way[] | undefined;
     let scale = 1;
 
     const resize = () => {
@@ -153,6 +167,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         canvas.height = Math.round(canvas.clientHeight * scale);
         ways.clear();
         prints.clear();
+        looseWays = undefined;
     };
 
     /** The largest whole number of screen pixels that is not above a size. */
@@ -264,13 +279,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
     const waysBetween = (from: Placed[], to: Placed[], corners: Map<number, Corner>) => {
         const key = [from, to].map((side) => side.map(({ index }) => index).join()).join(' ');
 
-        const known =
-            ways.get(key) ??
-            pairUp(blocksOf(from), blocksOf(to), ({ index, pixel }) => {
-                const corner = corners.get(index);
-
-                return corner ? placeIn(corner, pixel) : pixel;
-            });
+        const known = ways.get(key) ?? pairUp(blocksOf(from), blocksOf(to), placeWith(corners));
 
         ways.set(key, known);
 
@@ -291,12 +300,19 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
             if (isActing(index)) drawAlive(index, corner, surroundings);
             else drawAtRest(index, corner, surroundings.pointer);
         },
+        /** Takes the blocks as they are in the middle of a change. The next one begins with them. */
+        cut: () => {
+            loose = inAir.map(({ x, y, side, color }) => ({ index: -1, pixel: { x, y, color }, side }));
+            looseWays = undefined;
+        },
         /**
          * Draws what is between two sets of pictures when `share` of the change is over. With nothing on one side all
-         * blocks come out of `hook`, where the rope ends, or go in there.
+         * blocks come out of `hook`, where the rope ends, or go in there. A change that has cut another one short begins
+         * with loose blocks, which have been `carried` along with the rope since then.
          */
-        turn: (from: Placed[], to: Placed[], share: number, hook: Point, pointer?: Point) => {
-            const placed = [...from, ...to];
+        turn: (from: Placed[] | { carried: Point }, to: Placed[], share: number, hook: Point, pointer?: Point) => {
+            const carried = 'carried' in from ? from.carried : undefined;
+            const placed = 'carried' in from ? to : [...from, ...to];
             const corners = cornersOf(placed);
 
             // Somebody can scroll on while a picture still plays. It turns into the next one from wherever it is.
@@ -311,6 +327,14 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
             ];
 
             const find = (block: Block | undefined, spot: typeof own) => {
+                if (carried && block?.side) {
+                    spot.x = block.pixel.x + carried.x;
+                    spot.y = block.pixel.y + carried.y;
+                    spot.side = block.side;
+
+                    return;
+                }
+
                 const corner = block && corners.get(block.index);
                 const seen = block && (alive.get(block.index)?.(block.pixel).at(0) ?? block.pixel);
                 spot.x = corner && seen ? corner.left + seen.x * corner.size : hook.x;
@@ -319,9 +343,15 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
             };
 
             let color = '';
+            let count = 0;
 
-            for (const { from: start, to: end, lag, colors } of waysBetween(from, to, corners)) {
-                const moved = movedAt(share, lag);
+            const all =
+                'carried' in from
+                    ? (looseWays ??= pairUp(loose ?? [], blocksOf(to), placeWith(corners)))
+                    : waysBetween(from, to, corners);
+
+            for (const { from: start, to: end, lag, colors } of all) {
+                const moved = movedAt(share, lag, carried !== undefined);
                 find(start, own);
                 find(end, next);
                 const x = snap(own.x + (next.x - own.x) * moved);
@@ -334,7 +364,14 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
                 if (seen !== color) ctx.fillStyle = color = seen;
 
                 ctx.fillRect(x, y, side, side);
+                const flying = (inAir[count++] ??= { x, y, side, color: shade });
+                flying.x = x;
+                flying.y = y;
+                flying.side = side;
+                flying.color = shade;
             }
+
+            inAir.length = count;
         },
         /** Works out ahead of time what the first frame of a change would otherwise have to wait for. */
         prepare: (from: Placed[], to: Placed[]) => {

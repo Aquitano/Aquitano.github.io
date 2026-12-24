@@ -4,8 +4,8 @@ import { boxOf, type Box } from './places';
 
 type Point = { x: number; y: number };
 
-/** Where a picture is right now, the column of the rope that holds it, and how much of its key can be seen. */
-type Hangs = { box: Box; rope: { x: number }; shown: number };
+/** Where a picture is right now, the column of the rope that holds it, and how far below it its key is and how clear. */
+type Hangs = { box: Box; rope: { x: number }; below: number; shown: number };
 
 type Does = (id: string, at?: Point) => void;
 
@@ -105,14 +105,14 @@ export function createKeys(does: Does, sweeps: (id: string) => boolean) {
 
     return {
         ids: keys.map(({ id }) => id),
-        /** The room that a key and its piece of rope take below a picture, in CSS pixels. */
-        roomFor: (id: string, rope: number) => {
+        /** How tall a key is, in CSS pixels. */
+        heightOf: (id: string) => {
             const key = keys.find((entry) => entry.id === id)?.key;
 
-            return rope + (key ? boxOf(key).height : 0);
+            return key ? boxOf(key).height : 0;
         },
         /** Hangs each key where its picture is, and takes away those of all others. */
-        hang: (all: Map<string, Hangs>, rope: number, isBusy: (id: string) => boolean) => {
+        hang: (all: Map<string, Hangs>, isBusy: (id: string) => boolean) => {
             for (const { el, id, key } of keys) {
                 const hangs = all.get(id);
                 const wasBusy = el.hasAttribute('data-busy');
@@ -128,7 +128,7 @@ export function createKeys(does: Does, sweeps: (id: string) => boolean) {
                 places.set(id, hangs);
                 el.style.opacity = hangs.shown < 1 ? hangs.shown.toFixed(3) : '';
                 el.style.width = `${box.width}px`;
-                el.style.height = `${box.height + rope + boxOf(key).height}px`;
+                el.style.height = `${box.height + hangs.below + boxOf(key).height}px`;
                 el.style.transform = `translate(${Math.round(box.x)}px, ${Math.round(box.y)}px)`;
                 key.style.setProperty('--hangs', `${hangs.rope.x - box.x}px`);
             }

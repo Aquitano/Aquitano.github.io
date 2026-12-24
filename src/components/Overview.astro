@@ -1,290 +1,132 @@
 ---
-import Dates from './Dates.astro';
-import { jobs, overview } from '../lib/data';
-
-const { heading, student, technologies, languages } = overview;
+import { allJobs, jobs, yearsOf } from '../lib/data';
 ---
 
-{/* All jobs at once, each on a board that points to its stop. The boards hang from the balloon. */}
-<article id="jobs" data-stop="Jobs" class="stop">
-    <div class="stage">
-        <div data-passes class="intro">
-            <h2 data-sky-words class="heading display">
-                {heading}
-            </h2>
-            <p data-quiet-sky class="pixel shaded">
-                {student}
-            </p>
-        </div>
-        <ol data-boards class="boards">
-            {jobs.map(({ id, company, dates, value, result }) => (
-                <li>
-                    <a href={`#${id}`} class="board">
-                        <span class="line">
-                            <span class="pixel large">{company}</span>{' '}
-                            <span class="pixel dates">
-                                <Dates dates={dates} />
-                            </span>
-                        </span>{' '}
-                        <span class="line">
-                            <span class="pixel large value">{value}</span> <span class="pixel result">{result}</span>
-                        </span>
-                    </a>
-                </li>
-            ))}
-        </ol>
-        <div data-passes data-quiet-sky class="facts pixel shaded">
-            <p>{technologies}</p>
-            <p>{languages}</p>
-        </div>
-    </div>
+{/* All jobs at once, in the type of the stops they lead to. The balloon only carries what the list is called. */}
+<article id="jobs" data-stop="Jobs" class="stop section-x">
+    <h2 data-board class="hangs">
+        <span class="board pixel">{allJobs}</span>
+    </h2>
+    <ol data-passes data-quiet-sky class="stop-text all">
+        {jobs.map(({ id, company, dates, value, result }) => (
+            <li>
+                <a href={`#${id}`} class="job">
+                    <span class="line">
+                        <span class="pixel shaded name">{company}</span>{' '}
+                        <span class="pixel shaded years">{yearsOf(dates)}</span>
+                    </span>{' '}
+                    <span class="pixel shaded counts">
+                        {value} {result}
+                    </span>
+                </a>
+            </li>
+        ))}
+    </ol>
 </article>
 
 <style>
-    /* `--train` is the room for the balloon and its rope above the boards, which src/lib/boards.ts works out. `--takes` is
-       what everything takes at least, and the rest of the height goes between things. */
-    .stage {
-        --boards: calc(100vw - 2 * var(--edge));
-        --edge: calc(4 * var(--dot));
-        --takes: 516;
-        --free: calc(100svh - var(--takes) * var(--dot));
-        --gap: clamp(3 * var(--dot), var(--free) / 5, 6 * var(--dot));
-        --pad: calc(2 * var(--dot));
-        position: absolute;
-        inset: calc(var(--header) + clamp(1 * var(--dot), var(--free) / 3, 48 * var(--dot))) var(--edge) auto;
-        z-index: 10;
+    .all {
         display: grid;
-        justify-items: center;
-        pointer-events: none;
+        gap: calc(16 * var(--dot));
+        width: var(--column);
     }
 
-    .stage > * {
-        pointer-events: auto;
+    /* A phone on its side */
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .all {
+            gap: calc(5 * var(--dot));
+            width: 54vw;
+        }
+
+        /* It has the room below the board for itself. */
+        li:last-child .counts {
+            white-space: nowrap;
+        }
     }
 
-    .intro,
-    .facts {
-        width: calc(100% - 2 * (var(--gutter) - var(--edge)) + 10 * var(--dot));
-        margin-right: calc(-10 * var(--dot));
-        line-height: calc(16 * var(--dot));
-    }
-
-    .intro p {
-        line-height: inherit;
-    }
-
-    .heading {
-        font-size: calc((100vw - 2 * var(--gutter)) / 9);
-        letter-spacing: -0.02em;
-        white-space: nowrap;
-    }
-
-    .boards {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--gap);
-        width: min(var(--boards), 360 * var(--dot));
-        margin-top: var(--train, 0px);
-        z-index: 1;
-    }
-
-    /* The wood of the signs, in two planks */
-    .board {
-        --edges: calc(3 * var(--cell));
-        position: relative;
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        padding: var(--pad) calc(2 * var(--dot));
-        border: var(--edges) solid transparent;
-        border-image: url('../assets/pixel/sign-plain.svg') 3 fill / var(--edges);
-        color: #2c1c08;
-        filter: brightness(var(--lit, 1)) drop-shadow(calc(-1 * var(--cell)) var(--cell) 0 rgb(8 14 60 / 0.4));
-        translate: calc(var(--points, 0) * var(--cell)) 0;
+    .job {
+        display: block;
+        width: fit-content;
     }
 
     .line {
         display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0 calc(6 * var(--dot));
+        align-items: baseline;
+        gap: calc(8 * var(--dot));
     }
 
-    .line:last-child {
-        justify-content: start;
-        min-height: calc(28 * var(--dot));
-    }
-
-    .board .pixel {
-        line-height: calc(14 * var(--dot));
-    }
-
-    .board .large {
+    .name {
         --size: calc(2 * var(--dot));
-        flex: none;
-        line-height: calc(22 * var(--dot));
+        --up: 0;
+        position: relative;
+        top: calc(-1 * var(--up) * var(--size) / 2);
+        line-height: calc(14 * var(--size));
     }
 
-    .dates {
-        color: #6b4413;
-        text-align: right;
-    }
-
-    .value {
-        min-width: calc(54 * var(--dot));
-        color: #9c2a10;
-    }
-
-    .result {
-        text-wrap-style: balance;
-    }
-
-    .facts {
-        margin-top: calc(10 * var(--dot));
+    .years {
         color: var(--muted);
     }
 
-    .facts p + p {
-        margin-top: calc(4 * var(--dot));
+    .counts {
+        display: block;
+        line-height: calc(16 * var(--dot));
+        text-wrap-style: balance;
     }
 
+    /* The name of a job gets up like every other link, and what stands below it stays. */
     @media (hover: hover) and (pointer: fine) {
-        .board:hover {
-            --lit: 1.1;
-            --points: 2;
+        .job:hover .name {
+            --up: 1;
+            text-decoration: underline;
+            text-decoration-thickness: calc(var(--size) / 2);
+            text-underline-offset: calc(1.5 * var(--size));
         }
     }
 
-    .board:active {
-        translate: calc(-1 * var(--cell)) var(--cell);
+    .job:active .name {
+        --up: -1;
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-        .board:not(:active) {
-            transition: translate 120ms steps(2);
-        }
+    /* The wood of the signs */
+    .board {
+        --edges: calc(3 * var(--cell));
+        display: block;
+        width: fit-content;
+        padding: 0 calc(3 * var(--dot));
+        border: var(--edges) solid transparent;
+        border-image: url('../assets/pixel/sign-plain.svg') 3 fill / var(--edges);
+        color: #2c1c08;
+        line-height: calc(12 * var(--size));
+        white-space: nowrap;
+        filter: drop-shadow(calc(-1 * var(--cell)) var(--cell) 0 rgb(8 14 60 / 0.4));
     }
 
-    /* Beside the balloon's line there is room for the words, which end where the boards end. */
-    @media (orientation: landscape) {
-        .stage {
-            --edge: calc(12 * var(--dot));
-            /* The balloon's line, which is `--axis`, in a length */
-            --line: 72vw;
-            --boards: calc(2 * (100vw - var(--line) - var(--edge)));
-            --train-top: calc(var(--header) + var(--train, 0px));
-            --takes: 252;
-            --free: calc(100svh - var(--train-top) - var(--takes) * var(--dot));
-            --gap: clamp(3 * var(--dot), var(--free) / 5, 12 * var(--dot));
-            --pad: clamp(1 * var(--dot), var(--free) / 20, 4 * var(--dot));
-            --width: min(var(--boards), 360 * var(--dot));
-            --words: calc(var(--line) - var(--width) / 2 - var(--gutter) - 16 * var(--dot));
-            inset: var(--train-top) auto auto var(--gutter);
-            grid-template: 'intro boards' 1fr 'facts boards' auto / var(--words) var(--width);
-            column-gap: calc(16 * var(--dot));
-            justify-items: start;
-        }
-
-        .intro {
-            grid-area: intro;
-            width: auto;
-            margin: 0;
-        }
-
-        .facts {
-            grid-area: facts;
-            width: auto;
-            margin: 0;
-        }
-
-        .boards {
-            grid-area: boards;
-            width: 100%;
-            margin: 0;
-        }
-
-        .heading {
-            width: min-content;
-            margin-left: -0.03em;
-            font-size: calc(var(--words) / 5.1);
-            line-height: 0.95;
-            white-space: wrap;
-        }
-
-        .heading + p {
-            margin-top: calc(12 * var(--dot));
-        }
-
+    @media (orientation: landscape) and (min-height: 30.01rem), (min-width: 40rem) and (min-height: 30.01rem) {
         .board {
-            padding-inline: calc(5 * var(--dot));
-        }
-
-        .value {
-            min-width: calc(80 * var(--dot));
+            --size: calc(2 * var(--dot));
         }
     }
 
-    @media (orientation: portrait) and (max-height: 42rem) {
-        .stage {
-            --pad: var(--dot);
-        }
-
-        .facts {
-            margin-top: calc(6 * var(--dot));
-            line-height: calc(14 * var(--dot));
-        }
-
-        .board .large {
-            --size: calc(1.5 * var(--dot));
-            line-height: calc(17 * var(--dot));
-        }
-    }
-
-    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        .stage {
+    @media (scripting: enabled) {
+        .hangs {
             position: fixed;
+            top: 0;
+            left: 0;
+            /* In front of the caption and the key that it falls past */
+            z-index: 11;
         }
 
-        /* Out of sight until the balloon brings them, but in reach of the keyboard */
-        .boards:not([data-hung]) {
+        .hangs:not([data-live]) {
             opacity: 0;
             pointer-events: none;
         }
     }
 
-    /* A phone held sideways has room for small type only. */
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .board .large {
-            --size: var(--dot);
-            line-height: calc(14 * var(--dot));
-        }
-
-        .heading {
-            font-size: min(var(--words) / 5.1, 13svh);
-        }
-
-        .heading + p {
-            margin-top: calc(6 * var(--dot));
-        }
-
-        .line:last-child {
-            min-height: 0;
-        }
-
-        .value {
-            min-width: 0;
-        }
-    }
-
     @media (scripting: none) {
-        .stage {
-            position: static;
-            margin-left: var(--edge);
-        }
-
-        @media (orientation: landscape) {
-            .stage {
-                margin-left: var(--gutter);
-            }
+        .stop {
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
         }
     }
 </style>
