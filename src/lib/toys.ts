@@ -31,6 +31,8 @@ const clamp01 = gsap.utils.clamp(0, 1);
 type Toy = {
     stand: HTMLElement;
     operate: HTMLElement | null;
+    /** The value of a slider whose picture is at rest. */
+    rests: string | null;
     canvas: HTMLCanvasElement;
     picture: Picture;
     frame: Frame;
@@ -142,7 +144,8 @@ const setUp = async (root: HTMLElement): Promise<Toy | undefined> => {
     if (!picture) return undefined;
 
     const frame = { x: 0, top: 0, width: 0, height: 0 };
-    const toy: Toy = { stand, operate, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
+    const rests = operate?.getAttribute('aria-valuenow') ?? null;
+    const toy: Toy = { stand, operate, rests, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
 
     new ResizeObserver(([{ contentRect }]) => {
         const { width, height } = contentRect;
@@ -194,7 +197,7 @@ export function setUpToys() {
 
     gsap.ticker.add((seconds) => {
         for (const toy of toys) {
-            const { picture, operate, frame, pointer, stir } = toy;
+            const { picture, operate, rests, frame, pointer, stir } = toy;
 
             if (!toy.isSeen || !frame.width) continue;
 
@@ -204,6 +207,11 @@ export function setUpToys() {
 
             if (operate && operate.hasAttribute('data-busy') !== isBusy) {
                 operate.toggleAttribute('data-busy', isBusy);
+
+                if (!isBusy && rests) {
+                    operate.setAttribute('aria-valuenow', rests);
+                    operate.removeAttribute('aria-valuetext');
+                }
 
                 if (status) status.textContent = isBusy ? '' : (operate.dataset.ends ?? '');
             }
