@@ -133,6 +133,9 @@ const QUIET_BOXES = 4;
 /** How many headings the clouds can spell at once. */
 const BLOCKS = 3;
 
+/** The clouds far away are so soft that one value for as many cells along each side is enough to draw them from. */
+const CLOUD_CELLS = 3;
+
 /** How many words a cloud can keep off while it comes apart. */
 const KEPT = 16;
 
@@ -181,6 +184,7 @@ precision highp float;
 
 #define QUIET_BOXES ${QUIET_BOXES}
 #define BLOCKS ${BLOCKS}
+#define CLOUD_CELLS ${CLOUD_CELLS}
 
 uniform vec2 uCells;
 uniform float uTime;
@@ -368,35 +372,17 @@ void main() {
     color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + uMarked) * 0.5);
 }`;
 
-const fragment = /* glsl */ `${common}
-uniform vec3 uRamp[16];
-uniform vec2 uGradient;
+/**
+ * The clouds far away, in fewer texels than there are cells: how far each one is inside of an edge (red), how light it is
+ * there (green), and the noise of the high bands (blue).
+ */
+const cloudFragment = /* glsl */ `${common}
 uniform float uCover;
 uniform float uWisps;
-uniform float uStars;
 uniform float uRise;
-uniform float uHorizon;
-uniform sampler2D uWords;
-uniform float uNight;
-uniform float uDusk;
 uniform vec4 uSun;
-// The radius of its disk, how much of that shows, and how far it has turned red behind the words
-uniform vec3 uDisk;
-uniform vec3 uMoon;
 uniform vec4 uBlocks[BLOCKS];
 uniform float uHolds[BLOCKS];
-// The words closest to the sun
-uniform vec4 uVeils[${VEILS}];
-
-vec4 words(vec2 cell) {
-    return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
-}
-
-// How much cloud there is at least a few cells to every side.
-float depth(vec2 cell, float reach) {
-    float across = min(words(cell + vec2(reach, 0.0)).r, words(cell - vec2(reach, 0.0)).r);
-    return min(across, min(words(cell + vec2(0.0, reach)).r, words(cell - vec2(0.0, reach)).r));
-}
 
 // A distance to a box without the straight sides of the box.
 float frayed(float off, float fray) {
@@ -413,6 +399,67 @@ float besideWords(vec2 cell, float fray) {
     return beside;
 }
 
+float cumulus(vec2 cell) {
+    vec2 p = vec2(cell.x * 0.011 - uTime * 0.006, (cell.y - uRise) * 0.021);
+    return fbm(p + fbm(p * 1.7) * 0.35);
+}
+
+void main() {
+    vec2 cell = vec2(gl_FragCoord.x, uCells.y / float(CLOUD_CELLS) - gl_FragCoord.y) * float(CLOUD_CELLS);
+    float clear = fromText(cell);
+    color = vec4(0.0);
+
+    if (uWisps > 0.0) {
+        // Bands of high cloud, which sink past while the balloon climbs through them.
+        vec2 p = vec2(cell.x * 0.0052 - uTime * 0.004, (cell.y - uRise * 0.8) * 0.034 + cell.x * 0.003);
+        // Towards a text less and less of each one is left, so that they end in their own shape.
+        color.b = fbm(p + fbm(p * 2.0) * 0.6) - 0.3 * (1.0 - smoothstep(0.0, 74.0, clear));
+    }
+
+    if (uCover > 0.0) {
+        float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, cell.y / uCells.y) * step(uCover, 0.5);
+        // The noise is turned, or its own squares would show.
+        float fray = (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0;
+        // Towards a text less and less of each one is left, so that they end in their own shape.
+        edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(clear, fray)));
+        edge += 0.5 * besideWords(cell, fray);
+        // Clouds thin out before they reach the header's text.
+        edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
+        float here = cumulus(cell);
+        vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(distance(cell, uSun.xy), 1.0), uSun.z);
+        float lit = here - cumulus(cell + toSun * 8.6);
+        color.rg = vec2((here - edge + 0.1) / 0.3, (2.2 + lit * 16.0) / 3.6);
+    }
+}`;
+
+const fragment = /* glsl */ `${common}
+uniform vec3 uRamp[16];
+uniform vec2 uGradient;
+uniform float uWisps;
+uniform float uStars;
+uniform float uRise;
+uniform float uHorizon;
+uniform sampler2D uWords;
+uniform sampler2D uClouds;
+uniform float uNight;
+uniform float uDusk;
+uniform vec4 uSun;
+// The radius of its disk, how much of that shows, and how far it has turned red behind the words
+uniform vec3 uDisk;
+uniform vec3 uMoon;
+// The words closest to the sun
+uniform vec4 uVeils[${VEILS}];
+
+vec4 words(vec2 cell) {
+    return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
+}
+
+// How much cloud there is at least a few cells to every side.
+float depth(vec2 cell, float reach) {
+    float across = min(words(cell + vec2(reach, 0.0)).r, words(cell - vec2(reach, 0.0)).r);
+    return min(across, min(words(cell + vec2(0.0, reach)).r, words(cell - vec2(0.0, reach)).r));
+}
+
 // How red a sun that reaches behind the words is here: all of it between them, and less and less further away.
 float redness(vec2 cell) {
     float off = 1000.0;
@@ -425,18 +472,14 @@ float redness(vec2 cell) {
 
 // How much of the last stretch towards the sun is behind letters. Every cell looks at another part of the disk, which
 // makes the edges of the shadows soft.
-float shadow(vec2 cell, vec2 toSun, float away) {
+float shadow(vec2 cell, float away) {
+    vec2 toSun = (uSun.xy - cell) / max(away, 1.0);
     vec2 aside = vec2(-toSun.y, toSun.x) * (bayer(cell.yx + 3.0) - 0.5) * uCells.x * 0.025;
     vec2 ray = (uSun.xy + aside - cell) * min(1.0, 84.0 / max(away, 1.0));
     float start = bayer(cell);
     float sum = 0.0;
     for (int i = 0; i < 12; i++) sum += words(cell + ray * (float(i) + start) / 12.0).r;
     return sum / 12.0;
-}
-
-float cumulus(vec2 cell) {
-    vec2 p = vec2(cell.x * 0.011 - uTime * 0.006, (cell.y - uRise) * 0.021);
-    return fbm(p + fbm(p * 1.7) * 0.35);
 }
 
 void main() {
@@ -447,7 +490,6 @@ void main() {
     float grid = bayer(cell);
     float clear = fromText(cell);
     float away = distance(cell, uSun.xy);
-    vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(away, 1.0), uSun.z);
     float near = uSun.z * exp(-max(0.0, away - 60.0) / 130.0);
     // Whatever the sun is behind, from 0 to 1.
     float cloud = 0.0;
@@ -465,38 +507,16 @@ void main() {
 
     if (isOpen && uSun.z > 0.0) {
         shade += uSun.z * 1.6 * exp(-away / 62.0);
-        shade -= near * shadow(cell, toSun, away) * 3.4;
+        shade -= near * shadow(cell, away) * 3.4;
     }
 
-    if (isOpen && uWisps > 0.0) {
-        // Bands of high cloud, which sink past while the balloon climbs through them.
-        vec2 p = vec2(cell.x * 0.0052 - uTime * 0.004, (cell.y - uRise * 0.8) * 0.034 + cell.x * 0.003);
-        float wisp = fbm(p + fbm(p * 2.0) * 0.6);
-        // Towards a text less and less of each one is left, so that they end in their own shape.
-        wisp -= 0.3 * (1.0 - smoothstep(0.0, 74.0, clear));
-        float band = smoothstep(0.5, 0.74, wisp) * 1.7 + smoothstep(0.62, 0.8, wisp) * 2.6;
+    if (isOpen) {
+        // The distance to a cloud's edge, its light, and the bands of high cloud
+        vec3 far = textureLod(uClouds, gl_FragCoord.xy / float(CLOUD_CELLS) / vec2(textureSize(uClouds, 0)), 0.0).rgb;
+        float band = smoothstep(0.5, 0.74, far.b) * 1.7 + smoothstep(0.62, 0.8, far.b) * 2.6;
         shade += band * uWisps * smoothstep(20.0, 40.0, cell.y);
-    }
-
-    if (isOpen && uCover > 0.0) {
-        float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, down) * step(uCover, 0.5);
-        // Clouds thin out before they reach the header's text.
-        edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
-        float here = cumulus(cell);
-
-        if (here > edge) {
-            // The noise is turned, or its own squares would show.
-            float fray = (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0;
-            // Towards a text less and less of each one is left, so that they end in their own shape.
-            edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(clear, fray)));
-            edge += 0.5 * besideWords(cell, fray);
-        }
-
-        if (here > edge) {
-            float lit = here - cumulus(cell + toSun * 8.6);
-            cloud = smoothstep(edge, edge + 0.07, here);
-            shade = mix(shade, clamp(13.6 + lit * 16.0, 11.4, 15.0), cloud);
-        }
+        cloud = smoothstep(0.1, 0.17, far.r * 0.3);
+        shade = mix(shade, 11.4 + far.g * 3.6, cloud);
     }
 
     // The Earth's edge shows from as high up as the stars do.
@@ -737,6 +757,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const renderer = new Renderer({ canvas, dpr: 1, depth: false, autoClear: false });
     const { gl } = renderer;
     const letters = new RenderTarget(gl, { width: 1, height: 1, depth: false, minFilter: gl.NEAREST });
+    const clouds = new RenderTarget(gl, { width: 1, height: 1, depth: false });
     const textures = new Map<Word, Texture>();
 
     const textureOf = (word: Word) => {
@@ -815,6 +836,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uRise: { value: 0 },
         uHorizon: { value: -1000 },
         uWords: { value: letters.texture },
+        uClouds: { value: clouds.texture },
         uNight: { value: 0 },
         uDusk: { value: 0 },
         uSun: { value: [0, 0, 0, 0] },
@@ -851,9 +873,15 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         program: new Program(gl, { vertex, fragment, uniforms, ...flat }),
     });
 
+    const farClouds = new Mesh(gl, {
+        geometry: mesh.geometry,
+        program: new Program(gl, { vertex, fragment: cloudFragment, uniforms, ...flat }),
+    });
+
     const resize = (columns: number, rows: number, header: number) => {
         renderer.setSize(columns, rows);
         letters.setSize(columns, rows);
+        clouds.setSize(Math.ceil(columns / CLOUD_CELLS), Math.ceil(rows / CLOUD_CELLS));
         // OGL sizes the element to its buffer; the stylesheet stretches it over the screen.
         canvas.style.removeProperty('width');
         canvas.style.removeProperty('height');
@@ -930,6 +958,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             );
             const veils = closestTo(sun, headings.flat().map(inkOf));
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
+            renderer.render({ scene: farClouds, target: clouds });
             renderer.render({ scene: mesh });
         },
     };
