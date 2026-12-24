@@ -1,6 +1,6 @@
 ---
 import { SEO } from 'astro-seo';
-import archivoLatin from '../assets/fonts/archivo-latin.woff2?url';
+import archivoDisplay from '../assets/fonts/archivo-display.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -100,7 +100,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-        {preloadFont && <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />}
+        {preloadFont && <link rel="preload" href={archivoDisplay} as="font" type="font/woff2" crossorigin />}
         <slot name="head" />
 
         <meta name="generator" content={Astro.generator} />
