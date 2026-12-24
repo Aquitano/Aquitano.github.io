@@ -451,7 +451,9 @@ void main() {
     }
 }`;
 
-const fragment = /* glsl */ `${common}
+/** Low in the air by day there are neither stars nor the Earth's edge, and a shader that does not know them is quicker. */
+const skyFragment = (isHigh: boolean) => /* glsl */ `${common}
+#define HIGH ${isHigh ? 1 : 0}
 uniform vec3 uRamp[16];
 uniform vec2 uGradient;
 uniform float uWisps;
@@ -490,7 +492,6 @@ void main() {
     float down = cell.y / uCells.y;
     float shade = mix(uGradient.x, uGradient.y, smoothstep(0.0, 1.0, pow(down, 1.35)));
     float grid = bayer(cell);
-    float clear = fromText(cell);
     float away = distance(cell, uSun.xy);
     float near = uSun.z * exp(-max(0.0, away - 60.0) / 130.0);
     // Whatever the sun is behind, from 0 to 1.
@@ -501,13 +502,16 @@ void main() {
 
     vec4 far = textureLod(uClouds, gl_FragCoord.xy / float(CLOUD_CELLS) / vec2(textureSize(uClouds, 0)), 0.0);
 
-    if (isOpen && uStars > 0.0 && clear > 3.0) {
+#if HIGH
+    if (isOpen && fromText(cell) > 3.0) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
         float pick = hash(at);
         float born = step(0.9972, pick) * step(1.0 - uStars, hash(at + 7.7));
         float twinkle = 0.62 + 0.38 * sin(uTime * (0.6 + hash(at + 3.1) * 1.6) + pick * 900.0);
         shade += born * (4.0 + 11.0 * pow(hash(at + 1.3), 2.0) * twinkle);
     }
+
+#endif
 
     if (isOpen && uSun.z > 0.0) {
         shade += uSun.z * 1.6 * exp(-away / 62.0);
@@ -521,8 +525,9 @@ void main() {
         shade = mix(shade, 11.4 + far.g * 3.6, cloud);
     }
 
+#if HIGH
     // The Earth's edge shows from as high up as the stars do.
-    if (isOpen && uHorizon > -200.0 && uStars > 0.0) {
+    if (isOpen && uHorizon > -200.0) {
         float air = shade;
         float reach = (cell.x - uCells.x * 0.5) / uCells.x;
         float line = uCells.y - uHorizon + reach * reach * uCells.y * 0.34;
@@ -537,6 +542,8 @@ void main() {
         }
         shade = mix(air, shade, smoothstep(0.0, 0.4, uStars));
     }
+
+#endif
 
     float toMoon = distance(cell, uMoon.xy);
     float moonDisk = clamp(uCells.x * 0.028, 9.0, 18.0);
@@ -873,13 +880,18 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         program: wordProgram,
     });
 
-    const mesh = new Mesh(gl, {
-        geometry: new Triangle(gl),
-        program: new Program(gl, { vertex, fragment, uniforms, ...flat }),
-    });
+    const screen = new Triangle(gl);
+
+    const [low, high] = [false, true].map(
+        (isHigh) =>
+            new Mesh(gl, {
+                geometry: screen,
+                program: new Program(gl, { vertex, fragment: skyFragment(isHigh), uniforms, ...flat }),
+            }),
+    );
 
     const farClouds = new Mesh(gl, {
-        geometry: mesh.geometry,
+        geometry: screen,
         program: new Program(gl, { vertex, fragment: cloudFragment, uniforms, ...flat }),
     });
 
@@ -959,7 +971,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             const veils = closestTo(sun, headings.flat().map(inkOf));
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
             renderer.render({ scene: farClouds, target: clouds });
-            renderer.render({ scene: mesh });
+            renderer.render({ scene: uniforms.uStars.value > 0 ? high : low });
         },
     };
 }
