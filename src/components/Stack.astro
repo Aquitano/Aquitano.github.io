@@ -117,7 +117,8 @@ const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - 
 
     @media (scripting: none) {
         .place {
-            position: static;
+            position: relative;
+            inset: 0;
             display: block;
         }
     }

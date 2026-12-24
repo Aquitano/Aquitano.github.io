@@ -167,9 +167,9 @@ export const createOutage = (calm: boolean): Scene => {
         },
         isBusy: (now) => ageAt(now) < OVER_AT,
         tells: (now) => {
-            const arrived = Math.floor(clamp01((ageAt(now) - TEST.clears) / TEST.arrives) * EVENTS);
+            const delivered = clamp01((ageAt(now) - DELIVERS_AT - TEST.flies) / TEST.delivers);
 
-            return [`${Math.min(KEPT[way], arrived)}% of events kept`];
+            return [`${Math.floor(delivered * KEPT[way])}% of events kept`];
         },
         says: () => `${KEPT[way]}% of events kept ${way === 'after' ? 'with' : 'without'} compaction.`,
         draw: (fill, now) => {
