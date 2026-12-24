@@ -380,12 +380,13 @@ const doneIcon = pixelPath([
     }
 
     /* One of them is him. He says this left of where the parachute comes down, and only one of them speaks at a time.
-       Between their heads and the address on the hill are 41 rows of the drawing, and it takes 50 pixels of the type. */
+       Between their heads and the address on the hill are 41 rows of the drawing, and it takes 50 pixels of the type.
+       The longest line makes it 186 pixels of the type wide, and it keeps to the margin on a narrow phone. */
     .tells {
         --size: min(var(--dot), 41 * var(--cell) / 50);
         --tail: calc(5 * var(--size));
         position: absolute;
-        right: 27.5vw;
+        right: min(27.5vw, 100vw - var(--gutter) - 186 * var(--size));
         width: min-content;
         bottom: calc(var(--meadow) + 56 * var(--cell) + var(--tail));
         padding: calc(2 * var(--size)) calc(6 * var(--size)) calc(3 * var(--size));
