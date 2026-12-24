@@ -1,8 +1,18 @@
+---
+/** The other pages have text all the way down, so there it stays behind at the top instead of floating over that. */
+const floats = Astro.url.pathname === '/';
+---
+
 <button
     data-season-toggle
     type="button"
     aria-pressed="false"
-    class="season-toggle pixel corner-pill fixed bottom-3 z-40 flex cursor-pointer items-center gap-2 bg-deep p-3 portrait:left-(--inset) landscape:right-(--inset) pointer-fine:px-3 pointer-fine:py-1.5"
+    class:list={[
+        'season-toggle pixel corner-pill flex cursor-pointer items-center gap-2 bg-deep p-3 pointer-fine:px-3 pointer-fine:py-1.5',
+        floats
+            ? 'fixed bottom-3 z-40 portrait:left-(--inset) landscape:right-(--inset)'
+            : 'absolute top-(--header) right-(--gutter) z-20',
+    ]}
 >
     <span data-season-icon aria-hidden="true" class="season-icon relative grid size-4.5 place-items-center"></span>
     <span data-season-label class="sr-only pointer-fine:not-sr-only"></span>
