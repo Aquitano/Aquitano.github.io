@@ -150,7 +150,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
     @media (prefers-reduced-motion: no-preference) {
         .name {
-            transition: clip-path 360ms steps(9);
+            /* It waits until the greeting stays away, or it would flicker when somebody goes back and forth. */
+            transition: clip-path 360ms steps(9) 500ms;
         }
 
         .name[data-waits] {

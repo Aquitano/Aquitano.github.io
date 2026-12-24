@@ -53,7 +53,7 @@
     import { coursePlaces } from '../lib/course';
     import { gsap } from '../lib/gsap';
     import { isWide } from '../lib/layout';
-    import { shownAt, stopNow, wayBack } from '../lib/scene';
+    import { liftedBy, shownAt, stopNow, wayBack } from '../lib/scene';
     import { view } from '../lib/view';
 
     /** The first two stops have a sign in the meadow, and a sentence that fills the screen. */
@@ -90,19 +90,21 @@
             const here = stopNow();
             const back = wayBack();
             const isBack = back > 0.5;
-            const isLast = here === coursePlaces().length - 1;
             const next = coursePlaces().at(isBack ? here - 1 : here + 1);
-            const shown = here < FIRST || isLast ? 0 : shownAt(here);
+            const shown = here < FIRST ? 0 : shownAt(here);
+            const lifted = liftedBy();
             const turned = Math.max(1, Math.round(Math.abs(1 - 2 * back) * TURNS)) / TURNS;
-            const state = `${here} ${isBack} ${turned} ${shown.toFixed(3)} ${view.width} ${view.height}`;
+            const state = `${here} ${isBack} ${turned} ${shown.toFixed(3)} ${lifted} ${view.width} ${view.height}`;
 
             if (state === raised) return;
 
             raised = state;
-            sign.style.visibility = shown ? 'visible' : '';
+            sign.style.visibility = shown && lifted < view.height ? 'visible' : '';
             // It comes up from below the screen, cell by cell, with the text that it belongs to.
             sign.style.translate =
-                shown < 1 ? `0 round(${(1 - shown).toFixed(3)} * (100% + 4 * var(--cell)), var(--cell))` : '';
+                shown < 1 || lifted
+                    ? `0 calc(round(${(1 - shown).toFixed(3)} * (100% + 4 * var(--cell)), var(--cell)) - ${lifted}px)`
+                    : '';
 
             name.style.transform = turned < 1 ? `scaleX(${turned})` : '';
 

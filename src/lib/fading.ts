@@ -1,5 +1,6 @@
 import { gsap } from './gsap';
-import { bottomOf, boxOf } from './places';
+import { boxOf } from './places';
+import { liftedBy } from './scene';
 import { view } from './view';
 
 /** Where the texts begin to come back below the links, as a share of the header's height. */
@@ -15,12 +16,12 @@ export function letTextsFade(header: HTMLElement) {
     let shown = '';
 
     const textsOnPage = () => {
-        // Those that src/lib/passing.ts moves never get that high.
-        const selector = '[data-quiet-sky]:not([data-passes], [data-passes] *)';
+        // Those that src/lib/passing.ts moves never get that high, but for the last one, which the page takes up.
+        const selector = ':is([data-quiet-sky]:not([data-passes], [data-passes] *), [data-lifts] [data-quiet-sky])';
         // Without WebGL the headings are plain text as well.
         const headings = root.dataset.sky === 'off' ? ', [data-sky-words]' : '';
 
-        return [...document.querySelectorAll<HTMLElement>(selector + headings)];
+        return [...document.querySelectorAll<HTMLElement>(`${selector}, [data-next-stop]${headings}`)];
     };
 
     let rows = 0;
@@ -43,8 +44,10 @@ export function letTextsFade(header: HTMLElement) {
         const edge = boxOf(header).height * STARTS;
 
         for (const text of texts) {
-            const { y } = boxOf(text);
-            const fades = y < edge + rows && bottomOf(text) > 0;
+            const { y: own, height } = boxOf(text);
+            // The sign hangs in its place and goes up with the last text.
+            const y = text.matches('[data-next-stop]') ? own - liftedBy() : own;
+            const fades = y < edge + rows && y + height > 0;
             text.toggleAttribute('data-fades', fades);
 
             if (fades) text.style.setProperty('--under', `${edge - y}px`);

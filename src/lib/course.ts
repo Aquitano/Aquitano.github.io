@@ -29,16 +29,6 @@ export function scrollFor(course: number) {
     return top + (course - index) * ((places.at(index + 1)?.top ?? top) - top);
 }
 
-/** The last stop stands on the ground, which has come up to the text of the one before after this share of the way. */
-const GROUND = 0.3;
-
-/** The stop that somebody is at who is here on the course. */
-export const stopFor = (course: number) => {
-    const last = places.length - 1;
-
-    return course > last - 1 ? (course < last - 1 + GROUND ? last - 1 : last) : Math.round(course);
-};
-
 /** The first stretch of the course, in which the view rises from the town to the sentence above it. */
 const RISES = { from: 0.02, to: 0.92 };
 

@@ -107,7 +107,18 @@
     import { carried, forgetBoxes, isInside, textBoxes, type Box } from '../lib/quiet';
     import { EMAIL_COPIED } from '../lib/email';
     import { PROBE_HEIGHT, flightPath, type Rig } from '../lib/rig';
-    import { LOOSE, SENTENCE, TURNS, approach, createTurn, isPassing, shownAt, stopNow, wayBack } from '../lib/scene';
+    import {
+        LOOSE,
+        SENTENCE,
+        TURNS,
+        approach,
+        createTurn,
+        isPassing,
+        liftedBy,
+        shownAt,
+        stopNow,
+        wayBack,
+    } from '../lib/scene';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { view } from '../lib/view';
@@ -190,14 +201,17 @@
     /** What hangs below the balloon follows it later, and `slack` cells behind it at most. */
     const TOWED = { pull: 46, drag: 8.5, lags: 0.35, slack: 15 };
 
+    /** The board turns in after this share of the way there, when the balloon is above the texts. */
+    const BOARD_FROM = 0.8;
+
     /** The share of the way to the first stop in which the wind takes the lines under the marked words. */
     const BLOWS_AWAY = 0.14;
 
     /** The line that the parachute comes down on, right of the texts, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.84);
 
-    /** Cells between the parachute and the address at which the wind begins to carry it around that, and the room it keeps. */
-    const EVADES = { within: 20, room: 7 };
+    /** Cells between the parachute and words at which the wind begins to carry it around those, and the room it keeps. */
+    const EVADES = { within: 34, room: 5 };
 
     /** Cells per second that the crew runs, and where each of them stops beside the probe. */
     const RUN = 42;
@@ -245,10 +259,14 @@
 
     const listStop = heading?.closest<HTMLElement>('[data-stop]');
 
-    /** The address on the hill. The icon behind it takes another part of its width. */
-    const address = document.querySelector<HTMLElement>('[data-copy-email]');
+    /** What the parachute comes past: the last text in the sky and its sign, the heading above the ground, and the address. */
+    const onItsWay = [
+        ...document.querySelectorAll<HTMLElement>(
+            '[data-lifts] [data-quiet-sky], [data-next-stop], [data-ground] [data-sky-words], [data-copy-email]',
+        ),
+    ];
 
-    const ICON = 0.07;
+    const isSign = (element: HTMLElement) => element.matches('[data-next-stop]');
 
     if (
         canvas &&
@@ -354,6 +372,7 @@
             forgetBoxes();
             frames.clear();
             rests.clear();
+            ends.clear();
             header = (document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? 64) / cell;
             rigAt = undefined;
             written = undefined;
@@ -623,10 +642,10 @@
 
         const hangBoard = (rig: Rig, probe: Point, pulled: Point, isHeld: boolean, delta: number) => {
             const { x, y } = ropeEnd(knotOf(rig));
-            const top = board.hang({ x: (x + pulled.x + 0.5) * cell, y: (y + pulled.y) * cell }, isHeld, delta);
-            const start = { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 };
+            const end = { x: x + pulled.x, y: y + pulled.y };
 
-            if (top) drawTwine(paint, start, { x: Math.floor(top.x / cell), y: Math.floor(top.y / cell) });
+            if (board.hang({ x: (end.x + 0.5) * cell, y: end.y * cell }, isHeld, delta))
+                drawTwine(paint, { x: probe.x, y: probe.y + PROBE_HEIGHT - 2 }, end);
         };
 
         const drawRopes = (hangers: Cargo, start: Point, hooks: Point[]) => {
@@ -871,7 +890,9 @@
 
             // However it is pulled, the load stays below the probe.
             const pulled = { x: Math.round(sway + towed.x), y: Math.max(towed.y, pull.y - 4) - lead };
-            hangBoard(rig, knot, pulled, load.goal() === listAt() && !relay.isOver, delta);
+            const { to, share, isBack } = load.now;
+            const isListed = to === listAt() && !isBack && share > BOARD_FROM && !relay.isOver;
+            hangBoard(rig, knot, pulled, isListed, delta);
             drawCargo(rig, knot, pulled);
             drawAnyBalloon(body, knot, seconds);
             drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
@@ -920,19 +941,36 @@
             if (landed && !still) drawConfetti(paint, probe.x, ground, seconds - partyAt);
         };
 
-        /** How many cells to the right a parachute at this place has to be, so that nobody reads the address through it. */
-        const aroundAddress = ({ x, y }: Point) => {
-            if (!address) return 0;
+        /** Where the longest line of each of those ends, in cells. */
+        const ends = new Map<HTMLElement, number>();
 
-            const box = boxOf(address);
-            const top = box.y / cell;
-            const bottom = bottomOf(address) / cell;
-            const right = (box.x + box.width * (1 + ICON)) / cell;
-            const apart = Math.max(0, top - y - CANOPY_LINES - PROBE_HEIGHT, y - CANOPY_RADIUS - bottom);
-            const aside = Math.max(0, right + EVADES.room + CANOPY_RADIUS - x);
+        const endOf = (words: HTMLElement) => {
+            const known = ends.get(words);
 
-            return aside * smooth(clamp01(1 - apart / EVADES.within));
+            if (known !== undefined) return known;
+
+            const lines = isSign(words) ? [boxOf(words)] : linesOf(words);
+            const end = Math.max(...lines.map(({ x, width }) => x + width)) / cell;
+            ends.set(words, end);
+
+            return end;
         };
+
+        /** How many cells to the right a parachute at this place has to be, so that nobody reads words through it. */
+        const aroundWords = ({ x, y }: Point) =>
+            Math.max(
+                ...onItsWay.map((words) => {
+                    const { y: own, height } = boxOf(words);
+                    const top = (isSign(words) ? own - liftedBy() : own) / cell;
+                    const bottom = top + height / cell;
+                    const apart = Math.max(0, top - y - CANOPY_LINES - PROBE_HEIGHT, y - CANOPY_RADIUS - bottom);
+                    const aside = Math.max(0, endOf(words) + EVADES.room + CANOPY_RADIUS - x);
+
+                    const seen = words.closest('[data-passes]') ? shownAt(burstStop() + 1) : 1;
+
+                    return aside * seen * smooth(clamp01(1 - apart / EVADES.within));
+                }),
+            );
 
         /** The way down after the burst. The parachute is `sunk` by so many cells. */
         const fall = (course: number, seconds: number, delta: number, sunk: number) => {
@@ -956,7 +994,7 @@
                 last,
             );
 
-            const pose = { x: place + aroundAddress({ x: place, y }), y: y + sunk };
+            const pose = { x: place + aroundWords({ x: place, y }), y: y + sunk };
 
             const age = seconds - (burstAt ?? seconds);
             const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;

@@ -55,7 +55,6 @@
         { to: 'itestra', at: 0.96, size: 0.33, from: 0.8 },
         { to: 'check24', at: 0.9, size: 0.22, from: 0.74 },
         { to: 'stack', at: 0.93, size: 0.38, from: 0.74 },
-        { to: 'contact', at: 0.97, size: 0.28, from: 0.74 },
     ];
 
     /** How many screens of scrolling a cloud takes to cross the screen. */
@@ -288,21 +287,19 @@
 
                 if (bottomOf(heading.el) <= 0 || top >= view.height) return [];
 
-                // On the flight a heading blows together and apart as a whole, with the text of its stop.
-                if (apex) {
-                    const stop = coursePlaces().findIndex(({ el }) => el.contains(heading.el));
-                    const whole = still ? 1 : shownAt(stop);
+                // On the flight a heading in the sky blows together and apart as a whole, with the text of its stop.
+                const hangs = apex && !still && heading.el.closest('[data-passes]');
+                const stop = hangs ? coursePlaces().findIndex(({ el }) => el.contains(heading.el)) : -1;
+                const whole = hangs ? shownAt(stop) : 1;
 
-                    return whole ? [spell(heading, () => LOOSE * (1 - smooth(whole)))] : [];
-                }
+                if (!whole) return [];
 
-                // On other pages the words blow apart one by one as they reach the header.
+                // Where the page scrolls it, its words blow apart one by one as they reach the header.
                 const scrolls = Math.min(view.y, maxScroll() - view.y);
                 const goes = still ? 0 : clamp01(scrolls / STAYS_WHOLE);
+                const taken = ({ y, size }: Word) => goes * shareOf(TAKEN, ((top - header) / cell + y) / size + CAPS);
 
-                return [
-                    spell(heading, ({ y, size }) => goes * shareOf(TAKEN, ((top - header) / cell + y) / size + CAPS)),
-                ];
+                return [spell(heading, (word) => Math.max(LOOSE * (1 - smooth(whole)), taken(word)))];
             });
         };
 
