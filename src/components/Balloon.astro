@@ -201,7 +201,7 @@
         const pull = { x: 0, y: 0, vx: 0, vy: 0 };
         const crew = Array.from({ length: CREW_SIZE }, () => NaN);
 
-        const skywriter =
+        let skywriter =
             document.documentElement.dataset.sky === 'off'
                 ? undefined
                 : createSkywriter(
@@ -810,5 +810,11 @@
         window.addEventListener('resize', resize);
         document.fonts.ready.then(resize, () => {});
         gsap.ticker.add(draw);
+
+        // Without the clouds the browser underlines the words.
+        document.querySelector('canvas[data-sky]')?.addEventListener('webglcontextlost', () => {
+            skywriter = undefined;
+            resize();
+        });
     }
 </script>

@@ -95,10 +95,17 @@
 
     gsap.ticker.add(readView, false, true);
 
-    if (!canvas || !sky) {
+    /** The stylesheet writes the words then, and the root wears the one colour of the sky. */
+    const goWithoutClouds = () => {
         root.dataset.sky = 'off';
+        bar?.style.removeProperty('--sky');
+        tinted = '';
         gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, { dusk: 0, night: 0 }, 0), root));
-    } else {
+    };
+
+    if (!canvas || !sky) goWithoutClouds();
+    else {
+        const lost = new AbortController();
         const hero = document.querySelector<HTMLElement>('[data-hero]');
         const still = prefersReducedMotion();
         const clamp01 = gsap.utils.clamp(0, 1);
@@ -124,6 +131,8 @@
         };
 
         const write = () => {
+            if (lost.signal.aborted) return;
+
             forgetPlaces();
 
             for (const heading of headings) heading.words = drawWords(heading.el, cell);
@@ -259,24 +268,36 @@
         paint(0);
         root.dataset.sky = 'on';
 
-        window.addEventListener('resize', () => {
-            resize();
-            write();
-        });
+        window.addEventListener(
+            'resize',
+            () => {
+                resize();
+                write();
+            },
+            { signal: lost.signal },
+        );
 
         document.fonts.ready.then(write, () => {});
 
         if (headings.length) {
             // Programmers' Day rewrites the name while it plays.
-            new MutationObserver(write).observe(headings[0].el, {
-                childList: true,
-                characterData: true,
-                subtree: true,
-            });
+            const observer = new MutationObserver(write);
+            observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
+            lost.signal.addEventListener('abort', () => observer.disconnect());
 
             if (intro.scatter) gsap.to(intro, { scatter: 0, duration: 2.6, ease: 'power2.out', delay: 0.15 });
         }
 
         gsap.ticker.add(paint);
+
+        // The clouds come back with the next page, not with the context.
+        canvas.addEventListener('webglcontextlost', () => {
+            lost.abort();
+            gsap.ticker.remove(paint);
+            sky.take([]);
+            spellOut([]);
+            canvas.remove();
+            goWithoutClouds();
+        });
     }
 </script>
