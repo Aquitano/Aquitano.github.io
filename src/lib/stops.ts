@@ -14,7 +14,7 @@ export const stopsOnPage = (): Stop[] =>
 
 /** The last stop the page has reached at a scroll position. */
 export const stopAt = (stops: Stop[], scrollY: number) => {
-    const line = scrollY + view.height * 0.35;
+    const line = scrollY + view.height * 0.05;
     const reached = stops.findLastIndex(({ top }) => top <= line);
 
     return Math.max(0, scrollY >= maxScroll() - 2 ? stops.length - 1 : reached);

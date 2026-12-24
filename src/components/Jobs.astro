@@ -57,7 +57,10 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         --wide: 119;
     }
 
+    /* The dates and what the number counts take 302 dots with all gaps, and the name with its number takes the rest, in as
+       large a type as that allows. The longest of them are 113 of its pixels long. */
     .job {
+        --big: min(3 * var(--dot), round(down, (100vw - 2 * var(--gutter) - 302 * var(--dot)) / 113, 1px));
         position: relative;
         scroll-margin-top: var(--header);
     }
@@ -145,10 +148,16 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     @media (prefers-reduced-motion: no-preference) {
         details::before,
         details::after {
+            transition: clip-path 120ms steps(5);
+        }
+
+        :is(details[open], details:hover)::before,
+        :is(details[open], details:hover)::after {
             transition: clip-path 240ms steps(8);
         }
 
-        details :is(.row, .value, .role, .dates) {
+        /* The letters turn white once there is sky behind them, and dark again before it has gone. */
+        :is(details[open], details:hover) :is(.row, .value, .role, .dates) {
             transition: color 0s 90ms;
         }
     }
@@ -156,7 +165,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     .row {
         position: relative;
         display: grid;
-        grid-template-columns: minmax(0, 42fr) minmax(0, 26fr) minmax(0, 32fr) minmax(0, 30fr) auto;
+        grid-template-columns: calc(70 * var(--big)) calc(43 * var(--big)) minmax(0, 1fr) calc(140 * var(--dot)) auto;
         align-content: center;
         align-items: center;
         column-gap: calc(10 * var(--dot));
@@ -178,7 +187,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 
     .name,
     .value {
-        --size: calc(3 * var(--dot));
+        --size: var(--big);
         font-size: calc(var(--size) * 56 / 3);
         line-height: calc(12 * var(--size));
         white-space: nowrap;
@@ -205,6 +214,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 
     .role {
         display: block;
+        white-space: nowrap;
         padding-bottom: calc(3 * var(--dot));
     }
 
@@ -254,7 +264,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         align-items: center;
         justify-content: space-between;
         column-gap: 3%;
-        padding-block: calc(4 * var(--dot)) calc(34 * var(--dot));
+        padding-block: calc(8 * var(--dot)) calc(32 * var(--dot));
     }
 
     .did {
@@ -309,8 +319,8 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         }
     }
 
-    /* Upright, a row is two lines: the name with its number, and below them what the number counts. */
-    @media (orientation: portrait) {
+    /* Where there is less room a row is a block: the name with its number, and below them what the number counts. */
+    @media (orientation: portrait), (max-width: 68rem) {
         .jobs {
             --row: max(66 * var(--dot), (100svh - var(--header) - 72 * var(--dot)) / 4);
         }
@@ -322,9 +332,8 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
             row-gap: calc(1 * var(--dot));
         }
 
-        .name,
-        .value {
-            --size: calc(2 * var(--dot));
+        .job {
+            --big: calc(2 * var(--dot));
         }
 
         .value {
@@ -348,6 +357,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 
         .dates {
             order: 2;
+            padding-right: calc(14 * var(--dot));
             text-align: left;
         }
 
@@ -377,9 +387,8 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
     }
 
     @media (orientation: portrait) and (min-width: 40rem) {
-        .name,
-        .value {
-            --size: calc(3 * var(--dot));
+        .job {
+            --big: calc(3 * var(--dot));
         }
     }
 </style>

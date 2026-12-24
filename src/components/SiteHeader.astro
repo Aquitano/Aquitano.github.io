@@ -207,7 +207,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         }
 
         .group {
-            gap: calc(16 * var(--size));
+            gap: calc(12 * var(--size));
         }
 
         .links {
@@ -303,15 +303,18 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { cellNow } from '../lib/layout';
     import { bottomOf, boxOf, maxScroll } from '../lib/places';
+    import { sunlight } from '../lib/sun';
     import { view } from '../lib/view';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
     /** From the top of the first fog down to where all of its heads have closed, in cells. */
-    const HEADS = 40;
+    const HEADS = 54;
 
     /** From where the lower end of the cloud is no longer closed down to the last of it, in cells. */
     const BUMPS = 20;
+
+    const DARK = 0.3;
 
     const isHome = document.querySelector('[data-cloud]') !== null;
 
@@ -325,8 +328,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
             const { height } = boxOf(header);
             const isAbove = edges === undefined || edges.bottom + BUMPS * cell <= height * 0.6;
             const isInside = !isAbove && edges.top < height * 0.4;
-            // Without motion there is no fog, and the town scrolls by below the links.
-            const isOnCloud = still ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
+
+            // Without motion there is no fog, and at night it is as dark as the letters would be.
+            const isOnCloud =
+                still || sunlight().night > DARK ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
+
             const isCovered = isInside || (still && view.y >= 24);
 
             if (header.hasAttribute('data-on-cloud') !== isOnCloud) header.toggleAttribute('data-on-cloud', isOnCloud);

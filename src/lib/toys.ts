@@ -141,7 +141,8 @@ const setUp = async (root: HTMLElement): Promise<Toy | undefined> => {
         act,
         operation: operationFor(id, art, act, still),
         played: still,
-        stirs: !isJob && !still,
+        // A number has to be read, and so has the chart while somebody drags across it.
+        stirs: !isJob && !still && operate?.getAttribute('role') !== 'slider',
     });
 
     if (!picture) return undefined;
@@ -244,7 +245,7 @@ const letPop = (balloon: HTMLElement) => {
         if (taps.count < POP.taps) {
             const side = taps.count % 2 ? -1 : 1;
             gsap.timeline()
-                .to(balloon, { y: -balloon.offsetHeight * 0.3, x: side * 8, duration: 0.16, ease: 'power2.out' })
+                .to(balloon, { y: -balloon.offsetHeight * 0.12, x: side * 14, duration: 0.16, ease: 'power2.out' })
                 .to(balloon, { y: 0, x: 0, duration: 0.7, ease: 'elastic.out(1, 0.45)' });
 
             return;

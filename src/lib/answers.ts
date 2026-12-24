@@ -111,7 +111,7 @@ type Flying = { answer: Answer; bits: Bit[]; at: number; x: number; y: number; s
 type Bit = { drawn: string[]; vx: number; vy: number; late: number };
 
 /** Whatever is operated answers in its own way. */
-const OPERATED = 'a, button, summary, input, dialog, [role="slider"], [popover], [data-toy]';
+const OPERATED = 'a, button, summary, input, dialog, [role="slider"], [popover], [data-toy], [data-heading]';
 
 const TRAIL = 26;
 
