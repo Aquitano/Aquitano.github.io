@@ -26,7 +26,6 @@
     import { spellOut } from '../lib/letters';
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
-    import { forgetBoxes, textBoxes } from '../lib/quiet';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
@@ -64,7 +63,6 @@
         const course = courseAt(view.y);
         readView();
         forgetPlaces();
-        forgetBoxes();
         measureFlight();
         measureCourse();
         forgetReading();
@@ -127,7 +125,6 @@
 
         const write = () => {
             forgetPlaces();
-            forgetBoxes();
 
             for (const heading of headings) heading.words = drawWords(heading.el, cell);
 
@@ -229,12 +226,6 @@
                 km,
                 rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
                 horizon: horizonAt(km),
-                quiet: textBoxes().map((box) => ({
-                    x: box.x / cell,
-                    y: box.y / cell,
-                    width: box.width / cell,
-                    height: box.height / cell,
-                })),
                 gusts: gustsNow().map((gust) => ({
                     x: gust.x / cell,
                     y: gust.y / cell,

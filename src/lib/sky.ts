@@ -1,5 +1,5 @@
 import { Geometry, Mesh, Program, RenderTarget, Renderer, Texture, Triangle } from 'ogl';
-import type { Box } from './quiet';
+import type { Box } from './places';
 import { SHOWS_FROM, WORDS_EDGE, type Word } from './skyWords';
 import { GUSTS } from './wind';
 
@@ -128,9 +128,6 @@ void main() {
     gl_Position = vec4(position, 0.0, 1.0);
 }`;
 
-/** How many blocks of text can be on the screen at once. */
-const QUIET_BOXES = 4;
-
 /** How many headings the clouds can spell at once. */
 const BLOCKS = 3;
 
@@ -180,14 +177,12 @@ const drawHeads = (seconds: number) =>
 const common = /* glsl */ `#version 300 es
 precision highp float;
 
-#define QUIET_BOXES ${QUIET_BOXES}
 #define BLOCKS ${BLOCKS}
 #define CLOUD_CELLS ${CLOUD_CELLS}
 
 uniform vec2 uCells;
 uniform float uTime;
 uniform float uHeader;
-uniform vec4 uQuiet[QUIET_BOXES];
 uniform sampler2D uNoise;
 uniform sampler2D uWords;
 
@@ -227,16 +222,6 @@ float bayer(vec2 p) {
 
 vec4 words(vec2 cell) {
     return texelFetch(uWords, ivec2(clamp(vec2(cell.x, uCells.y - cell.y), vec2(0.0), uCells - 1.0)), 0);
-}
-
-// Cells between here and the nearest text.
-float fromText(vec2 cell) {
-    float nearest = 1000.0;
-    for (int i = 0; i < QUIET_BOXES; i++) {
-        if (uQuiet[i].z == 0.0) break;
-        nearest = min(nearest, length(max(abs(cell - uQuiet[i].xy) - uQuiet[i].zw, 0.0)));
-    }
-    return nearest;
 }
 
 // Whatever comes near the header thins out before it gets behind its text.
@@ -367,12 +352,8 @@ void main() {
     float cover = clamp((body - 0.3) / 0.1, 0.0, 1.0);
     if (cover == 0.0) discard;
 
-    // What the wind has taken thins out before it gets behind a text, along an edge as ragged as its own.
-    float beside = fromText(cell);
-    float thins = smoothstep(1.0, 14.0, beside + torn * 26.0) * smoothstep(1.0, 5.0, beside);
-    float open = mix(1.0, thins, smoothstep(0.0, 0.05, uScatter));
-    open = min(open, mix(1.0, belowHeader(cell), smoothstep(0.0, 0.05, scatter)));
-    if (bayer(cell) > open) discard;
+    // What the wind has taken thins out before it gets behind the header.
+    if (bayer(cell) > mix(1.0, belowHeader(cell), smoothstep(0.0, 0.05, scatter))) discard;
 
     // A letter's stroke is as thick as it is wide, so the slope of its flanks is the same at every size.
     float thick = min(1.0, size * uPlace.z / 90.0);
@@ -428,7 +409,6 @@ float shadow(vec2 cell, float away) {
 
 void main() {
     vec2 cell = vec2(gl_FragCoord.x, uCells.y / float(CLOUD_CELLS) - gl_FragCoord.y) * float(CLOUD_CELLS);
-    float clear = fromText(cell);
     color = vec4(0.0);
 
     if (uSun.z > 0.0) color.a = shadow(cell, distance(cell, uSun.xy));
@@ -436,16 +416,14 @@ void main() {
     if (uWisps > 0.0) {
         // Bands of high cloud, which sink past while the balloon climbs through them.
         vec2 p = vec2(cell.x * 0.0052 - uTime * 0.004, (cell.y - uRise * 0.8) * 0.034 + cell.x * 0.003);
-        // Towards a text less and less of each one is left, so that they end in their own shape.
-        color.b = fbm(p + fbm(p * 2.0) * 0.6) - 0.3 * (1.0 - smoothstep(0.0, 74.0, clear));
+        color.b = fbm(p + fbm(p * 2.0) * 0.6);
     }
 
     if (uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, cell.y / uCells.y) * step(uCover, 0.5);
         // The noise is turned, or its own squares would show.
         float fray = (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0;
-        // Towards a text less and less of each one is left, so that they end in their own shape.
-        edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(clear, fray)));
+        // Towards a word less and less of each one is left, so that they end in their own shape.
         edge += 0.5 * besideWords(cell, fray);
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
@@ -508,7 +486,7 @@ void main() {
     vec4 far = textureLod(uClouds, gl_FragCoord.xy / float(CLOUD_CELLS) / vec2(textureSize(uClouds, 0)), 0.0);
 
 #if HIGH
-    if (isOpen && fromText(cell) > 3.0) {
+    if (isOpen) {
         vec2 at = vec2(floor(cell.x), floor(cell.y) - floor(uRise * 0.12));
         float pick = hash(at);
         float born = step(0.9972, pick) * step(1.0 - uStars, hash(at + 7.7));
@@ -732,8 +710,6 @@ type SkyState = Light & {
     horizon: number;
     /** The words of each heading. */
     headings: Spelling[][];
-    /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
-    quiet: Box[];
     /** Where somebody has let the wind blow, and how strongly, from 0 to 1. */
     gusts: { x: number; y: number; strength: number }[];
     /**
@@ -811,7 +787,6 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uCells: { value: [1, 1] },
         uTime: { value: 0 },
         uHeader: { value: 0 },
-        uQuiet: { value: [[0, 0, 0, 0]] },
         uWords: { value: letters.texture },
         uNoise: {
             value: new Texture(gl, {
@@ -939,7 +914,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     return {
         resize,
         take,
-        render({ seconds, km, rise, horizon, headings, quiet, gusts, dusk, night, sun, moon }) {
+        render({ seconds, km, rise, horizon, headings, gusts, dusk, night, sun, moon }) {
             const air = airAt(km);
             const words = headings.flat();
 
@@ -947,8 +922,6 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                 shared.uTime.value = seconds;
                 heads.image = drawHeads(seconds);
             }
-
-            shared.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => centred(quiet[i] ?? NOWHERE));
 
             wordUniforms.uGusts.value = Array.from({ length: GUSTS }, (_, i) => {
                 const { x, y, strength } = gusts.at(i) ?? { x: 0, y: 0, strength: 0 };
@@ -966,13 +939,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                 turn,
             ]);
 
-            const key = JSON.stringify([
-                seconds,
-                shared.uCells.value,
-                shared.uQuiet.value,
-                wordUniforms.uGusts.value,
-                places,
-            ]);
+            const key = JSON.stringify([seconds, shared.uCells.value, wordUniforms.uGusts.value, places]);
 
             if (key !== written) writeLetters(words, gusts.length > 0);
 

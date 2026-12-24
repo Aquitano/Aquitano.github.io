@@ -2,8 +2,7 @@ import { UPPER_RIGHT } from './balloon';
 import { courseAt } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
-import { boxOf } from './places';
-import { textBoxes, type Box } from './quiet';
+import { boxOf, type Box } from './places';
 import { view } from './view';
 
 type Point = { x: number; y: number };
@@ -29,11 +28,6 @@ const DISK = { share: 0.042, least: 14, most: 27 };
 
 /** It never climbs into the header, whose links have to be read against the sky. */
 const HIGHEST = 0.14;
-
-/** How far from its own edge the sun keeps to texts, as a share of its radius, and the seconds it takes to step aside. */
-const KEEPS_OFF = 0.35;
-
-const STEPS_ASIDE = 0.28;
 
 /** How much of a screen a sun that nobody holds sinks into the fog, and after how much of the way to the page's cloud. */
 const SINKS = { by: 0.16, until: 0.5 };
@@ -136,43 +130,8 @@ const header = document.querySelector<HTMLElement>('[data-header]');
 
 const headerHeight = () => (header ? boxOf(header).height : 64);
 
-/** The nearest place beside the texts and still on the screen for a sun that would be behind one of them. */
-const besideTexts = (sun: Point): Point => {
-    const reach = radius * (1 + KEEPS_OFF);
-
-    for (const { x, y, width, height } of textBoxes()) {
-        const box = { left: x - reach, right: x + width + reach, top: y - reach, bottom: y + height + reach };
-
-        if (sun.x <= box.left || sun.x >= box.right || sun.y <= box.top || sun.y >= box.bottom) continue;
-
-        const ways = [
-            { x: box.right, y: sun.y },
-            { x: sun.x, y: box.bottom },
-            { x: sun.x, y: box.top },
-            { x: box.left, y: sun.y },
-        ].filter((way) => way.x > 0 && way.x < view.width && way.y > headerHeight() + radius);
-
-        const away = (way: Point) => Math.hypot(way.x - sun.x, way.y - sun.y);
-
-        return ways.toSorted((a, b) => away(a) - away(b)).at(0) ?? sun;
-    }
-
-    return sun;
-};
-
-/** How far the sun has stepped aside for a text. */
-const aside = { x: 0, y: 0 };
-
-/** How much of the disk can show, from 0 to 1, before a text or the header would cut it. */
-const shownAt = (sun: Point) => {
-    const room = textBoxes().map(({ x, y, width, height }) =>
-        Math.hypot(Math.max(x - sun.x, 0, sun.x - x - width), Math.max(y - sun.y, 0, sun.y - y - height)),
-    );
-
-    const besideText = between({ from: 0.7, to: 1.15 }, Math.min(...room) / radius);
-
-    return Math.min(besideText, between({ from: 0.15, to: 0.95 }, (sun.y - headerHeight()) / radius));
-};
+/** How much of the disk can show, from 0 to 1, before the header would cut it. */
+const shownAt = ({ y }: Point) => between({ from: 0.15, to: 0.95 }, (y - headerHeight()) / radius);
 
 /** How much of its light a sun that the page brings or takes has on the screen, from 0 to 1. */
 const litAt = ({ y }: Point) =>
@@ -194,19 +153,17 @@ const readLight = () => {
     const low = at.y / view.height;
     const night = eased(between(DARKENS, low)) * held;
 
-    const goal = {
+    const sun = {
         x: interpolate(rest.x, at.x, held),
         y: interpolate(rest.y, at.y, held) + sunk * (1 - hold.share) + night * view.height * DIPS,
     };
-
-    const sun = { x: goal.x + aside.x, y: goal.y + aside.y };
 
     // The visitor's moon stands across from the sun, and never higher than where the sun rests, which is below the words.
     // By itself it takes the place that the sun has left.
     const moonrise = view.height * interpolate(MOON.rises, MOON.stands, night);
 
     const risen = {
-        x: interpolate(rest.x, view.width - goal.x, hold.share),
+        x: interpolate(rest.x, view.width - sun.x, hold.share),
         y: interpolate(rest.y, Math.max(rest.y, moonrise), hold.share),
     };
 
@@ -217,7 +174,6 @@ const readLight = () => {
 
     return {
         ...sun,
-        goal,
         radius,
         shown: shownAt(sun),
         strength: hero ? seen * (1 - season.night) : 0,
@@ -296,17 +252,6 @@ export function hangBefore(words: Veil[], seconds: number) {
     if (falls || view.y < 1) evening = near;
 
     behind = comeTo(behind, Math.max(near, evening), WARMS_IN, seconds);
-
-    const { goal } = light;
-    const place = besideTexts(goal);
-    const slow = still ? 0 : Math.exp(-seconds / STEPS_ASIDE);
-
-    for (const axis of ['x', 'y'] as const) {
-        const steps = place[axis] - goal[axis];
-        aside[axis] = steps + (aside[axis] - steps) * slow;
-
-        if (Math.abs(aside[axis] - steps) < 0.3) aside[axis] = steps;
-    }
 
     known = undefined;
 }
