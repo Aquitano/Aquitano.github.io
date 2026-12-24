@@ -175,10 +175,17 @@ const SHADE = 'rgb(6 30 44 / 0.4)';
 
 /**
  * The people and the receiver around the launch site, or all of them to its left where the right is taken. The light is
- * behind them, so their shadows fall towards the viewer and lean `lean` cells to the side with every row.
+ * behind them, so their shadows fall towards the viewer and lean `lean` cells to the side with every row. The people hop.
  */
-export const drawLaunchCrew = (paint: Paint, x: number, bottom: number, toTheLeft: boolean, lean = 0) => {
-    for (const { x: offset, aside, rows } of LAUNCH_CREW) {
+export const drawLaunchCrew = (
+    paint: Paint,
+    x: number,
+    bottom: number,
+    toTheLeft: boolean,
+    lean = 0,
+    hopOf: (member: number) => number = () => 0,
+) => {
+    for (const [member, { x: offset, aside, rows }] of LAUNCH_CREW.entries()) {
         const left = Math.round(x) + (toTheLeft ? aside : offset);
         const foot = Math.round(bottom);
 
@@ -188,7 +195,8 @@ export const drawLaunchCrew = (paint: Paint, x: number, bottom: number, toTheLef
             }
         }
 
-        drawSprite(paint, rows, left, foot);
+        // The antenna stays on the ground.
+        drawSprite(paint, rows, left, foot - (rows[0].length > 4 ? 0 : hopOf(member)));
     }
 };
 

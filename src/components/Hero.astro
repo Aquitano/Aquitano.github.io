@@ -279,12 +279,14 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 <script>
     import { awayFromTown, hidesSky } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { createGround, placeIn, placeOf, type Ground } from '../lib/grounds';
     import { cellNow } from '../lib/layout';
     import { letBreak } from '../lib/loose';
     import { boxOf } from '../lib/places';
     import { sunlight } from '../lib/sun';
-    import { createLand, createShine, landColor } from '../lib/town';
+    import { createLand, createShine, landColor, type Land } from '../lib/town';
     import { view } from '../lib/view';
+    import { answerTo, hear, tell, type Point } from '../lib/world';
 
     /** How much of the dusk the town takes on when the sun goes behind the words. */
     const WARMS = 0.5;
@@ -299,7 +301,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     const SHINES_PER_SECOND = 12;
 
     /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
-    const BOAT = { waits: 25, speed: 14, rocks: 1.1 };
+    const BOAT = { waits: 25, speed: 14, rocks: 1.1, funnel: { x: 0.6 } };
 
     /** The share of a screen after which the line of a season is out of sight. */
     const STATUS_GONE = 0.06;
@@ -315,6 +317,25 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         '--stone-shade': '#7d88a8',
     };
 
+    /** What a click finds in the drawings, in their own pixels: the towers with a bell, and the one that fires rockets. */
+    const TOWERS = {
+        town: [
+            { from: 441, to: 460, top: 28, bell: { x: 449, y: 58 } },
+            { from: 460, to: 480, top: 28, bell: { x: 470, y: 58 } },
+            { from: 480, to: 538, top: 32, bell: { x: 504, y: 52 } },
+            { from: 582, to: 611, top: 56, bell: { x: 596, y: 74 } },
+            { from: 641, to: 652, top: 48, bell: { x: 646, y: 72 } },
+        ],
+        field: [{ from: 379, to: 390, top: 72, bell: { x: 384, y: 82 } }],
+    };
+
+    const HOUSES_BEGIN = { town: 98, field: 106 };
+
+    const CASTLE = { from: 366, to: 381, top: 32, bottom: 74 };
+
+    /** The end of the forest on the hill behind the village. */
+    const FOREST_ENDS = 82;
+
     /** From here on it is dark enough for lamps. */
     const LAMPS_ON = 0.45;
 
@@ -322,10 +343,76 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         // The town here and the field at the end of the page are under the same sky.
         const drawings = [...document.querySelectorAll<HTMLImageElement>('[data-lit]')];
         const ground = document.querySelector<HTMLElement>('[data-ground]');
+        let bank: Ground | undefined;
+
+        /** Whoever touches the fog does not reach what is behind it, and neither landscape answers for the other. */
+        const isTouched = (target: Element, isAbove: boolean) =>
+            stage.contains(target) === isAbove && !target.closest('[data-fog]');
+
+        /** The town here and the village at the end hear each other's bells. */
+        const villages: { land: Land; bell: Point }[] = [];
+
+        /** What a click does to a drawing with houses. */
+        const answerIn = async (image: HTMLImageElement, land: Land, isTown: boolean) => {
+            const towers = isTown ? TOWERS.town : TOWERS.field;
+            const housesBegin = isTown ? HOUSES_BEGIN.town : HOUSES_BEGIN.field;
+            const grown = await createGround(image);
+
+            if (!grown) return undefined;
+
+            villages.push({ land, bell: towers[0].bell });
+
+            const answer = (at: Point, { x, y }: Point): boolean => {
+                const tower = towers.find(({ from, to, top }) => x >= from && x < to && y >= top && y < housesBegin);
+
+                if (tower) {
+                    const wakes = land.ring(tower.bell);
+
+                    for (const other of villages) if (other.land !== land) other.land.ring(other.bell, wakes);
+
+                    tell('bell', placeOf(image, tower.bell));
+
+                    return true;
+                }
+
+                if (isTown && x >= CASTLE.from && x < CASTLE.to && y >= CASTLE.top && y < CASTLE.bottom) {
+                    tell('rocket', placeOf(image, { x: (CASTLE.from + CASTLE.to) / 2, y: CASTLE.top }));
+
+                    return true;
+                }
+
+                if (land.knock({ x, y })) return true;
+
+                if (grown.isWheat({ x, y })) grown.ripple({ x, y });
+                else if (grown.isMeadow({ x, y }) && (isTown || y < FOREST_ENDS)) tell('birds', at);
+                else if (grown.isMeadow({ x, y }) && y > housesBegin) {
+                    grown.sow({ x, y });
+                    grown.grow({ x, y });
+                    tell('seeds', at);
+                } else return false;
+
+                return true;
+            };
+
+            answerTo('land', (at, target) => {
+                const place = placeIn(image, at);
+
+                return isTouched(target, isTown) && grown.isSolid(place) && answer(at, place);
+            });
+
+            return grown;
+        };
 
         const light = async () => {
             const lands = await Promise.all(
-                drawings.map(async (image) => ({ isAbove: stage.contains(image), show: await createLand(image) })),
+                drawings.map(async (image) => {
+                    const land = await createLand(image);
+                    const isTown = image.hasAttribute('data-town');
+                    const hasHouses = isTown || image.hasAttribute('data-field');
+                    const grown = land && hasHouses ? await answerIn(image, land, isTown) : undefined;
+
+                    return { isAbove: stage.contains(image), show: land?.show, shade: grown?.shade };
+                }),
             );
 
             /** What stands in one landscape takes on the light only while somebody can see it. */
@@ -346,14 +433,19 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
                     for (const show of shows) show({ dusk, night });
 
+                    const daylight = 1 - dusk * 0.3 - night * 0.55;
+
+                    for (const land of lands) if (land.isAbove === isAbove) land.shade?.(daylight);
+
                     if (isAbove) {
+                        bank?.shade(daylight);
                         stage.style.setProperty('--fog', landColor('#d9e1fa', { dusk, night }));
 
                         return;
                     }
 
                     ground?.toggleAttribute('data-dark', night > LAMPS_ON);
-                    ground?.style.setProperty('--daylight', (1 - dusk * 0.3 - night * 0.55).toFixed(2));
+                    ground?.style.setProperty('--daylight', daylight.toFixed(2));
 
                     for (const [name, color] of Object.entries(STANDS)) {
                         ground?.style.setProperty(name, landColor(color, { dusk, night }));
@@ -368,6 +460,29 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         light().catch(() => {});
 
         const river = stage.querySelector<HTMLImageElement>('[data-meadow] img');
+
+        const touchTheBank = async () => {
+            bank = river ? await createGround(river) : undefined;
+
+            answerTo('land', (at, target) => {
+                const place = river && isTouched(target, true) && placeIn(river, at);
+
+                if (!place || !bank?.isSolid(place)) return false;
+
+                if (bank.isWet(place)) {
+                    bank.throwPebble(place);
+                    tell('splash', at);
+                } else {
+                    bank.sow(place);
+                    bank.grow(place);
+                    tell('seeds', at);
+                }
+
+                return true;
+            });
+        };
+
+        touchTheBank().catch(() => {});
 
         const glitter = async () => {
             const shine = river && (await createShine(river));
@@ -426,6 +541,26 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             };
 
             const idle = gsap.delayedCall(BOAT.waits, sail);
+
+            answerTo('front', ({ x, y }) => {
+                const box = boat?.style.visibility === 'inherit' ? boat.getBoundingClientRect() : undefined;
+                const isOnBoard = box && x > box.left && x < box.right && y > box.top && y < box.bottom;
+
+                if (isOnBoard) tell('hoot', { x: box.left + box.width * BOAT.funnel.x, y: box.top });
+
+                return Boolean(isOnBoard);
+            });
+
+            hear('splash', ({ x }) => {
+                const box = boat?.getBoundingClientRect();
+
+                if (box && x > box.left - box.width / 2 && x < box.right + box.width / 2)
+                    gsap.fromTo(
+                        '[data-boat] img',
+                        { rotation: 0 },
+                        { keyframes: { rotation: [0, 4, -3, 2, -1, 0] }, duration: 1.6, transformOrigin: '50% 100%' },
+                    );
+            });
 
             for (const type of ['pointermove', 'pointerdown', 'keydown', 'scroll', 'touchmove']) {
                 window.addEventListener(type, () => idle.restart(true), { passive: true });

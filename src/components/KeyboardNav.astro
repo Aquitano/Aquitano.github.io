@@ -4,6 +4,7 @@ const SHORTCUTS = [
     { keys: ['k'], label: 'Previous stop' },
     { keys: ['g', 'g'], label: 'Jump to top' },
     { keys: ['Shift', 'G'], label: 'Jump to contact' },
+    { keys: ['x'], label: 'Touch something' },
     { keys: ['?'], label: 'Toggle this panel' },
     { keys: ['Esc'], label: 'Close' },
 ];
@@ -151,6 +152,7 @@ const SHORTCUTS = [
 </style>
 
 <script>
+    import { touchSomething } from '../lib/world';
     import { track } from '../lib/analytics';
     import { stopsOnPage } from '../lib/stops';
     import { pauseScroll, resumeScroll, scrollToTarget, targetScrollY } from '../lib/lenis';
@@ -279,6 +281,9 @@ const SHORTCUTS = [
                 case 'k':
                     e.preventDefault();
                     goTo(previousIndex());
+                    break;
+                case 'x':
+                    touchSomething();
                     break;
                 case 'G':
                     if (!e.shiftKey) break;

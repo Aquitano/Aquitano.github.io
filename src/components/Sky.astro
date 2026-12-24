@@ -22,6 +22,7 @@
     import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/course';
     import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
     import { cellNow, isWide } from '../lib/layout';
+    import { spellOut } from '../lib/letters';
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
     import { forgetBoxes, textBoxes } from '../lib/quiet';
@@ -29,6 +30,7 @@
     import { drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
     import { readView, view } from '../lib/view';
+    import { gustsNow } from '../lib/wind';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
@@ -196,6 +198,7 @@
             const { altitude } = currentReading();
             const km = altitude / 1000;
             const spellings = spelled();
+            spellOut(spellings.flat());
             // The light has changed for as long as nobody could see it.
             const delta = isHidden ? seconds - lastSeconds : Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
@@ -229,6 +232,11 @@
                     y: box.y / cell,
                     width: box.width / cell,
                     height: box.height / cell,
+                })),
+                gusts: gustsNow().map((gust) => ({
+                    x: gust.x / cell,
+                    y: gust.y / cell,
+                    strength: Number(gust.strength.toFixed(3)),
                 })),
                 sun: {
                     x: Math.round(x / cell),

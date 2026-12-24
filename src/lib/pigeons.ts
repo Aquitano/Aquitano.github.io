@@ -55,6 +55,11 @@ const AWAY = ROUND * 2;
 
 const RISES = 0.9;
 
+/** How many of them come for seeds, and the seconds they take to get there or back and to eat them. */
+const MEAL = { guests: 6, flies: 1.1, eats: 3.6 };
+
+const MEAL_LASTS = MEAL.flies * 2 + MEAL.eats;
+
 /** The round they fly, in pixels of the town's drawing. It leads around the towers and stays below the tagline. */
 const CIRCLE = { x: 515, y: 46, across: 44, high: 7 };
 
@@ -113,10 +118,21 @@ const cornerOf = (element: HTMLElement, cell: number) => {
 
 /**
  * A flock on the cathedral and on the sign in the meadow. All of it flies up when somebody comes too close, and settles
- * again once it is left alone. While nobody looks some of them move to the letters of `greeting`.
+ * again once it is left alone. While nobody looks some of them move to the letters of `greeting`. For seeds they come
+ * down to the meadow, and one of those that have eaten `follows` whoever has fed it.
  */
-export function createPigeons(town: HTMLElement, sign: HTMLElement, greeting: HTMLElement) {
+export function createPigeons(
+    town: HTMLElement,
+    sign: HTMLElement,
+    greeting: HTMLElement,
+    follows: (from: Point) => void,
+) {
     let flewAt = -Infinity;
+    let meal = { at: -Infinity, x: 0, y: 0 };
+    let hasLeft = false;
+    /** Where each of them is, and where it was when it had to fly. */
+    let now: Point[] = [];
+    let before: Point[] = [];
     /** Places on the letters for the first few of them, until they have flown home from there. */
     let letters: Point[] = [];
 
@@ -138,7 +154,19 @@ export function createPigeons(town: HTMLElement, sign: HTMLElement, greeting: HT
         perches(cell).some(({ x, y }) => Math.hypot(x - at.x / cell, y - at.y / cell) < TOO_CLOSE);
 
     const startle = (seconds: number) => {
-        if (seconds - flewAt > AWAY) flewAt = seconds;
+        if (seconds - flewAt <= AWAY) return;
+
+        flewAt = seconds;
+        before = now;
+        meal.at = -Infinity;
+    };
+
+    /** Seeds have fallen there, in cells. Those that are up in the air come once they are back. */
+    const feed = ({ x, y }: Point, seconds: number) => {
+        if (seconds - meal.at < MEAL_LASTS) return;
+
+        letters = [];
+        meal = { at: Math.max(seconds + 0.5, flewAt + AWAY + 0.2), x, y };
     };
 
     const moveToLetters = () => {
@@ -159,11 +187,39 @@ export function createPigeons(town: HTMLElement, sign: HTMLElement, greeting: HT
 
         const corner = cornerOf(town, cell);
 
-        for (const [i, { x, y }] of perches(cell).entries()) {
+        const places = perches(cell);
+        const guests = places.length - 1 - MEAL.guests;
+        const eaten = seconds - meal.at;
+
+        if (eaten > MEAL.flies + MEAL.eats && eaten < MEAL_LASTS && !hasLeft) {
+            hasLeft = true;
+            follows(now[guests + 1]);
+        }
+
+        for (const [i, { x, y }] of places.entries()) {
             const age = seconds - flewAt - i * 0.06;
+
+            if (hasLeft && i === guests + 1) continue;
+
+            const isGuest = i > guests && i <= guests + MEAL.guests;
+            const own = eaten - (i - guests) * 0.09;
+
+            if (isGuest && own > 0 && own < MEAL_LASTS && seconds - flewAt > AWAY) {
+                const seat = i - guests;
+                const eats = { x: meal.x + ((seat * 9) % 23) - 11, y: meal.y + ((seat * 5) % 7) - 3 };
+                const share = smooth(clamp(0, 1, Math.min(own, MEAL_LASTS - own) / MEAL.flies));
+                const at = { x: interpolate(x, eats.x, share), y: interpolate(y, eats.y, share) };
+                const pecks = Math.sin(Math.floor(seconds * 6) * 12.9 + i * 78.2) > -0.2;
+                const beats = FLIES[Math.floor(seconds * 11 + i) % FLIES.length];
+                now[i] = at;
+                drawBird(paint, share < 1 ? beats : pecks ? SITS.down : SITS.ahead, at.x - 1, at.y - 2);
+
+                continue;
+            }
 
             if (age <= 0 || age >= AWAY) {
                 const looksDown = Math.sin(Math.floor(seconds * 2.5) * 12.9 + i * 78.2) > 0.6;
+                now[i] = { x, y };
                 drawBird(paint, looksDown ? SITS.down : SITS.ahead, x - 1, y - 2);
 
                 continue;
@@ -178,11 +234,14 @@ export function createPigeons(town: HTMLElement, sign: HTMLElement, greeting: HT
 
             const share = smooth(clamp(0, 1, Math.min(age, AWAY - age) / RISES));
             const beat = FLIES[Math.floor(seconds * 11 + i) % FLIES.length];
-            drawBird(paint, beat, interpolate(x, round.x, share) - 3, interpolate(y, round.y, share) - 2);
+            const from = age < AWAY / 2 ? (before.at(i) ?? { x, y }) : { x, y };
+            const at = { x: interpolate(from.x, round.x, share), y: interpolate(from.y, round.y, share) };
+            now[i] = at;
+            drawBird(paint, beat, at.x - 3, at.y - 2);
         }
     };
 
-    return { draw, startle, isClose, moveToLetters };
+    return { draw, startle, feed, isClose, moveToLetters };
 }
 
 /** A pigeon seen from close by, with its wings up, level and down. Its paper has the colour of a marked text. */

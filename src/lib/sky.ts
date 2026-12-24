@@ -1,6 +1,7 @@
 import { Geometry, Mesh, Program, RenderTarget, Renderer, Texture, Triangle } from 'ogl';
 import type { Box } from './quiet';
 import { SHOWS_FROM, WORDS_EDGE, type Word } from './skyWords';
+import { GUSTS } from './wind';
 
 /** From the stratosphere to a white cloud. The sky only ever uses these colours and dithers between neighbours. */
 export const RAMP = [
@@ -255,12 +256,19 @@ vec2 windReach(float scatter) {
     return vec2(3.0, 1.6) * grainOfWord() + scatter * vec2(30.0, 12.0);
 }
 
+// How many cells a gust pushes what it leaves of a cloud
+#define PUSH 12.0
+
 vec2 middleOfWord() {
     return (uSize * 0.5 - ${WORDS_EDGE}.0) * uPlace.z;
 }
 `;
 
-const wordVertex = /* glsl */ `#version 300 es
+/** The wind blows only for a moment after a click, and a shader that does not know it is quicker. */
+const windy = (isWindy: boolean) => `#define WINDY ${isWindy ? 1 : 0}`;
+
+const wordVertex = (isWindy: boolean) => /* glsl */ `#version 300 es
+${windy(isWindy)}
 in vec2 position;
 uniform vec2 uCells;
 uniform vec4 uPlace;
@@ -268,12 +276,19 @@ uniform vec2 uSize;
 uniform vec4 uShows;
 uniform vec2 uTurn;
 uniform float uScatter;
+uniform vec3 uGusts[${GUSTS}];
 
 ${wordPlace}
 void main() {
     vec2 middle = middleOfWord();
     // The wind carries nothing further than half of its strength.
+#if WINDY
+    float blown = 0.0;
+    for (int i = 0; i < ${GUSTS}; i++) blown = max(blown, uGusts[i].z);
+    vec2 reach = windReach(max(uScatter, blown)) * 0.5 + 1.0 + blown * PUSH;
+#else
     vec2 reach = windReach(uScatter) * 0.5 + 1.0;
+#endif
     vec2 local = mix(uShows.xy * uPlace.z - reach, uShows.zw * uPlace.z + reach, position);
     vec2 cell = uPlace.xy + middle + mat2(uTurn.x, uTurn.y, -uTurn.y, uTurn.x) * (local - middle);
     gl_Position = vec4(cell.x / uCells.x * 2.0 - 1.0, 1.0 - cell.y / uCells.y * 2.0, 0.0, 1.0);
@@ -285,7 +300,8 @@ void main() {
  * upper half where it is a marked word. All of it is counted from the word's own corner, so that a word that moves takes its edges, bumps and dither pattern along, and the second pass only
  * has to light it.
  */
-const wordFragment = /* glsl */ `${common}
+const wordFragment = (isWindy: boolean) => /* glsl */ `${common}
+${windy(isWindy)}
 uniform sampler2D uWord;
 uniform sampler2D uHeads;
 // The word's corner in cells, its scale, and its font size in cells before scaling
@@ -295,6 +311,8 @@ uniform vec2 uSize;
 uniform vec2 uTurn;
 uniform float uScatter;
 uniform float uMarked;
+// Where somebody has let the wind blow, in cells, and how strong it is there
+uniform vec3 uGusts[${GUSTS}];
 
 ${wordPlace}
 // Round heads of cloud with creases between them. The nearest one is almost always in the closest four squares.
@@ -319,8 +337,22 @@ void main() {
     float grain = grainOfWord();
     vec2 em = local / uPlace.z / size;
     float scatter = uScatter;
+    vec2 pushed = vec2(0.0);
+#if WINDY
+    float reach = 12.0 + uCells.x * 0.05;
+    for (int i = 0; i < ${GUSTS}; i++) {
+        if (uGusts[i].z == 0.0) continue;
+        vec2 away = cell - uGusts[i].xy;
+        float far = length(away);
+        // It tears a hole with a ragged edge.
+        float torn = far + (noise(cell * 0.09 + uTime * 0.3) - 0.5) * reach * 0.8;
+        float blown = uGusts[i].z * (1.0 - smoothstep(reach * 0.2, reach, torn));
+        scatter = max(scatter, blown);
+        pushed += away / max(far, 1.0) * blown * PUSH;
+    }
+#endif
     vec2 wind = vec2(fbm(vec2(em.x * 3.1 - uTime * 0.06, em.y * 4.5)) - 0.47, noise(em * 5.4 + uTime * 0.05) - 0.5);
-    vec2 at = local + wind * windReach(scatter);
+    vec2 at = local - pushed + wind * windReach(scatter);
     vec2 uv = (at / uPlace.z + ${WORDS_EDGE}.0) / uSize;
 
     vec2 ink = texture(uWord, uv).rg;
@@ -702,6 +734,8 @@ type SkyState = Light & {
     headings: Spelling[][];
     /** Where text stands in front of the sky. Clouds and stars keep clear of it. */
     quiet: Box[];
+    /** Where somebody has let the wind blow, and how strongly, from 0 to 1. */
+    gusts: { x: number; y: number; strength: number }[];
     /**
      * The sun's place and radius in cells. How much of its disk shows, how strong its light is, how far the evening has
      * come because it is behind a heading, and how red it is there go from 0 to 1.
@@ -804,6 +838,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
         uMarked: { value: 0 },
+        uGusts: { value: [[0, 0, 0]] },
     };
 
     const uniforms = {
@@ -828,23 +863,23 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
     const flat = { depthTest: false, depthWrite: false };
 
-    const wordProgram = new Program(gl, {
-        vertex: wordVertex,
-        fragment: wordFragment,
-        uniforms: wordUniforms,
-        transparent: true,
-        cullFace: false,
-        ...flat,
-    });
+    const square = new Geometry(gl, { position: { size: 2, data: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]) } });
 
-    // Where two words overlap there is as much cloud as the thicker one has.
-    wordProgram.setBlendFunc(gl.ONE, gl.ONE);
-    wordProgram.setBlendEquation(context.MAX, context.MAX);
+    const [calm, blown] = [false, true].map((isWindy) => {
+        const program = new Program(gl, {
+            vertex: wordVertex(isWindy),
+            fragment: wordFragment(isWindy),
+            uniforms: wordUniforms,
+            transparent: true,
+            cullFace: false,
+            ...flat,
+        });
 
-    const quad = new Mesh(gl, {
-        mode: gl.TRIANGLE_STRIP,
-        geometry: new Geometry(gl, { position: { size: 2, data: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]) } }),
-        program: wordProgram,
+        // Where two words overlap there is as much cloud as the thicker one has.
+        program.setBlendFunc(gl.ONE, gl.ONE);
+        program.setBlendEquation(context.MAX, context.MAX);
+
+        return new Mesh(gl, { mode: gl.TRIANGLE_STRIP, geometry: square, program });
     });
 
     const screen = new Triangle(gl);
@@ -879,7 +914,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const isSeen = ({ word, y, scale, scatter }: Spelling) =>
         scatter < 1 && y - WORDS_EDGE * scale < shared.uCells.value[1] && y + (word.height + WORDS_EDGE) * scale > 0;
 
-    const writeLetters = (words: Spelling[]) => {
+    const writeLetters = (words: Spelling[], isWindy: boolean) => {
         renderer.bindFramebuffer(letters);
         gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -897,14 +932,14 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uMarked.value = word.marked ? 1 : 0;
-            renderer.render({ scene: quad, target: letters, sort: false, frustumCull: false });
+            renderer.render({ scene: isWindy ? blown : calm, target: letters, sort: false, frustumCull: false });
         }
     };
 
     return {
         resize,
         take,
-        render({ seconds, km, rise, horizon, headings, quiet, dusk, night, sun, moon }) {
+        render({ seconds, km, rise, horizon, headings, quiet, gusts, dusk, night, sun, moon }) {
             const air = airAt(km);
             const words = headings.flat();
 
@@ -914,6 +949,12 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             }
 
             shared.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => centred(quiet[i] ?? NOWHERE));
+
+            wordUniforms.uGusts.value = Array.from({ length: GUSTS }, (_, i) => {
+                const { x, y, strength } = gusts.at(i) ?? { x: 0, y: 0, strength: 0 };
+
+                return [x, y, strength];
+            });
 
             // Words that hang still while the sky moves past them are the same picture until the next step of time.
             const places = words.map(({ word, x, y, scale, scatter, turn }) => [
@@ -925,9 +966,15 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                 turn,
             ]);
 
-            const key = JSON.stringify([seconds, shared.uCells.value, shared.uQuiet.value, places]);
+            const key = JSON.stringify([
+                seconds,
+                shared.uCells.value,
+                shared.uQuiet.value,
+                wordUniforms.uGusts.value,
+                places,
+            ]);
 
-            if (key !== written) writeLetters(words);
+            if (key !== written) writeLetters(words, gusts.length > 0);
 
             written = key;
 

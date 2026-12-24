@@ -1,5 +1,7 @@
-import { DUSK, RAMP } from './sky';
+import { gsap } from './gsap';
 import { boxOf } from './places';
+import { DUSK, RAMP } from './sky';
+import type { Point } from './world';
 
 type Rgb = [number, number, number];
 
@@ -47,7 +49,7 @@ export const landColor = (hex: string, { dusk, night }: { dusk: number; night: n
 type Sheet = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 
 /** A canvas that lies over a drawing, pixel for pixel. */
-const sheetOver = (image: HTMLImageElement): Sheet | undefined => {
+export const sheetOver = (image: HTMLImageElement): Sheet | undefined => {
     const canvas = document.createElement('canvas');
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
@@ -86,9 +88,19 @@ const repaint = ({ ctx }: Sheet, pixels: ImageData, tint: Tint) => {
     ctx.putImageData(copy, 0, 0);
 };
 
-type Pane = { cells: { x: number; y: number }[]; from: number };
+/** `from` is how dark it gets before its light goes on, and `isLit` what somebody has made of it since then. */
+type Pane = { cells: Point[]; from: number; wall: number; isLit?: boolean };
 
-/** The windows of the town, each a patch of pane-coloured pixels that touch, and how dark it gets before its light goes on. */
+/** How far apart the windows of one house are at most, in pixels of the drawing. */
+const NEXT_WINDOW = { x: 7, y: 8 };
+
+/** Pixels of the drawing between a click and the windows of the house that it is meant for. */
+const KNOCKS = 9;
+
+/** The bell wakes everybody that it reaches, and it gets this many pixels further in a second. */
+const RINGS = 210;
+
+/** The windows of the town, each a patch of pane-coloured pixels that touch, and the colour of the wall that it is in. */
 const findPanes = ({ data, width, height }: ImageData): Pane[] => {
     const left = new Set<number>();
     const [red, green, blue] = PANE;
@@ -114,11 +126,15 @@ const findPanes = ({ data, width, height }: ImageData): Pane[] => {
         }
 
         // One in eight stays dark. Nobody is home.
-        panes.push({ cells, from: Math.random() < 0.13 ? Infinity : 0.3 + Math.random() * 0.62 });
+        const from = Math.random() < 0.13 ? Infinity : 0.3 + Math.random() * 0.62;
+        panes.push({ cells, from, wall: new DataView(data.buffer).getUint32((start - 1) * 4) });
     }
 
     return panes;
 };
+
+const awayFrom = ({ x, y }: Point, { cells }: Pane) =>
+    Math.min(...cells.map((own) => Math.hypot(own.x - x, own.y - y)));
 
 /** Paints a strip of landscape for the evening and the night. The returned function shows as much of both as it is told. */
 export async function createLand(image: HTMLImageElement) {
@@ -134,15 +150,14 @@ export async function createLand(image: HTMLImageElement) {
     repaint(dusk, pixels, TINTS.dusk);
     repaint(night, pixels, TINTS.night);
     const panes = findPanes(pixels);
+    let evening = 0;
     let lit = '';
 
-    return (light: { dusk: number; night: number }) => {
-        dusk.canvas.style.opacity = light.dusk.toFixed(3);
-        night.canvas.style.opacity = light.night.toFixed(3);
+    const isOn = ({ from, isLit }: Pane) => isLit ?? evening > from;
 
-        const evening = Math.max(light.dusk * 0.8, light.night * 1.1);
-        const on = panes.filter(({ from }) => evening > from);
-        const key = String(on.length);
+    const showLamps = () => {
+        const on = panes.filter(isOn);
+        const key = on.map(({ cells: [{ x, y }] }) => `${x},${y}`).join();
 
         if (key === lit) return;
 
@@ -159,10 +174,83 @@ export async function createLand(image: HTMLImageElement) {
             }
         }
     };
+
+    /** All windows of the house that this one belongs to: those in a wall of the same colour, from one to the next. */
+    const houseOf = (first: Pane) => {
+        const house = new Set([first]);
+
+        for (const { cells, wall } of house) {
+            const [{ x, y }] = cells;
+
+            for (const other of panes) {
+                const [next] = other.cells;
+                const isNext = Math.abs(next.x - x) <= NEXT_WINDOW.x && Math.abs(next.y - y) <= NEXT_WINDOW.y;
+
+                if (isNext && other.wall === wall) house.add(other);
+            }
+        }
+
+        return [...house];
+    };
+
+    return {
+        show: (light: { dusk: number; night: number }) => {
+            dusk.canvas.style.opacity = light.dusk.toFixed(3);
+            night.canvas.style.opacity = light.night.toFixed(3);
+            evening = Math.max(light.dusk * 0.8, light.night * 1.1);
+            showLamps();
+        },
+        /** Somebody knocks at a place in the drawing. The lamps of that house go on, or out, and stay like that. */
+        knock: (at: Point) => {
+            const [nearest] = panes.toSorted((a, b) => awayFrom(at, a) - awayFrom(at, b));
+
+            if (!nearest || awayFrom(at, nearest) > KNOCKS) return false;
+
+            const house = houseOf(nearest);
+            const goesOn = !house.some(isOn);
+
+            for (const pane of house) pane.isLit = goesOn;
+
+            showLamps();
+
+            return true;
+        },
+        /**
+         * A bell rings there, and house after house wakes up. Where most are awake, they go to sleep. Says which of the
+         * two it is.
+         */
+        ring: (at: Point, goesOn = panes.filter(isOn).length < panes.length / 2) => {
+            const sound = { reaches: 0 };
+            const waiting = new Set(panes);
+            const widest = Math.max(...panes.map((pane) => awayFrom(at, pane)));
+
+            gsap.to(sound, {
+                reaches: widest + 1,
+                duration: widest / RINGS,
+                ease: 'none',
+                snap: { reaches: 6 },
+                onUpdate: () => {
+                    for (const pane of waiting) {
+                        if (awayFrom(at, pane) > sound.reaches) continue;
+
+                        waiting.delete(pane);
+                        // Once they do what the hour would have made them do, they follow the sun again.
+                        pane.isLit = goesOn === evening > pane.from ? undefined : goesOn;
+                    }
+
+                    showLamps();
+                },
+            });
+
+            return goesOn;
+        },
+    };
 }
 
+export type Land = NonNullable<Awaited<ReturnType<typeof createLand>>>;
+
 /** Blue enough to be the river in src/assets/land/land-near.png, or one of the reflections on it, which are above the bank. */
-const isWater = (red: number, green: number, blue: number) => blue > green && blue > red + 40;
+export const isWater = (red: number, green: number, blue: number) => blue > green && blue > red + 40;
 
 type Shine = {
     /** Where the light is, in CSS pixels from the left of the screen. */

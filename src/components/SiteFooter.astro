@@ -743,6 +743,8 @@ const doneIcon = pixelPath([
     import { contact } from '../lib/data';
     import { copyText, EMAIL_COPIED } from '../lib/email';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { pushedBy } from '../lib/wind';
+    import { hear } from '../lib/world';
 
     const SHOWN_MS = 2400;
 
@@ -778,6 +780,29 @@ const doneIcon = pixelPath([
     const tethered = document.querySelector<HTMLElement>('[data-tethered]');
 
     const balloon = tethered?.querySelector<HTMLElement>('.picture');
+
+    /** How far a gust bends the line of the balloon in the meadow, in degrees. */
+    const BENDS = 26;
+
+    hear('gust', (at) => {
+        if (!balloon || gsap.isTweening(balloon)) return;
+
+        const { left, top, width, height } = balloon.getBoundingClientRect();
+
+        if (top > window.innerHeight) return;
+
+        const push = pushedBy(at, { x: left + width / 2, y: top + height / 2 });
+        gsap.fromTo(
+            balloon,
+            { rotation: 0 },
+            {
+                keyframes: { rotation: [0, push.x * BENDS, push.x * BENDS * -0.4, push.x * BENDS * 0.15, 0] },
+                duration: 2.2,
+                transformOrigin: '50% 160%',
+                clearProps: 'transform',
+            },
+        );
+    });
 
     /** The balloon lets go and leaves through the top of the screen, while the page follows it up. */
     const takeOff = () => {
