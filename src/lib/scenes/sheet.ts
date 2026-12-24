@@ -46,7 +46,14 @@ export const createSheet = (calm: boolean): Scene => {
     const wrong = new Map<number, Edit>();
     let began = Infinity;
 
-    const isChecking = (now: number) => now >= began && now < began + CHECK.takes;
+    /** How much of the table the check has passed. With less motion it takes no time. */
+    const shareAt = (now: number) => {
+        if (now < began) return 0;
+
+        return calm ? 1 : clamp01((now - began) / CHECK.takes);
+    };
+
+    const isChecking = (now: number) => now >= began && shareAt(now) < 1;
 
     const flagged = () => [...wrong.values()].filter(({ isFlagged }) => isFlagged);
 
@@ -73,11 +80,9 @@ export const createSheet = (calm: boolean): Scene => {
 
     /** Flags whatever the check has passed at a moment. */
     const check = (now: number) => {
-        const passed = clamp01((now - began) / CHECK.takes) * SHEET.columns;
+        for (const edit of wrong.values()) edit.isFlagged ||= edit.column < shareAt(now) * SHEET.columns;
 
-        for (const edit of wrong.values()) edit.isFlagged ||= edit.column < passed;
-
-        if (now < began + CHECK.takes) return;
+        if (isChecking(now)) return;
 
         // Whatever somebody wrote behind the line while it was on its way gets a check of its own.
         began = flagged().length < wrong.size ? now + CHECK.waits : Infinity;
@@ -104,7 +109,7 @@ export const createSheet = (calm: boolean): Scene => {
         sweep: (now, at) => scatter(at, now, THROWS.stroke, THROWS.near),
         isBusy: () => began < Infinity,
         tells: (now) => {
-            const checked = Math.round(clamp01((now - began) / CHECK.takes) * SHEET.columns * SHEET.rows);
+            const checked = Math.round(shareAt(now) * SHEET.columns * SHEET.rows);
 
             return [isChecking(now) ? `${checked.toLocaleString('en')} edits checked` : flags()];
         },
@@ -119,7 +124,7 @@ export const createSheet = (calm: boolean): Scene => {
             for (const { column, row } of wrong.values()) fill(SHEET.x + column, SHEET.y + row, 1, 1, '#e0401c');
 
             if (isChecking(now)) {
-                const line = Math.floor(clamp01((now - began) / CHECK.takes) * SHEET.columns);
+                const line = Math.floor(shareAt(now) * SHEET.columns);
                 fill(SHEET.x + line, SHEET.y - 6, 2, SHEET.rows + 8, COLORS.sign);
             }
         },
