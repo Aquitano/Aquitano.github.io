@@ -472,6 +472,10 @@ html:not([data-sky]) body:not(:has([data-hero])) {
             top: var(--titles, 30svh);
             left: max(var(--gutter), (100% - var(--measure)) / 2);
         }
+
+        .stop[data-job] .stop-text {
+            top: var(--job-titles, 30svh);
+        }
     }
 
     /* A finger flies to one stop at a time, however hard it flicks. The menu flies past them. */

@@ -7,12 +7,10 @@ export const isWide = () => landscape.matches;
 
 /** The heights on the screen that every stop shares, in CSS pixels. */
 type Stage = {
-    /** Where the titles begin. */
-    titles: number;
     /** The middle of what a stop shows between the header and the sign. */
     middle: number;
-    /** Where that ends. */
-    floor: number;
+    /** Where the picture of a job ends, and that of a project. */
+    floors: { job: number; project: number };
 };
 
 /** Free pixels of the small type above the sign, and between a picture and the title below it. */
@@ -30,9 +28,14 @@ const heightOf = (element: HTMLElement | null) => element?.offsetHeight ?? 0;
 
 let stage: Stage | undefined;
 
+/** The height of a text without the switch at its end, which can stand beside the sign on an upright screen. */
+const heightAbove = (text: HTMLElement) =>
+    text.querySelector<HTMLElement>('[data-beside-sign]')?.offsetTop ?? heightOf(text);
+
 /**
  * Finds one height for the titles of all stops: the one at which the longest text still ends above the sign. It is
- * measured, because it depends on how the texts break into lines.
+ * measured, because it depends on how the texts break into lines. On an upright screen that would take the room from the
+ * pictures, and there the jobs, which have more to say, have a height of their own.
  */
 const measure = (): Stage => {
     const root = document.documentElement;
@@ -45,12 +48,19 @@ const measure = (): Stage => {
     const floor = screen - (signHeight ? signHeight + 4 * cell : 0) - GAP.sign * dot;
     const texts = [...document.querySelectorAll<HTMLElement>('.stop-text')];
     const list = texts.find((text) => text.matches('.shared'));
-    const longest = Math.max(0, ...texts.map((text) => (text === list ? 0 : heightOf(text))));
+
+    const [jobs, projects] = [true, false].map((isJob) =>
+        texts.filter((text) => text !== list && (text.closest('[data-job]') !== null) === isJob),
+    );
+
+    const longestOf = (group: HTMLElement[], measured: (text: HTMLElement) => number = heightOf) =>
+        Math.max(0, ...group.map(measured));
 
     const titlesFor = (height: number) =>
         isWide() ? header + Math.max(GAP.sign * dot, (floor - header - height) * LIES) : floor - height;
 
-    let titles = titlesFor(longest);
+    let titles = titlesFor(longestOf(isWide() ? texts.filter((text) => text !== list) : projects));
+    const jobTitles = isWide() ? titles : titlesFor(longestOf(jobs, signHeight ? heightAbove : heightOf));
 
     for (const brief of list ? BRIEF : []) {
         if (brief) list?.setAttribute('data-brief', brief);
@@ -65,10 +75,11 @@ const measure = (): Stage => {
         }
     }
 
-    titles = Math.round(titles);
-    root.style.setProperty('--titles', `${titles}px`);
+    root.style.setProperty('--titles', `${Math.round(titles)}px`);
+    root.style.setProperty('--job-titles', `${Math.round(jobTitles)}px`);
+    const floorAbove = (top: number) => (isWide() ? floor : Math.round(top) - GAP.title * dot);
 
-    return { titles, middle: (header + floor) / 2, floor: isWide() ? floor : titles - GAP.title * dot };
+    return { middle: (header + floor) / 2, floors: { job: floorAbove(jobTitles), project: floorAbove(titles) } };
 };
 
 export const measureStage = () => {

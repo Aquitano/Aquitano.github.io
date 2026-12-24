@@ -1,6 +1,7 @@
 ---
+import Dates from './Dates.astro';
 import OperateKey from './OperateKey.astro';
-import { jobs } from '../lib/data';
+import { deeper, jobs } from '../lib/data';
 
 /** The last three words share a line. Browsers balance the lines of short texts only. */
 const endsTogether = (text: string) => text.replace(/ (\S+) (\S+)$/, '\u00a0$1\u00a0$2');
@@ -10,14 +11,33 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
 
 <section id="experience" data-section="Experience" data-utc="09:06" class="relative scroll-mt-0">
     <h2 class="sr-only">Jobs</h2>
-    {jobs.map(({ id, company, role, value, context }) => {
+    {jobs.map(({ id, company, role, dates, value, result, context, also }) => {
         const number = drawings[`../assets/figures/${id}.png`]?.default;
         return (
             <article id={id} data-stop={company} data-job class="stop section-x">
                 <div data-passes data-quiet-sky class="stop-text">
                     <h3 class="stop-title pixel shaded">{company}</h3>
-                    <p class="stop-aside pixel shaded">{role}</p>
-                    <p class="stop-body pixel shaded">{endsTogether(context)}</p>
+                    <p class="stop-aside pixel shaded">
+                        {role}
+                        <span class="block">
+                            <Dates dates={dates} />
+                        </span>
+                    </p>
+                    <p class="result pixel shaded">
+                        <span class="value">{value}</span> {result}
+                    </p>
+                    <div data-deeper class="deeper">
+                        <p class="stop-body pixel shaded">{endsTogether(context)}</p>
+                        {also && <p class="stop-body pixel shaded">{endsTogether(also)}</p>}
+                    </div>
+                    {also && (
+                        <div data-beside-sign class="stop-links pixel shaded switch">
+                            <button data-deeper-switch type="button" class="link touch-target cursor-pointer">
+                                <span data-says>{deeper.more}</span>
+                                <span class="sr-only">: {company}</span>
+                            </button>
+                        </div>
+                    )}
                 </div>
                 {number && (
                     <img
@@ -25,7 +45,7 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                         src={number.src}
                         width={number.width}
                         height={number.height}
-                        alt={value}
+                        alt=""
                         class="stop-art pixels"
                     />
                 )}
@@ -34,3 +54,79 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         );
     })}
 </section>
+
+<style>
+    /* The number and what it counts, before anything else about a job */
+    .result {
+        margin-top: calc(8 * var(--dot));
+        text-wrap-style: balance;
+    }
+
+    .value {
+        color: #ffcf40;
+    }
+
+    @media (orientation: landscape) and (min-height: 30.01rem) {
+        .result {
+            --size: calc(2 * var(--dot));
+            margin-top: calc(10 * var(--dot));
+            line-height: calc(26 * var(--dot));
+        }
+    }
+
+    .switch {
+        display: none;
+    }
+
+    /* Both texts have one place, so that nothing around them moves when they change. */
+    @media (scripting: enabled) {
+        .deeper {
+            display: grid;
+        }
+
+        .deeper > * {
+            grid-area: 1 / 1;
+        }
+
+        .deeper:not([data-is-deeper]) > :nth-child(2),
+        .deeper[data-is-deeper] > :first-child {
+            visibility: hidden;
+        }
+
+        .switch {
+            display: flex;
+        }
+    }
+</style>
+
+<script>
+    import { deeper } from '../lib/data';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+
+    /** The text comes in from above in as many steps as it is pixels of its type away. */
+    const COMES = { from: 6, seconds: 0.24 };
+
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-deeper-switch]')) {
+        const texts = button.closest('.stop-text')?.querySelector<HTMLElement>('[data-deeper]');
+        const says = button.querySelector('[data-says]');
+
+        if (!texts || !says) continue;
+
+        button.addEventListener('click', () => {
+            const isDeeper = texts.toggleAttribute('data-is-deeper');
+            says.textContent = isDeeper ? deeper.back : deeper.more;
+
+            if (prefersReducedMotion()) return;
+
+            const dot = getComputedStyle(texts).getPropertyValue('--dot');
+            gsap.from(texts.children[Number(isDeeper)], {
+                y: -COMES.from * parseFloat(dot),
+                opacity: 0,
+                duration: COMES.seconds,
+                ease: `steps(${COMES.from})`,
+                clearProps: 'transform,opacity',
+                overwrite: true,
+            });
+        });
+    }
+</script>

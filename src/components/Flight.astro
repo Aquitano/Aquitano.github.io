@@ -494,11 +494,11 @@
             if (!load) return [];
 
             const { indices, isJob } = load;
-            const { middle, floor } = stageNow();
+            const { middle, floors } = stageNow();
             const end = restAt(stop);
             const top = end.y * cell;
             const keyed = indices.length === 1 && hasKey(indices[0]);
-            const bottom = isWide() ? rows * cell * 0.95 : floor;
+            const bottom = isWide() ? rows * cell * 0.95 : isJob ? floors.job : floors.project;
             const height = bottom - top - (keyed ? keys.roomFor(idOf(indices[0]), KEY_ROPE * cell) : 0);
 
             if (height < LOWEST_FRAME) return [];

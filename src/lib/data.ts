@@ -35,43 +35,68 @@ export const tagline = `${taglineHalves.claim} ${taglineHalves.proof}`;
 /** The end of the second half, which does what it says. */
 export const breaks = 'break.';
 
-/**
- * Each job has one measured number. The balloon carries it past, drawn from as many pixels as it counts. `context` has
- * room for three sentences.
- */
-export const jobs = [
+export type Job = {
+    id: string;
+    company: string;
+    role: string;
+    dates: string;
+    /** The one measured number, which the balloon carries past, drawn from as many pixels as it counts. */
+    value: string;
+    /** What the number counts. The two are read as one sentence. */
+    result: string;
+    context: string;
+    /** What else came out of it, one step deeper. */
+    also?: string;
+};
+
+export const jobs: Job[] = [
     {
         id: 'cloudflare',
         company: 'Cloudflare',
-        role: 'Software engineer intern, Jul to Sep 2026',
+        role: 'Software engineering intern',
+        dates: 'Jul to Sep 2026',
         value: '77%',
+        result: 'of events kept in outage tests, previously 51%',
         context:
-            'I added compaction to an analytics pipeline that handles 100 million events a second. When downstream systems fail, it combines event summaries. In controlled outage tests with Docker, the pipeline kept 77% of events, up from 51%.',
+            'I added compaction to an analytics pipeline that handles 100 million events a second. It combines event summaries when downstream systems fail.',
+        also: "I built Docker tests that force pipeline failures and wrote what became my team's standard Cloudflare Workers integration.",
     },
     {
         id: 'itestra',
         company: 'itestra',
-        role: 'Intern, then working student, 2025 to 2026',
+        role: 'Intern, then working student',
+        dates: 'Mar to Jul 2025, Oct 2025 to Jun 2026',
         value: '40%',
+        result: 'less code for the same health insurance rules',
         context:
-            'I rewrote about 31,000 lines of COBOL in Java with Quarkus. The same health insurance rules took 40% less code.',
+            'I rewrote about 31,000 lines of COBOL in Java with Quarkus. I used Jakarta Batch to process records in chunks.',
+        also: 'I built a library that maps binary COBOL records to Java objects, replacing handwritten parsers.',
     },
     {
         id: 'check24',
         company: 'CHECK24',
-        role: 'Intern, Aug to Sep 2025',
+        role: 'Software engineering intern',
+        dates: 'Aug to Sep 2025',
         value: '150 ms',
+        result: 'to first response in production, down by half',
         context:
-            'I used JMS to queue noncritical provider calls in ActiveMQ. In production, the p95 time to first response fell by half to about 150 ms. The system handles 1.5 million events a day.',
+            'I used JMS to queue noncritical provider calls in ActiveMQ. About 95% of requests got a response within that time.',
+        also: "I tracked each provider's performance with Prometheus and Grafana in a system handling 1.5 million events a day.",
     },
     {
         id: '4process',
         company: '4process',
-        role: 'Intern, Jul to Aug 2024',
+        role: 'Software development intern',
+        dates: 'Jul to Aug 2024',
         value: '5,000',
-        context: 'I wrote a Java tool that checks more than 5,000 edits a second during bulk updates.',
+        result: 'bulk edits checked in under a second',
+        context:
+            'I wrote a Java tool that exports SAP Sales Cloud records to Excel and checks every bulk edit before it is applied.',
     },
 ];
+
+/** What the switch between the two texts of a job says. */
+export const deeper = { more: 'More', back: 'Back' };
 
 /** What the page says around the address. The address itself copies on a click. */
 export const contact = {
