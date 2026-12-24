@@ -14,7 +14,7 @@ import { demos, headings, jobs } from '../lib/data';
             return (
                 <li id={id} data-stop={company} class="job">
                     {/* Without a script it opens as well. */}
-                    <details data-job>
+                    <details data-job class="hole">
                         <summary class="row section-x pixel">
                             <span class="who">
                                 <h3 class="name">{company}</h3>
@@ -88,40 +88,18 @@ import { demos, headings, jobs } from '../lib/data';
         );
     }
 
-    /* A hole that opens in the cloud, with the sky behind it. `--shut` says how much of it is still closed on both sides. */
+    /* The hole is shut until the row opens. */
     details {
         --number: var(--ember);
         --aside: var(--ink-soft);
-        position: relative;
-        isolation: isolate;
         color: var(--ink);
     }
 
-    details::before,
-    details::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        z-index: -1;
-        clip-path: inset(50% 0);
-        pointer-events: none;
-    }
-
     details::before {
-        background:
-            url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
-            url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
-                #1d54d2;
-        image-rendering: pixelated;
+        clip-path: inset(50% 0);
     }
 
-    /* The lower edge is the upper one, upside down. */
     details::after {
-        inset: auto 0 0;
-        height: calc(12 * var(--cell));
-        background: url('../assets/cloud/hole.png') calc(170 * var(--cell)) 0 / calc(480 * var(--cell)) 100% repeat-x;
-        image-rendering: pixelated;
-        transform: scaleY(-1);
         clip-path: inset(100% 0 0);
     }
 

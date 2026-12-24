@@ -343,6 +343,36 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         padding-top: var(--size);
     }
 
+    /* A hole in the cloud, with the sky behind it. Its lower edge is the upper one, upside down. */
+    .hole {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .hole::before,
+    .hole::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+
+    .hole::before {
+        background:
+            url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
+            url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
+                #1d54d2;
+    }
+
+    .hole::after {
+        top: auto;
+        height: calc(12 * var(--cell));
+        background: url('../assets/cloud/hole.png') calc(170 * var(--cell)) 0 / calc(480 * var(--cell)) 100% repeat-x;
+        transform: scaleY(-1);
+    }
+
     /* The board of a hiking sign. Everything that shows the way is one of these: it points where a click leads. */
     .sign {
         --board: var(--cell);
