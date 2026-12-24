@@ -1,6 +1,6 @@
 import { Geometry, Mesh, Program, RenderTarget, Renderer, Texture, Triangle } from 'ogl';
 import type { Box } from './quiet';
-import { WORDS_EDGE, type Word } from './skyWords';
+import { SHOWS_FROM, WORDS_EDGE, type Word } from './skyWords';
 
 /** From the stratosphere to a white cloud. The sky only ever uses these colours and dithers between neighbours. */
 export const RAMP = [
@@ -238,14 +238,39 @@ float belowHeader(vec2 cell) {
 }
 `;
 
+/** What both stages of the first pass know about a word. */
+const wordShape = /* glsl */ `
+// How strongly the wind blows on small and on large letters
+float grainOfWord() {
+    return clamp(uPlace.w * uPlace.z / 90.0, 0.3, 1.2);
+}
+
+vec2 windReach(float scatter) {
+    return vec2(3.0, 1.6) * grainOfWord() + scatter * vec2(30.0, 12.0);
+}
+
+vec2 middleOfWord() {
+    return (uSize * 0.5 - ${WORDS_EDGE}.0) * uPlace.z;
+}
+`;
+
 const wordVertex = /* glsl */ `#version 300 es
 in vec2 position;
 uniform vec2 uCells;
 uniform vec4 uPlace;
 uniform vec2 uSize;
+uniform vec4 uShows;
+uniform vec2 uTurn;
+uniform float uScatter;
+uniform float uDrifts;
 
+${wordShape}
 void main() {
-    vec2 cell = uPlace.xy + (position * uSize - ${WORDS_EDGE}.0) * uPlace.z;
+    vec2 middle = middleOfWord();
+    // The wind carries nothing further than half of its strength.
+    vec2 reach = windReach(max(uScatter, uDrifts)) * 0.5 + 1.0;
+    vec2 local = mix(uShows.xy * uPlace.z - reach, uShows.zw * uPlace.z + reach, position);
+    vec2 cell = uPlace.xy + middle + mat2(uTurn.x, uTurn.y, -uTurn.y, uTurn.x) * (local - middle);
     gl_Position = vec4(cell.x / uCells.x * 2.0 - 1.0, 1.0 - cell.y / uCells.y * 2.0, 0.0, 1.0);
 }`;
 
@@ -270,6 +295,7 @@ uniform float uMarked;
 // The words that its remains keep off
 uniform vec4 uKept[${KEPT}];
 
+${wordShape}
 // Round heads of cloud with creases between them.
 float heads(vec2 p) {
     vec2 i = floor(p);
@@ -295,10 +321,10 @@ float fromKept(vec2 cell) {
 
 void main() {
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
-    vec2 middle = (uSize * 0.5 - ${WORDS_EDGE}.0) * uPlace.z;
+    vec2 middle = middleOfWord();
     vec2 local = mat2(uTurn.x, -uTurn.y, uTurn.y, uTurn.x) * (cell - uPlace.xy - middle) + middle;
     float size = uPlace.w;
-    float grain = clamp(size * uPlace.z / 90.0, 0.3, 1.2);
+    float grain = grainOfWord();
     vec2 em = local / uPlace.z / size;
     float scatter = uScatter;
     if (uDrifts > 0.0) {
@@ -307,13 +333,12 @@ void main() {
         scatter = max(scatter, 1.0 - smoothstep(uHeader, uHeader * 1.8, below));
     }
     vec2 wind = vec2(fbm(vec2(em.x * 3.1 - uTime * 0.06, em.y * 4.5)) - 0.47, noise(em * 5.4 + uTime * 0.05) - 0.5);
-    vec2 at = local + wind * (vec2(3.0, 1.6) * grain + scatter * vec2(30.0, 12.0));
+    vec2 at = local + wind * windReach(scatter);
     vec2 uv = (at / uPlace.z + ${WORDS_EDGE}.0) / uSize;
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) discard;
 
     vec2 ink = texture(uWord, uv).rg;
     // The most that the noise below can add leaves no cloud here, which spares most of the quad all of it.
-    if (ink.r < 0.17 + scatter * 0.21) discard;
+    if (ink.r < ${SHOWS_FROM} + scatter * 0.21) discard;
 
     vec2 bump = at / uPlace.z / size * 4.6;
     float puff = heads(bump) * 0.66 + heads(bump * 2.3 + 9.0) * 0.34 - 0.74;
@@ -772,6 +797,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uHeads: { value: heads },
         uPlace: { value: [0, 0, 1, 1] },
         uSize: { value: [1, 1] },
+        uShows: { value: [0, 0, 1, 1] },
         uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
         uDrifts: { value: 0 },
@@ -853,6 +879,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uWord.value = textureOf(word);
             wordUniforms.uPlace.value = [x, y, scale, word.size];
             wordUniforms.uSize.value = [word.columns, word.rows];
+            wordUniforms.uShows.value = word.shows;
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uDrifts.value = drifts ? 1 : 0;

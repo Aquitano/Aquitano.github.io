@@ -1,6 +1,9 @@
 /** Empty cells kept around the words, so drifting edges are not cut off. */
 export const WORDS_EDGE = 20;
 
+/** A word shows nothing where less of it than this is covered, whatever the noise adds to it. */
+export const SHOWS_FROM = 0.17;
+
 type Letter = { char: string; x: number; baseline: number; top: number };
 
 /** A letter of a word that can come apart: which one it is, and how far it is from the first one in cells. */
@@ -167,11 +170,29 @@ export type Word = {
      * foot of a "g" is below that.
      */
     ink: { top: number; bottom: number };
+    /** The left, top, right and bottom of all that can ever show, in cells from its corner. */
+    shows: number[];
     /** The font size in cells. */
     size: number;
     /** It catches the light of the sun more than the words around it. */
     marked: boolean;
     loose?: Loose;
+};
+
+const showsOf = (texels: Uint8Array, columns: number, rows: number) => {
+    let [left, top, right, bottom] = [columns, rows, 0, 0];
+
+    for (let i = 0; i < columns * rows; i++) {
+        if (texels[i * 2] < SHOWS_FROM * 255) continue;
+
+        const [x, y] = [i % columns, Math.floor(i / columns)];
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x + 1);
+        bottom = Math.max(bottom, y + 1);
+    }
+
+    return [left, top, right, bottom].map((side) => side - WORDS_EDGE);
 };
 
 /** The share of a word's width that is inked at least in every row down to the line that its letters stand on. */
@@ -230,6 +251,7 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
                 top: covered.findIndex((cells) => cells > 0) - WORDS_EDGE,
                 bottom: covered.findLastIndex((cells) => cells > width * STANDS) + 1 - WORDS_EDGE,
             },
+            shows: showsOf(texels, columns, rows),
             size,
             marked,
             loose,
@@ -337,6 +359,7 @@ export function drawCloud(seed: number, width: number): Word {
         width,
         height,
         ink: { top: 0, bottom: height },
+        shows: showsOf(texels, columns, rows),
         size: 80,
         marked: false,
     };
