@@ -117,6 +117,23 @@ export function scrollToTarget(target: number | HTMLElement, { immediate = false
     else window.scrollTo({ top: Math.max(0, target), behavior });
 }
 
+/** Scrolls just as far as it takes until all of something can be seen, with its scroll margins around it. */
+export function bringIntoView(element: HTMLElement) {
+    if (!lenis) {
+        element.scrollIntoView({ block: 'nearest' });
+
+        return;
+    }
+
+    const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(element);
+    const { top, bottom } = element.getBoundingClientRect();
+    const above = top - (parseFloat(scrollMarginTop) || 0);
+    const below = bottom + (parseFloat(scrollMarginBottom) || 0) - window.innerHeight;
+    const by = above < 0 ? above : Math.max(0, Math.min(above, below));
+
+    if (by) scrollToTarget(window.scrollY + by);
+}
+
 export const pauseScroll = () => lenis?.stop();
 
 export const resumeScroll = () => lenis?.start();

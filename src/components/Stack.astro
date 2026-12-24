@@ -106,6 +106,7 @@ const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - 
         color: #2c1c08;
         line-height: calc(15 * var(--size));
         white-space: nowrap;
+        scroll-margin: var(--header) 0 calc(8 * var(--size));
     }
 
     .place::before {
@@ -150,6 +151,8 @@ const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - 
 </style>
 
 <script>
+    import { bringIntoView } from '../lib/lenis';
+
     /** One board hangs at a time, so that none of them covers another one. */
     const tiles = [...document.querySelectorAll<HTMLButtonElement>('[data-tile]')];
 
@@ -168,6 +171,8 @@ const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - 
             const over = place.getBoundingClientRect().right - list.getBoundingClientRect().right;
 
             if (over > 0) place.style.setProperty('--aside', `${-Math.ceil(over)}px`);
+
+            bringIntoView(place);
         });
     }
 </script>
