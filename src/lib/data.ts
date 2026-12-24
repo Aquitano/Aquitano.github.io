@@ -30,8 +30,6 @@ export const marked = ['Thomas', 'backend systems'];
 /** The two halves of the sentence at the start of the page. The burst writes the second one once more. */
 export const taglineHalves = { claim: 'I build backend systems that', proof: 'keep working when things break.' };
 
-export const tagline = `${taglineHalves.claim} ${taglineHalves.proof}`;
-
 /** The end of the second half, which does what it says. */
 export const breaks = 'break.';
 
