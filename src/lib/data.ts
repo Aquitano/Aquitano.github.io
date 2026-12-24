@@ -148,7 +148,7 @@ export const demos = new Map<string, Demo>([
             ways: { before: 'COBOL', after: 'Java' },
             slides: { names: 'Files in Java', most: 10 },
             labels: [],
-            tells: [{ x: 80, y: 0 }],
+            tells: [{ x: 80, y: -2 }],
             shows: 'The Java version has 40% less code than the COBOL version and follows the same rules.',
         },
     ],

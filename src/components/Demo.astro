@@ -99,8 +99,9 @@ const size = scenes.get(id)?.(true).size;
         touch-action: pan-y pinch-zoom;
     }
 
+    /* As large as every other text, up to where two labels side by side would touch. */
     .label {
-        --size: min(0.5 * var(--px), var(--dot));
+        --size: min(var(--dot), 0.75 * var(--px));
         position: absolute;
         top: calc(var(--y) * var(--px));
         left: calc(var(--x) * var(--px));
