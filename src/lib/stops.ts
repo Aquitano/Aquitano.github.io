@@ -12,10 +12,9 @@ export const stopsOnPage = (): Stop[] =>
         return { el, label: el.dataset.stop ?? '', top: Math.max(0, Math.min(maxScroll(), top)) };
     });
 
-/** The last stop the page has reached at a scroll position. */
+/** The last stop the page has reached at a scroll position, or -1 above the first one. */
 export const stopAt = (stops: Stop[], scrollY: number) => {
     const line = scrollY + view.height * 0.05;
-    const reached = stops.findLastIndex(({ top }) => top <= line);
 
-    return Math.max(0, scrollY >= maxScroll() - 2 ? stops.length - 1 : reached);
+    return scrollY >= maxScroll() - 2 ? stops.length - 1 : stops.findLastIndex(({ top }) => top <= line);
 };

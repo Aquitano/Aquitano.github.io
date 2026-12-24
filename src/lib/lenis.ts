@@ -90,9 +90,10 @@ function focusRestored() {
     requestAnimationFrame(() => {
         readView();
         const stops = stopsOnPage();
-        const stop = stops.at(stopAt(stops, view.y));
+        // Above the first stop of a page there is only what a link has led to.
+        const place = stops[stopAt(stops, view.y)]?.el ?? document.getElementById(location.hash.slice(1));
 
-        if (stop) focusOn(stop.el);
+        if (place) focusOn(place);
     });
 }
 
