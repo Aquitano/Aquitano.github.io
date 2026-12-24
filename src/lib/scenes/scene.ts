@@ -10,7 +10,7 @@ export type Size = { columns: number; rows: number };
 export type Way = 'before' | 'after';
 
 /**
- * What can be seen and done beside a job. All of it is a function of the time in seconds, and all places are counted in
+ * What can be seen and done beside a job or a text. All of it is a function of the time in seconds, and all places are counted in
  * its own pixels from the upper left corner.
  */
 export type Scene = {
@@ -28,6 +28,10 @@ export type Scene = {
     way?: () => Way | undefined;
     /** Somebody has pressed the button, or a place in the picture. */
     press: (now: number, at?: Point) => void;
+    /** Somebody has pressed the button that lets something go wrong. */
+    spoil?: (now: number) => void;
+    /** Whether the first button has nothing to do until this is over. */
+    isRunning?: () => boolean;
     /** Whoever drags across the picture does it all along the way. */
     sweep?: (now: number, at: Point) => void;
     /** The arrow keys move it by so many steps. */

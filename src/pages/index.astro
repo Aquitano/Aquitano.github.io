@@ -2,6 +2,7 @@
 import { getCollection } from 'astro:content';
 import bankFront from '../assets/cloud/bank-front.png';
 import bankUnder from '../assets/cloud/bank-under.png';
+import Agents from '../components/Agents.astro';
 import Balloon from '../components/Balloon.astro';
 import Hero from '../components/Hero.astro';
 import Jobs from '../components/Jobs.astro';
@@ -24,6 +25,7 @@ const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${h
         <div data-cloud data-answers="puff" class="cloud">
             <div class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
             <Jobs />
+            <Agents />
             <Projects work={work} />
             <Stack />
             <div class="bank under" style={bank(bankUnder)} aria-hidden="true"></div>

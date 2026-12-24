@@ -34,7 +34,12 @@ export const taglineHalves = { claim: 'I build backend systems that', proof: 'ke
 export const breaks = 'break.';
 
 /** What the page calls its parts. */
-export const headings = { jobs: "Where I've worked", projects: 'Projects', stack: 'Stack' };
+export const headings = {
+    jobs: "Where I've worked",
+    agents: 'Working with agents',
+    projects: 'Projects',
+    stack: 'Stack',
+};
 
 /** Who waits on the ground. */
 export const facts = {
@@ -110,27 +115,75 @@ export const jobs: Job[] = [
     },
 ];
 
-type Label = { says: string; x: number; y: number };
+/** How I work with coding agents, and the tools that I built for it. */
+export const agents = {
+    text: 'I write the brief and check the result. In between, several agents work side by side, each in its own checkout, and a reviewer that has not seen the work looks for bugs.',
+    built: 'Tools I built for it',
+    tools: [
+        {
+            name: 'aqt-rig',
+            language: 'Go',
+            does: 'Gives Claude Code and Codex the same instructions, skills and MCP servers on every machine.',
+            href: 'https://github.com/Aquitano/aqt-rig',
+        },
+        {
+            name: 'Turnstash',
+            language: 'TypeScript',
+            does: 'Searches past agent sessions and shows what each model request cost.',
+            href: 'https://github.com/Aquitano/aqt/tree/main/apps/turnstash',
+        },
+        {
+            name: 'Notch',
+            language: 'Swift',
+            does: 'Lets me approve what an agent wants to do from the notch of my MacBook.',
+            href: 'https://github.com/Aquitano/aqt/tree/main/apps/notch',
+        },
+    ],
+};
 
-/** What a visitor can do beside a job. */
+type Place = { x: number; y: number };
+
+/** `upright` is where it is on a screen that is higher than wide, if the picture is another one there. */
+type Spot = Place & { upright?: Place };
+
+/** What a visitor can do beside a job or a text. */
 export type Demo = {
     /** One line that says what to do. */
-    does: string;
+    does?: string;
     /** The same thing without what I built and with it. */
     ways?: { before: string; after: string };
     /** What a single key does. */
     key?: string;
+    /** The key that lets something go wrong. */
+    spoils?: string;
     /** What the arrow keys change in the picture, and how far that goes. */
     slides?: { names: string; most: number };
     /** Names of the parts of the picture, by where they are in it. */
-    labels: Label[];
+    labels: (Spot & { says: string })[];
     /** Where the picture says what it has counted. */
-    tells: Omit<Label, 'says'>[];
+    tells: Spot[];
     /** What it all shows, for whoever cannot see it. */
     shows: string;
 };
 
 export const demos = new Map<string, Demo>([
+    [
+        'agents',
+        {
+            key: 'Hand out the brief',
+            spoils: 'Break a piece',
+            labels: [
+                { says: 'Brief', x: 19, y: 78, upright: { x: 21, y: 151 } },
+                { says: 'Result', x: 69, y: 78, upright: { x: 71, y: 151 } },
+                { says: 'Reviewer', x: 133, y: 78, upright: { x: 131, y: 151 } },
+                { says: 'Agent 1', x: 186, y: 76, upright: { x: 27, y: 62 } },
+                { says: 'Agent 2', x: 240, y: 67, upright: { x: 80, y: 56 } },
+                { says: 'Agent 3', x: 292, y: 79, upright: { x: 133, y: 64 } },
+            ],
+            tells: [{ x: 139, y: 24, upright: { x: 138, y: 95 } }],
+            shows: 'I hand one brief to three agents. Each works on its piece in a checkout of its own. A reviewer looks at every piece, finds a bug in one and sends it back. Once it is mended, all three fit together.',
+        },
+    ],
     [
         'cloudflare',
         {

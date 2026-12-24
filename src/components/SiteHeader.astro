@@ -5,8 +5,9 @@ import { pixelPath } from '../lib/pixelPath';
 
 const NAV = [
     { label: 'Jobs', href: '/#experience' },
+    { label: 'Agents', href: '/#agents', isWide: true },
     { label: 'Projects', href: '/#work' },
-    { label: 'Stack', href: '/#stack' },
+    { label: 'Stack', href: '/#stack', isWide: true },
     { label: 'Contact', href: '/#contact' },
 ];
 
@@ -77,8 +78,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
             {site.name}
         </a>
         <nav aria-label="Main navigation" class="group">
-            {NAV.map(({ label, href }) => (
-                <a href={href} data-nav-link class:list={['nav-link link touch-target', label === 'Stack' && 'wide']}>
+            {NAV.map(({ label, href, isWide }) => (
+                <a href={href} data-nav-link class:list={['nav-link link touch-target', isWide && 'wide']}>
                     {label}
                 </a>
             ))}
@@ -178,20 +179,26 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         shape-rendering: crispEdges;
     }
 
-    /* The menu has it as well, but only opens with a script. */
+    /* The menu has them as well, but only opens with a script. */
     @media (width < 40rem) and (scripting: enabled) {
         .wide {
             display: none;
         }
     }
 
+    @media (width < 40rem) and (scripting: none) {
+        .bar {
+            --takes: 310;
+        }
+    }
+
     @media (width >= 40rem) {
         .bar {
-            --takes: 404;
+            --takes: 462;
         }
 
         .group {
-            gap: calc(12 * var(--size));
+            gap: calc(10 * var(--size));
         }
 
         .profile {
@@ -201,13 +208,9 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
     @media (width >= 70rem) {
         .bar {
-            --takes: 560;
+            --takes: 592;
             display: grid;
             grid-template-columns: 1fr auto 1fr;
-        }
-
-        .group {
-            gap: calc(12 * var(--size));
         }
 
         .links {

@@ -1,0 +1,136 @@
+---
+import Demo from './Demo.astro';
+import { agents, demos, headings } from '../lib/data';
+
+const demo = demos.get('agents');
+---
+
+<section id="agents" data-section="Agents" data-stop="Agents" class="agents">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.agents}
+    </h2>
+    <div class="section-x">
+        <p class="text pixel">{agents.text}</p>
+    </div>
+    {demo && (
+        <div class="hole at-work section-x">
+            <Demo id="agents" demo={demo} />
+        </div>
+    )}
+    <div class="built section-x pixel">
+        <h3 class="title">{agents.built}</h3>
+        <ul>
+            {agents.tools.map(({ name, language, does, href }) => (
+                <li class="tool">
+                    <div>
+                        <a href={href} target="_blank" rel="noopener noreferrer" class="name link touch-target">
+                            {name}
+                            <span class="sr-only">(opens in new tab)</span>
+                        </a>
+                        <p class="language">{language}</p>
+                    </div>
+                    <p class="does">{does}</p>
+                </li>
+            ))}
+        </ul>
+    </div>
+</section>
+
+<style>
+    .agents {
+        color: var(--ink);
+        scroll-margin-top: calc(var(--header) - 6 * var(--dot));
+    }
+
+    .part-name {
+        --wide: 132;
+    }
+
+    .text {
+        --size: max(var(--dot), round(down, min(1.5 * var(--dot), 100svh / 300), 0.5px));
+        max-width: calc(440 * var(--size));
+        padding-bottom: calc(14 * var(--dot));
+        text-wrap-style: pretty;
+    }
+
+    /* The names in the picture stand on its clouds, like everything else on the page. */
+    .at-work {
+        --most-tall: max(54svh, 16rem);
+        --keys-at: center;
+        --names: var(--ink);
+        --names-shade: none;
+        padding-block: calc(9 * var(--cell)) calc(18 * var(--cell));
+        color: #fff;
+    }
+
+    /* Nothing moves in it without a script, and the text above says the same. */
+    @media (scripting: none) {
+        .at-work {
+            display: none;
+        }
+    }
+
+    .built {
+        padding-block: calc(24 * var(--dot)) calc(40 * var(--dot));
+    }
+
+    .title,
+    .name {
+        --size: calc(2 * var(--dot));
+        font-size: calc(var(--size) * 56 / 3);
+        line-height: calc(12 * var(--size));
+    }
+
+    .title {
+        --size: calc(3 * var(--dot));
+        padding-bottom: calc(12 * var(--dot));
+    }
+
+    .tool {
+        display: grid;
+        grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+        align-items: first baseline;
+        column-gap: calc(10 * var(--dot));
+        padding-block: calc(13 * var(--dot)) calc(11 * var(--dot));
+        background: repeating-linear-gradient(
+                90deg,
+                var(--cloud-shade) 0 var(--cell),
+                transparent 0 calc(3 * var(--cell))
+            )
+            0 0 / 100% var(--cell) no-repeat;
+    }
+
+    .name {
+        text-decoration-color: var(--cloud-shade);
+    }
+
+    .language {
+        padding-top: calc(3 * var(--dot));
+        color: var(--ink-soft);
+    }
+
+    .does {
+        text-wrap-style: pretty;
+    }
+
+    @media (orientation: portrait) {
+        .text {
+            --size: var(--dot);
+        }
+
+        .title {
+            --size: calc(2 * var(--dot));
+        }
+
+        .tool {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: calc(3 * var(--dot));
+        }
+
+        .tool > div {
+            display: flex;
+            align-items: baseline;
+            gap: calc(8 * var(--dot));
+        }
+    }
+</style>

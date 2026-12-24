@@ -22,6 +22,7 @@ const groups: { lead: Row; rows: Row[] }[] = [
             ground: 'cloud',
         })),
     },
+    { lead: { href: '#agents', label: 'Agents', ground: 'cloud' }, rows: [] },
     {
         lead: { href: '#work', label: headings.projects, ground: 'cloud' },
         rows: work.map(({ id, data: { title } }) => ({ href: `#project-${id}`, label: title, ground: 'cloud' })),
@@ -63,7 +64,7 @@ const groups: { lead: Row; rows: Row[] }[] = [
         --frame: calc(4 * var(--size));
         /* All of it fits below the header where a row can get that low, and scrolls where it cannot. */
         --room: calc(100dvh - var(--header) - 1rem - 2 * var(--frame));
-        --row: clamp(15 * var(--size), var(--room) / 14, 19 * var(--size));
+        --row: clamp(15 * var(--size), var(--room) / 16, 19 * var(--size));
         --at: calc(14.5 * var(--size));
         inset: calc(var(--header) + 0.25rem) 3rem auto auto;
         width: min(184 * var(--size), 100vw - 1.5rem);
