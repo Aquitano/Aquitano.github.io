@@ -137,6 +137,15 @@
     /** Where the crew stands at the launch, in cells from its antenna. */
     const CREW_AT = { wide: [-46, 3], upright: [-4, 32] };
 
+    /** Cells above and below the place where the lower side of the cloud is no longer closed, in which it can rain from. */
+    const DRIPS = { above: 44, below: 42 };
+
+    /**
+     * The radius of the rainbow and the place of its middle as shares of the screen, how many cells below the cloud it
+     * begins, and the seconds until it comes and until there can be another one.
+     */
+    const RAINBOW = { wide: 0.34, upright: 0.56, at: 0.42, below: 12, waits: 0.7, apart: 4.5 };
+
     /** Seconds that the crew hops for when something has been worth it. */
     const HOPS = 1.6;
 
@@ -256,6 +265,9 @@
         };
 
         const paint = (x: number, y: number, color: string) => fill(x, y, 1, 1, color);
+
+        const print = (image: HTMLCanvasElement, x: number, y: number) =>
+            ctx.drawImage(image, Math.round(x), Math.round(y));
 
         /** All of its shade comes first, so that it never lies on the rope where that leans. */
         const drawTwine = (from: Point, to: Point) => {
@@ -555,6 +567,7 @@
 
             if (still) {
                 stand();
+                effects.draw(paint, cell, print);
             } else if (!covered) {
                 const away = awayFromTown();
                 const edges = cloudEdges(cell);
@@ -577,7 +590,7 @@
                 }
 
                 dim();
-                effects.draw(paint, cell);
+                effects.draw(paint, cell, print);
 
                 const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
 
@@ -792,6 +805,38 @@
                 });
             });
         }
+
+        const isUnderCloud = ({ y }: Point) => {
+            const edges = cloudEdges(cell);
+
+            return (
+                edges !== undefined && y > edges.bottom - DRIPS.above * cell && y < edges.bottom + DRIPS.below * cell
+            );
+        };
+
+        let rainbowAt = -Infinity;
+
+        /** The cloud that everything is written on rains, and by day there is a rainbow after it. */
+        const rain = (at: Point) => {
+            const { time } = gsap.ticker;
+            const radius = Math.round(columns * (isWide() ? RAINBOW.wide : RAINBOW.upright));
+            const middle = { x: Math.round(columns * RAINBOW.at), y: Math.round(at.y / cell) + radius + RAINBOW.below };
+
+            if (!still) effects.rain(inCells(at), field);
+
+            if (sunlight().night > 0.3 || time - rainbowAt < RAINBOW.apart) return;
+
+            rainbowAt = time;
+            gsap.delayedCall(still ? 0 : RAINBOW.waits, () => effects.rainbow(middle, radius, !still, field));
+        };
+
+        answerTo('front', (at) => {
+            const rains = isUnderCloud(at);
+
+            if (rains) rain(at);
+
+            return rains;
+        });
 
         document.addEventListener(WRECKED, () => {
             if (isOnTheWayUp()) pop(gsap.ticker.time);

@@ -5,12 +5,14 @@ import type { Point } from './world';
 
 type Paint = (x: number, y: number, color: string) => void;
 
+type Print = (image: HTMLCanvasElement, x: number, y: number) => void;
+
 /** Something that somebody has set off. `follows` is what it stays with when the page scrolls. */
 type Effect = {
     began: number;
     lasts: number;
     follows?: { el: Element; top: number };
-    draw: (paint: Paint, age: number) => void;
+    draw: (paint: Paint, age: number, print: Print) => void;
 };
 
 const AIR = 'rgb(255 255 255 / 0.8)';
@@ -183,6 +185,80 @@ const drawSteam =
         }
     };
 
+const RAIN = { lasts: 1.3, drops: 64, wide: 46, falls: 150, long: 5, color: '#dbe8ff' };
+
+/** A shower from the lower side of the cloud. */
+const drawRain =
+    (at: Point): Effect['draw'] =>
+    (paint, age) => {
+        for (let drop = 0; drop < RAIN.drops; drop++) {
+            const own = age - (drop / RAIN.drops) * RAIN.lasts;
+
+            if (own <= 0) continue;
+
+            const x = at.x + (((drop * 0.618) % 1) - 0.5) * RAIN.wide;
+            const y = at.y + ((drop * 7) % 9) + RAIN.falls * own + 60 * own ** 2;
+
+            for (let i = 0; i < RAIN.long; i++) if (!isBehindLetter(x, y - i)) paint(x, y - i, RAIN.color);
+        }
+    };
+
+const RAINBOW = {
+    colors: ['#ff6b6b', '#ffa552', '#ffe066', '#63d69a', '#5fb4ff', '#a98bff'],
+    wide: 4,
+    grows: 0.9,
+    stays: 2.6,
+    /** How thick it is while it stays, and in the steps in which it goes. */
+    thick: [0.56, 0.38, 0.2, 0.08],
+    goes: 0.14,
+};
+
+const RAINBOW_LASTS = RAINBOW.grows + RAINBOW.stays + RAINBOW.goes * 3;
+
+/** The upper half of a ring from its left end on, whose feet dissolve, behind the letters that hang there right now. */
+const dotsOf = (middle: Point, radius: number) =>
+    Array.from({ length: (radius * 2 + 1) * radius }, (_, i) => {
+        const [x, y] = [i % (radius * 2 + 1), Math.floor(i / (radius * 2 + 1))];
+        const band = Math.floor((radius - Math.hypot(x - radius, radius - y)) / RAINBOW.wide);
+
+        return { x, y, color: RAINBOW.colors[band], along: Math.atan2(radius - y, radius - x) / Math.PI };
+    })
+        .filter(({ x, y, color, along }) => color && bayer(x, y) < RAINBOW.thick[0] * Math.sin(along * Math.PI) * 3)
+        .filter(({ x, y }) => bayer(x, y) < RAINBOW.thick[0])
+        .filter(({ x, y }) => !isBehindLetter(middle.x - radius + x, middle.y - radius + y))
+        .toSorted((a, b) => a.along - b.along);
+
+const drawRainbow = (middle: Point, radius: number, grows: boolean): Effect['draw'] => {
+    const dots = dotsOf(middle, radius);
+    const canvas = Object.assign(document.createElement('canvas'), { width: radius * 2 + 1, height: radius });
+    const ctx = canvas.getContext('2d');
+    let drawn = 0;
+    let gone = 0;
+
+    const add = ({ x, y, color }: (typeof dots)[number]) => {
+        if (!ctx) return;
+
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, 1, 1);
+    };
+
+    return (_, age, print) => {
+        const share = grows ? age / RAINBOW.grows : 1;
+        const step = Math.min(3, Math.max(0, Math.ceil((age - RAINBOW.grows - RAINBOW.stays) / RAINBOW.goes)));
+
+        for (; drawn < dots.length && dots[drawn].along <= share; drawn++) add(dots[drawn]);
+
+        if (step !== gone) {
+            gone = step;
+            ctx?.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (const dot of dots) if (bayer(dot.x, dot.y) < RAINBOW.thick[step]) add(dot);
+        }
+
+        print(canvas, middle.x - radius, middle.y - radius);
+    };
+};
+
 /** Everything that somebody sets off and that is over by itself. All places are in cells. */
 export function createEffects() {
     let effects: Effect[] = [];
@@ -204,13 +280,20 @@ export function createEffects() {
         },
         birds: (at: Point, el?: Element | null) => add(3.2, drawBirds(at), el),
         steam: (at: Point) => add(1.7, drawSteam(at)),
-        draw: (paint: Paint, cell: number) => {
+        rain: (at: Point, el?: Element | null) => add(RAIN.lasts + 1.2, drawRain(at), el),
+        rainbow: (middle: Point, radius: number, grows: boolean, el?: Element | null) =>
+            add(RAINBOW_LASTS, drawRainbow(middle, radius, grows), el),
+        draw: (paint: Paint, cell: number, print: Print) => {
             const { time } = gsap.ticker;
             effects = effects.filter(({ began, lasts }) => time - began < lasts);
 
             for (const { began, follows, draw } of effects) {
                 const moved = follows ? (follows.el.getBoundingClientRect().top - follows.top) / cell : 0;
-                draw((x, y, color) => paint(x, y + moved, color), time - began);
+                draw(
+                    (x, y, color) => paint(x, y + moved, color),
+                    time - began,
+                    (image, x, y) => print(image, x, y + moved),
+                );
             }
         },
     };
