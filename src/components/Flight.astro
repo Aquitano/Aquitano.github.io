@@ -520,6 +520,8 @@
 
         /** Prepares one change after the other as soon as a size has lasted for a moment. */
         const prepare = (stop: number) => {
+            if (stop >= burstStop()) written ??= writeProof();
+
             if (!cargo || stop >= burstStop()) return;
 
             cargo.prepare(hungAt(cargo, stop, AT_REST), hungAt(cargo, stop + 1, AT_REST));
@@ -662,12 +664,13 @@
             return { x, y, radius: Math.round(radius * 1.1) };
         };
 
+        const writeProof = () => ({ ...scrapsFor(proof, wholeBalloon(), cell), lines: linesOf(claim) });
+
         /** What the balloon has written, as clearly as the rest of its stop can be seen. */
         const drawProof = (seen: number) => {
             if (!seen || proof.hasAttribute('data-set')) return;
 
-            written ??= { ...scrapsFor(proof, wholeBalloon(), cell), lines: linesOf(claim) };
-            const { lines, top } = written;
+            const { lines, top } = (written ??= writeProof());
             const moved = boxOf(proof).y - top + (still ? 0 : sunkAt(burstStop(), courseAt(view.y)));
 
             const paintAround = (x: number, y: number, color: string) =>
