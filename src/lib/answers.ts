@@ -1,4 +1,5 @@
 import { cellNow } from './layout';
+import { touchScenery } from './scenery';
 import { view } from './view';
 
 type Paint = (x: number, y: number, color: string) => void;
@@ -157,6 +158,8 @@ export function createAnswers() {
         if (button || !(target instanceof Element) || target.closest(OPERATED)) return;
 
         if (getSelection()?.isCollapsed === false) return;
+
+        if (touchScenery(target, { x, y })) return;
 
         const place = target.closest<HTMLElement>('[data-answers]');
         const name = place?.dataset.answers;

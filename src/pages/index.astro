@@ -71,9 +71,12 @@ const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${h
 
 <script>
     import { letHeadingsAnswer } from '../lib/headings';
+    import { letSceneryPlayAlong } from '../lib/scenery';
     import { setUpToys } from '../lib/toys';
 
     setUpToys();
 
     letHeadingsAnswer();
+
+    letSceneryPlayAlong();
 </script>
