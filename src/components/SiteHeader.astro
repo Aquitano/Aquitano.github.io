@@ -3,14 +3,6 @@ import { bayer } from '../lib/balloon';
 import { site, socials } from '../lib/data';
 import { pixelPath } from '../lib/pixelPath';
 
-const NAV = [
-    { label: 'Jobs', href: '/#experience' },
-    { label: 'Agents', href: '/#agents', isWide: true },
-    { label: 'Projects', href: '/#work' },
-    { label: 'Stack', href: '/#stack', isWide: true },
-    { label: 'Contact', href: '/#contact' },
-];
-
 const ICONS = new Map([
     [
         'GitHub',
@@ -59,6 +51,15 @@ const profiles = socials.flatMap(({ label, href }) => {
 });
 
 const onHome = Astro.url.pathname === '/';
+
+/** A phone has room for three. The home page shows what the next screen is about, and the others lead back to the projects. */
+const NAV = [
+    { label: 'Jobs', href: '/#experience' },
+    { label: 'Agents', href: '/#agents', isWide: !onHome },
+    { label: 'Projects', href: '/#work', isWide: onHome },
+    { label: 'Stack', href: '/#stack', isWide: true },
+    { label: 'Contact', href: '/#contact' },
+];
 
 /** Eight rows of the page's dithering, from nothing at the top to everything at the bottom. */
 const fade = pixelPath(
