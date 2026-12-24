@@ -4,10 +4,11 @@ I build backend systems that keep working when things break. I study computer sc
 
 ## Stack
 
-- Go, Java, Kotlin, Quarkus, Spring Boot, Jakarta Batch, ActiveMQ/JMS, and SQL
-- TypeScript, React, Next.js, SolidJS, Astro, and Tailwind CSS
-- Legacy modernization, distributed systems, event-driven architecture, performance, and observability
-- Docker, Linux, GitHub Actions, Cloudflare Workers, PostgreSQL, ClickHouse, Prometheus, Grafana, and self-hosted infrastructure
+- Backend: Go, Java, Kotlin, TypeScript, Rust, Quarkus, Ktor, Effect, Jakarta Batch, ActiveMQ / JMS, Spring Boot, Bun, and Hono
+- Data: PostgreSQL, SQLite, Drizzle, and ClickHouse
+- Frontend: React, Astro, Tailwind, TanStack Start, and Next.js
+- Infrastructure: Docker, Cloudflare Workers, Prometheus, Grafana, OpenTelemetry, GitHub Actions, and Linux
+- My own server: Ansible, Pulumi, Caddy, and Tailscale. I run my apps on a server of my own with Docker Compose. Ansible and Pulumi set it up, and Tailscale connects my machines.
 
 ## Experience
 
@@ -15,6 +16,16 @@ I build backend systems that keep working when things break. I study computer sc
 - At itestra, I worked as an intern and then as a working student in 2025 and 2026. I rewrote about 31,000 lines of COBOL in Java with Quarkus. The same health insurance rules took 40% less code.
 - During my 2025 internship at CHECK24, I used JMS to queue noncritical provider calls in ActiveMQ. In production, the p95 time to first response fell by half to about 150 ms. The system handles 1.5 million events a day.
 - During my 2024 internship at 4process, I wrote a Java tool that checks more than 5,000 edits a second during bulk updates.
+
+## Working with agents
+
+I write the brief and check the result. In between, several agents work side by side, each in its own checkout, and a reviewer that has not seen the work looks for bugs.
+
+Tools I built for it:
+
+- [aqt-rig](https://github.com/Aquitano/aqt-rig) (Go): Gives Claude Code and Codex the same instructions, skills and MCP servers on every machine.
+- [Turnstash](https://github.com/Aquitano/aqt/tree/main/apps/turnstash) (TypeScript): Searches past agent sessions and shows what each model request cost.
+- [Notch](https://github.com/Aquitano/aqt/tree/main/apps/notch) (Swift): Lets me approve what an agent wants to do from the notch of my MacBook.
 
 ## Selected work
 
@@ -24,10 +35,6 @@ I build backend systems that keep working when things break. I study computer sc
 - For [FrontiersToSpace](/work/frontiers-to-space), I built the flight map in Leaflet and helped program the probe that reached 37,117.9 metres.
 - I built [BetterGaming](/work/bettergaming) with PHP and MySQL. I used Ajax to show games as you type.
 - I modelled the [Griffin Energy](/work/griffin-energy) can in Blender and animated it on the website for a fictional energy drink.
-
-## My own cloud
-
-I run NixOS and Proxmox at home. I set up my servers with Ansible and connect over WireGuard.
 
 ## Trust and contact
 
