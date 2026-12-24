@@ -226,6 +226,7 @@ float bayer(vec2 p) {
 float fromText(vec2 cell) {
     float nearest = 1000.0;
     for (int i = 0; i < QUIET_BOXES; i++) {
+        if (uQuiet[i].z == 0.0) break;
         nearest = min(nearest, length(max(abs(cell - uQuiet[i].xy) - uQuiet[i].zw, 0.0)));
     }
     return nearest;
@@ -286,6 +287,7 @@ float heads(vec2 p) {
 float fromKept(vec2 cell) {
     float nearest = 1000.0;
     for (int i = 0; i < ${KEPT}; i++) {
+        if (uKept[i].z == 0.0) break;
         nearest = min(nearest, length(max(abs(cell - uKept[i].xy) - uKept[i].zw, 0.0)));
     }
     return nearest;
@@ -371,18 +373,17 @@ float depth(vec2 cell, float reach) {
     return min(across, min(words(cell + vec2(0.0, reach)).r, words(cell - vec2(0.0, reach)).r));
 }
 
-// A distance to a box without the straight sides of the box. The noise is turned, or its own squares would show.
-float frayed(vec2 cell, float off) {
-    if (off > 110.0) return off;
-    return off + (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0 * smoothstep(2.0, 20.0, off);
+// A distance to a box without the straight sides of the box.
+float frayed(float off, float fray) {
+    return off + fray * smoothstep(2.0, 20.0, off);
 }
 
 // White clouds make way for the words, so that they always stand against blue.
-float besideWords(vec2 cell) {
+float besideWords(vec2 cell, float fray) {
     float beside = 0.0;
     for (int i = 0; i < BLOCKS; i++) {
         float off = length(max(abs(cell - uBlocks[i].xy) - uBlocks[i].zw, 0.0));
-        beside = max(beside, uHolds[i] * (1.0 - smoothstep(0.0, 60.0, frayed(cell, off))));
+        beside = max(beside, uHolds[i] * (1.0 - smoothstep(0.0, 60.0, frayed(off, fray))));
     }
     return beside;
 }
@@ -391,6 +392,7 @@ float besideWords(vec2 cell) {
 float redness(vec2 cell) {
     float off = 1000.0;
     for (int i = 0; i < ${VEILS}; i++) {
+        if (uVeils[i].z == 0.0) break;
         off = min(off, length(max(abs(cell - uVeils[i].xy) - uVeils[i].zw, 0.0)));
     }
     return uDisk.z * (1.0 - smoothstep(0.2, 1.3, off / uDisk.x));
@@ -458,9 +460,11 @@ void main() {
         float here = cumulus(cell);
 
         if (here > edge) {
+            // The noise is turned, or its own squares would show.
+            float fray = (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0;
             // Towards a text less and less of each one is left, so that they end in their own shape.
-            edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(cell, clear)));
-            edge += 0.5 * besideWords(cell);
+            edge += 0.42 * (1.0 - smoothstep(4.0, 96.0, frayed(clear, fray)));
+            edge += 0.5 * besideWords(cell, fray);
         }
 
         if (here > edge) {
@@ -608,6 +612,7 @@ void main() {
     color = vec4(rgb, 1.0);
 }`;
 
+/** Stands for no box in the shaders, whose loops end at the first one without a width. */
 const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
 
 /** A box as the shader reads it: its middle, and half of its width and height. */
