@@ -34,7 +34,14 @@
 
     type Heading = { el: HTMLElement; words: Word[] };
 
+    /** How often the clouds change by themselves. Whatever moves them does so in every frame. */
     const FRAMES_PER_SECOND = 12;
+
+    /**
+     * The page opens with the wind carrying its words in, one after the other. Each comes from so many cells further left
+     * and closes up on the way, in so many seconds.
+     */
+    const ARRIVES = { each: 0.075, takes: 1.1, from: 16, scatter: 0.42 };
 
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
@@ -123,7 +130,12 @@
             words: [],
         }));
 
-        const intro = { scatter: still || !headings.length || view.y > view.height ? 0 : 0.9 };
+        const intro = { seconds: 0, isOver: still || !headings.length || view.y > view.height };
+
+        /** How far a word has come, counted from the first one of the page. */
+        const arrivedAt = (order: number) =>
+            intro.isOver ? 1 : clamp01((intro.seconds - order * ARRIVES.each) / ARRIVES.takes);
+
         let cell = 3;
         let rows = 1;
         let header = 64;
@@ -153,16 +165,26 @@
         const spell = ({ el, words }: Heading, scatterOf: (word: Word) => number): Spelling[] => {
             const { x, y } = boxOf(el);
 
-            return words.map((word) => {
+            const before = headings.slice(
+                0,
+                headings.findIndex((heading) => heading.el === el),
+            );
+
+            const first = before.reduce((count, heading) => count + heading.words.length, 0);
+
+            return words.map((word, i) => {
+                const arrived = arrivedAt(first + i);
+                const comes = (1 - arrived) ** 3;
                 const fallen = word.loose ? fallenBy(word.loose.letter) : { x: 0, y: 0, turn: 0 };
 
                 return {
                     word,
-                    x: x / cell + word.x + Math.round(fallen.x * word.size),
+                    x: x / cell + word.x + Math.round(fallen.x * word.size - comes * ARRIVES.from),
                     y: y / cell + word.y + Math.round(fallen.y * word.size),
                     turn: fallen.turn,
                     scale: 1,
-                    scatter: Math.max(intro.scatter, scatterOf(word)),
+                    scatter: Math.max(comes * ARRIVES.scatter, scatterOf(word)),
+                    shown: clamp01(arrived * 2.5),
                 };
             });
         };
@@ -220,7 +242,7 @@
             isHidden = false;
 
             const words = spellings.flat().map((spelling) => {
-                const { word, x: left, y: top, scale, scatter } = spelling;
+                const { word, x: left, y: top, scale, scatter, shown: there = 1 } = spelling;
                 const ink = inkOf(spelling);
 
                 return {
@@ -229,22 +251,24 @@
                     width: word.width * scale * cell,
                     height: word.height * scale * cell,
                     ink: { y: ink.y * cell, height: ink.height * cell },
-                    holds: 1 - scatter,
+                    holds: (1 - scatter) * there,
                 };
             });
 
             hangBefore(words, delta);
 
+            const gusts = gustsNow();
+            const perSecond = gusts.length || !intro.isOver ? 60 : FRAMES_PER_SECOND;
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
             const state = {
-                seconds: still ? 20 : 20 + Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND,
+                seconds: still ? 20 : 20 + Math.floor(seconds * perSecond) / perSecond,
                 km,
                 rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
                 horizon: horizonAt(km),
                 // Case studies have small text all the way across it.
                 earth: hero ? 1 : 0.45,
-                gusts: gustsNow().map((gust) => ({
+                gusts: gusts.map((gust) => ({
                     x: gust.x / cell,
                     y: gust.y / cell,
                     strength: Number(gust.strength.toFixed(3)),
@@ -294,7 +318,11 @@
             observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
             lost.signal.addEventListener('abort', () => observer.disconnect());
 
-            if (intro.scatter) gsap.to(intro, { scatter: 0, duration: 2.6, ease: 'power2.out', delay: 0.15 });
+            if (!intro.isOver) {
+                const count = headings.reduce((sum, { words }) => sum + words.length, 0);
+                const seconds = ARRIVES.takes + ARRIVES.each * count;
+                gsap.to(intro, { seconds, duration: seconds, ease: 'none', onComplete: () => (intro.isOver = true) });
+            }
         }
 
         gsap.ticker.add(paint);

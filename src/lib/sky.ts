@@ -295,6 +295,7 @@ uniform vec2 uSize;
 // The cosine and the sine of how far the word has tipped over
 uniform vec2 uTurn;
 uniform float uScatter;
+uniform float uShown;
 uniform float uMarked;
 // Where somebody has let the wind blow, in cells, and how strong it is there
 uniform vec3 uGusts[${GUSTS}];
@@ -351,6 +352,8 @@ void main() {
     float body = ink.r + puff * 0.5 * min(1.0, grain + 0.3) + torn * scatter * 1.9 - scatter * 1.1;
     float cover = clamp((body - 0.3) / 0.1, 0.0, 1.0);
     if (cover == 0.0) discard;
+
+    if (bayer(cell) >= uShown) discard;
 
     // What the wind has taken thins out before it gets behind the header.
     if (bayer(cell) > mix(1.0, belowHeader(cell), smoothstep(0.0, 0.05, scatter))) discard;
@@ -663,12 +666,14 @@ export type Spelling = {
     y: number;
     scale: number;
     scatter: number;
+    /** How much of it there is yet, from 0 to 1. */
+    shown?: number;
     /** How far it has tipped over, in degrees. */
     turn?: number;
 };
 
 /** How much of a word the wind has left standing. */
-const standing = ({ scatter }: Spelling) => 1 - scatter;
+const standing = ({ scatter, shown = 1 }: Spelling) => (1 - scatter) * shown;
 
 /** The box around the letters of a word. */
 export const inkOf = ({ word, x, y, scale }: Spelling): Box => ({
@@ -815,6 +820,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uShows: { value: [0, 0, 1, 1] },
         uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
+        uShown: { value: 1 },
         uMarked: { value: 0 },
         uGusts: { value: [[0, 0, 0]] },
     };
@@ -902,7 +908,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             if (!texture || !isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, turn = 0 } = spelling;
+            const { word, x, y, scale, scatter, shown = 1, turn = 0 } = spelling;
             const angle = (turn / 180) * Math.PI;
             wordUniforms.uWord.value = texture;
             wordUniforms.uPlace.value = [x, y, scale, word.size];
@@ -910,6 +916,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uShows.value = word.shows;
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
+            wordUniforms.uShown.value = shown;
             wordUniforms.uMarked.value = word.marked ? 1 : 0;
             renderer.render({ scene: isWindy ? blown : calm, target: letters, sort: false, frustumCull: false });
         }
@@ -934,12 +941,13 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             });
 
             // Words that hang still while the sky moves past them are the same picture until the next step of time.
-            const places = words.map(({ word, x, y, scale, scatter, turn }) => [
+            const places = words.map(({ word, x, y, scale, scatter, shown, turn }) => [
                 word.width,
                 x,
                 y,
                 scale,
                 scatter,
+                shown,
                 turn,
             ]);
 
