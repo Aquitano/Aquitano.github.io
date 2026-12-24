@@ -18,7 +18,7 @@ type Jump = { top: number; place?: HTMLElement };
 const jumps = new WeakMap<object, Jump>();
 
 /** The jump that the page is still gliding along, if there is one. */
-export const jumpUnderWay = () => (lenis?.isScrolling ? jumps.get(lenis.userData) : undefined);
+export const jumpUnderWay = () => (lenis?.isScrolling === 'smooth' ? jumps.get(lenis.userData) : undefined);
 
 /** Places that somebody left for before the page had reached them, so the browser cannot restore them. */
 const neverReached = new Set<HTMLElement>();
@@ -34,6 +34,7 @@ export function initSmoothScroll() {
     const instance = new Lenis({ autoRaf: false });
 
     instance.on('scroll', () => ScrollTrigger.update());
+    instance.on('virtual-scroll', ({ deltaY }) => deltaY && leaveJump());
 
     // Lenis derives its delta from this clock, so it needs real wall-clock time.
     // The ticker's own `time` argument is lag-smoothed and would desync scroll
@@ -59,8 +60,24 @@ const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home
 
 /** The browser scrolls for these keys, and a glide that is still under way would pull the page back from there. */
 function letKeysScroll({ key, defaultPrevented }: KeyboardEvent) {
-    if (!defaultPrevented && lenis?.isScrolling === 'smooth' && SCROLL_KEYS.has(key))
-        lenis.scrollTo(window.scrollY, { immediate: true });
+    if (defaultPrevented || lenis?.isScrolling !== 'smooth' || !SCROLL_KEYS.has(key)) return;
+
+    leaveJump();
+    lenis.scrollTo(window.scrollY, { immediate: true });
+}
+
+const placeNow = () => {
+    const stops = stopsOnPage();
+
+    return stops[stopAt(stops, view.y)]?.el;
+};
+
+/** Whoever scrolls during a jump stays around here, and Tab must not go on from where the jump would have ended. */
+function leaveJump() {
+    const place = jumpUnderWay()?.place;
+    const here = placeNow();
+
+    if (place && here && document.activeElement === place) focusOn(here);
 }
 
 /**
@@ -76,9 +93,14 @@ function followAnchor(e: MouseEvent) {
     if (!link || !target || link.host !== location.host || link.pathname !== location.pathname) return;
 
     e.preventDefault();
+
+    if (jumpUnderWay()?.place === target) return;
+
     rememberCutShort();
     neverReached.delete(target);
-    history.pushState(null, '', link.hash);
+
+    if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+
     scrollToTarget(target);
     focusOn(target);
 }
@@ -110,9 +132,8 @@ function focusRestored() {
         if (named && neverReached.delete(named)) named.scrollIntoView({ behavior: 'instant' });
 
         readView();
-        const stops = stopsOnPage();
         // Above the first stop of a page there is only what a link has led to.
-        const place = stops[stopAt(stops, view.y)]?.el ?? named;
+        const place = placeNow() ?? named;
 
         if (place) focusOn(place);
     });

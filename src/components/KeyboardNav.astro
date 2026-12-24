@@ -196,7 +196,7 @@ const SHORTCUTS = [
         const goTo = (i: number) => {
             const j = Math.max(0, Math.min(targets.length - 1, i));
             const stop = stops[j];
-            scrollToTarget(targets[j], { immediate: reduce() });
+            scrollToTarget(stop, { immediate: reduce() });
 
             if (!stop.hasAttribute('tabindex')) stop.setAttribute('tabindex', '-1');
             stop.focus({ preventScroll: true });
