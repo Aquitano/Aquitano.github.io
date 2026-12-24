@@ -1,5 +1,6 @@
 import { currentReading } from '../flight';
 import { gsap, prefersReducedMotion } from '../gsap';
+import { view } from '../view';
 import { pixelIcon } from './sprite';
 import { createStage, cssVar, everyFrame, random } from './stage';
 
@@ -28,11 +29,17 @@ const clamp01 = gsap.utils.clamp(0, 1);
 const flakeCount = (width: number, height: number) => gsap.utils.clamp(50, 260, Math.round((width * height) / 700));
 
 /** It only snows below the clouds, so the flakes are gone before the page gets to its body copy. */
-const strength = () => clamp01(1.6 - currentReading().altitude / 1000);
+const overTheTown = () => clamp01(1.6 - currentReading().altitude / 1000);
+
+/** Behind the text of a page without the town it thins to half once the first screen is gone. */
+const behindText = () => 1 - 0.5 * clamp01(view.y / view.height);
 
 export function start(signal: AbortSignal) {
+    const hasTown = document.querySelector('[data-hero]') !== null;
+    const strength = hasTown ? overTheTown : behindText;
+    const zIndex = hasTown ? '4' : '-1';
     // 100lvh keeps the canvas from resizing whenever a mobile URL bar shows or hides.
-    const stage = createStage(document.body, signal, { position: 'fixed', zIndex: '4', height: '100lvh' });
+    const stage = createStage(document.body, signal, { position: 'fixed', zIndex, height: '100lvh' });
 
     if (!stage) return;
 

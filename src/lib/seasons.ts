@@ -14,6 +14,8 @@ export type SeasonalEffect = {
 export type SeasonConfig = {
     label: string;
     awayTitle: string;
+    /** Plays on every page. The other effects have nothing to decorate without the hero of the home page. */
+    everywhere?: boolean;
     /** Only a mouse can trigger the effect, so touch screens skip it. */
     mouseOnly?: boolean;
     /** The toggle would give the joke away, so it waits for the effect to call `reveal`. */
@@ -57,6 +59,7 @@ export const seasons = {
     christmas: {
         label: 'Snow',
         awayTitle: '[ shipping gifts ] — TB',
+        everywhere: true,
         loadEffect: () => import('./seasonal/snow'),
     },
 } satisfies Record<string, SeasonConfig>;
@@ -122,17 +125,17 @@ const previewed = () => {
 /** A preview always starts on, and switching it off is not remembered for the real day. */
 export const isPreview = () => previewed() !== undefined;
 
-/** The season whose effect can run on this page and device; `?season=christmas` previews one on any day. All of them play in the home page's hero. */
+/** The season whose effect can run on this page and device; `?season=christmas` previews one on any day. */
 export function seasonForThisPage() {
     const season = previewed() ?? seasonOn(new Date());
 
     if (!season) return undefined;
 
-    const { mouseOnly }: SeasonConfig = seasons[season];
+    const { everywhere, mouseOnly }: SeasonConfig = seasons[season];
     const hasHero = document.querySelector('[data-hero]') !== null;
     const hasMouse = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
-    return hasHero && (!mouseOnly || hasMouse) ? season : undefined;
+    return (everywhere || hasHero) && (!mouseOnly || hasMouse) ? season : undefined;
 }
 
 // Holds the one season the visitor switched off, so the other seasons still play.
