@@ -248,7 +248,7 @@ float belowHeader(vec2 cell) {
 `;
 
 /** What both stages of the first pass know about a word. */
-const wordShape = /* glsl */ `
+const wordPlace = /* glsl */ `
 // How strongly the wind blows on small and on large letters
 float grainOfWord() {
     return clamp(uPlace.w * uPlace.z / 90.0, 0.3, 1.2);
@@ -273,7 +273,7 @@ uniform vec2 uTurn;
 uniform float uScatter;
 uniform float uDrifts;
 
-${wordShape}
+${wordPlace}
 void main() {
     vec2 middle = middleOfWord();
     // The wind carries nothing further than half of its strength.
@@ -304,7 +304,7 @@ uniform float uMarked;
 // The words that its remains keep off
 uniform vec4 uKept[${KEPT}];
 
-${wordShape}
+${wordPlace}
 // Round heads of cloud with creases between them. The nearest one is almost always in the closest four squares.
 float heads(vec2 p) {
     ivec2 corner = ivec2(floor(p - 0.5));
@@ -954,7 +954,15 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             shared.uQuiet.value = Array.from({ length: QUIET_BOXES }, (_, i) => centred(quiet[i] ?? NOWHERE));
 
             // Words that hang still while the sky moves past them are the same picture until the next step of time.
-            const places = words.map(({ word: _, keepsOff: __, ...place }) => place);
+            const places = words.map(({ word, x, y, scale, scatter, turn }) => [
+                word.width,
+                x,
+                y,
+                scale,
+                scatter,
+                turn,
+            ]);
+
             const key = JSON.stringify([seconds, shared.uCells.value, shared.uQuiet.value, places]);
 
             if (key !== written) writeLetters(words);
