@@ -4,9 +4,12 @@ import field from '../assets/land/land-field.png';
 import hutShut from '../assets/land/hut-shut.png';
 import hut from '../assets/land/hut.png';
 import balloon from '../assets/pixel/balloon-large.png';
-import { contact, site, socials } from '../lib/data';
+import { contact, facts, site, socials } from '../lib/data';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
 import { pixelPath } from '../lib/pixelPath';
+
+/** Only the flight has a crew that could say something. */
+const onFlight = Astro.url.pathname === '/';
 
 const copyIcon = pixelPath([
     '###########..',
@@ -90,6 +93,12 @@ const doneIcon = pixelPath([
         </noscript>
     </div>
     <p data-copy-status role="status" class="bubble pixel z-10 noscript:hidden"></p>
+    {onFlight && (
+        <div class="tells pixel z-10">
+            <p>{facts.student}</p>
+            <p class="languages">{facts.languages}</p>
+        </div>
+    )}
     <div class="meadow section-x pixel z-10">
         <ul class="guide">
             {socials.map((social) => (
@@ -370,6 +379,51 @@ const doneIcon = pixelPath([
         clip-path: polygon(0 0, 100% 0, 100% 33%, 67% 33%, 67% 67%, 33% 67%, 33% 100%, 0 100%);
     }
 
+    /* One of them is him. He says this left of where the parachute comes down, and only one of them speaks at a time.
+       Between their heads and the address on the hill are 41 rows of the drawing, and it takes 50 pixels of the type. */
+    .tells {
+        --size: min(var(--dot), 41 * var(--cell) / 50);
+        --tail: calc(5 * var(--size));
+        position: absolute;
+        right: 27.5vw;
+        width: min-content;
+        bottom: calc(var(--meadow) + 56 * var(--cell) + var(--tail));
+        padding: calc(2 * var(--size)) calc(6 * var(--size)) calc(3 * var(--size));
+        background: #fff;
+        color: #1b2140;
+        line-height: calc(13 * var(--size));
+        box-shadow:
+            var(--size) 0 #fff,
+            calc(-1 * var(--size)) 0 #fff;
+    }
+
+    .tells::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        right: calc(3 * var(--size));
+        width: calc(9 * var(--size));
+        height: var(--tail);
+        background: #fff;
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 67% 100%, 67% 67%, 33% 67%, 33% 33%, 0 33%);
+    }
+
+    .tells .languages {
+        color: #56618c;
+        white-space: nowrap;
+    }
+
+    .bubble:not(:empty) + .tells {
+        visibility: hidden;
+    }
+
+    /* Nobody stands there without a script. */
+    @media (scripting: none) {
+        .tells::after {
+            display: none;
+        }
+    }
+
     /* Only the flight has a crew that could say it. */
     :global(body:not(:has([data-hero]))) .bubble::after {
         display: none;
@@ -596,7 +650,8 @@ const doneIcon = pixelPath([
     }
 
     @media (max-width: 40rem) {
-        .meadow {
+        .meadow,
+        .tells {
             --dot: 1.3333px;
         }
 

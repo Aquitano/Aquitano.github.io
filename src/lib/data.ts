@@ -38,10 +38,8 @@ export const breaks = 'break.';
 /** What the board above the list of all jobs says. */
 export const allJobs = "Where I've worked";
 
-/** Who is behind all of it, which stands beside the cloud at home. */
+/** Who waits on the ground. */
 export const facts = {
-    technologies:
-        'Java, Quarkus, Jakarta Batch, ActiveMQ, Docker, Cloudflare Workers, Prometheus, Grafana, NixOS, Ansible',
     student: 'I study computer science in Passau, Germany.',
     languages: 'German, native · English, C1',
 };
