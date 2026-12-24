@@ -1,5 +1,5 @@
 ---
-import { homeCloud } from '../lib/data';
+import { facts, homeCloud } from '../lib/data';
 ---
 
 <section id="stack" data-section="Stack" data-stop="My own cloud" data-utc="12:58" class="stop section-x">
@@ -11,9 +11,16 @@ import { homeCloud } from '../lib/data';
                 </>
             ))}
         </h2>
-        <p data-quiet-sky class="stop-body pixel shaded">
-            {homeCloud.text}
-        </p>
+        <div class="below">
+            <p data-quiet-sky class="stop-body pixel shaded">
+                {homeCloud.text}
+            </p>
+            <div data-quiet-sky class="facts pixel shaded">
+                <p>{facts.student}</p>
+                <p>{facts.technologies}</p>
+                <p>{facts.languages}</p>
+            </div>
+        </div>
     </div>
 </section>
 
@@ -30,11 +37,11 @@ import { homeCloud } from '../lib/data';
         box-sizing: content-box;
     }
 
-    /* As large as it can be with the two lines of the text below it */
+    /* As large as it can be with what is below it */
     .cloud {
         width: min-content;
         margin-left: -0.03em;
-        font-size: min(18vw, (var(--room) - 72 * var(--dot)) / 1.72);
+        font-size: min(17vw, (var(--room) - 150 * var(--dot)) / 1.72);
         line-height: 0.86;
         letter-spacing: -0.015em;
         white-space: nowrap;
@@ -44,15 +51,40 @@ import { homeCloud } from '../lib/data';
         display: block;
     }
 
+    .below {
+        display: grid;
+        gap: calc(12 * var(--dot));
+        margin-top: calc(14 * var(--dot));
+    }
+
     .stop-body {
         width: min(var(--column), 300 * var(--dot));
-        margin-top: calc(14 * var(--dot));
+        margin: 0;
+    }
+
+    .facts {
+        display: grid;
+        gap: calc(4 * var(--dot));
+        max-width: var(--column);
+        color: var(--muted);
+        line-height: calc(var(--leading) * var(--dot));
+    }
+
+    @media (orientation: landscape) {
+        .below {
+            grid-template-columns: repeat(2, min(40vw, 250 * var(--dot)));
+            column-gap: calc(40 * var(--dot));
+        }
+
+        .stop-body {
+            width: auto;
+        }
     }
 
     /* The parachute comes down along the right edge. */
     @media (orientation: portrait) {
         .cloud {
-            font-size: min(27vw, (var(--room) - 108 * var(--dot)) / 2.58);
+            font-size: min(26vw, (var(--room) - 212 * var(--dot)) / 2.58);
         }
 
         .cloud-word {
