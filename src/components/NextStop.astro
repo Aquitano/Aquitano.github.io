@@ -1,6 +1,9 @@
-{/* Names the stop that comes next and leads there. It hangs below a text for as long as that rests. */}
+{/* Names the stop that comes next the way the visitor goes, and leads there. It hangs below a text for as long as that
+    rests. */}
 <a data-next-stop href="#contact" class="next signpost">
-    <span class="sr-only">Next stop: </span>
+    <span data-next-way class="sr-only">
+        Next stop:{' '}
+    </span>
     <span data-next-name class="sign pixel"></span>
 </a>
 
@@ -28,6 +31,17 @@
         }
     }
 
+    /* The board turns on its post. */
+    .next .sign {
+        transform-origin: calc(14.5 * var(--cell)) 50%;
+    }
+
+    .next .sign:global([data-back]) {
+        --points: 0;
+        border-width: 0 var(--end) 0 var(--tip);
+        border-image: url('../assets/pixel/sign-back.svg') 0 3 0 9 fill / 0 var(--end) 0 var(--tip);
+    }
+
     /* The cloud gives way under a sign that somebody presses. */
     .next:active::before,
     .next:active::after {
@@ -36,7 +50,7 @@
 </style>
 
 <script>
-    import { courseAt, coursePlaces, shownAt } from '../lib/course';
+    import { courseAt, coursePlaces, shownAt, way } from '../lib/course';
     import { gsap } from '../lib/gsap';
     import { isWide } from '../lib/layout';
     import { view } from '../lib/view';
@@ -44,12 +58,17 @@
     /** The first two stops have a sign in the meadow, and a sentence that fills the screen. */
     const FIRST = 2;
 
+    /** The board gets this many widths on its way round. */
+    const TURNS = 6;
+
     const sign = document.querySelector<HTMLAnchorElement>('[data-next-stop]');
 
     const name = document.querySelector<HTMLElement>('[data-next-name]');
 
-    if (sign && name) {
-        let named = -1;
+    const says = document.querySelector<HTMLElement>('[data-next-way]');
+
+    if (sign && name && says) {
+        let named = '';
         let raised = '';
         let fitted = '';
 
@@ -69,9 +88,12 @@
         gsap.ticker.add(() => {
             const course = courseAt(view.y);
             const here = Math.max(0, Math.round(course));
-            const next = coursePlaces().at(here + 1);
-            const shown = here < FIRST || !next ? 0 : shownAt(here, course);
-            const state = `${here} ${shown.toFixed(3)} ${view.width} ${view.height}`;
+            const isBack = way.back > 0.5;
+            const isLast = here === coursePlaces().length - 1;
+            const next = coursePlaces().at(isBack ? here - 1 : here + 1);
+            const shown = here < FIRST || isLast ? 0 : shownAt(here, course);
+            const turned = Math.max(1, Math.round(Math.abs(1 - 2 * way.back) * TURNS)) / TURNS;
+            const state = `${here} ${isBack} ${turned} ${shown.toFixed(3)} ${view.width} ${view.height}`;
 
             if (state === raised) return;
 
@@ -81,11 +103,17 @@
             sign.style.translate =
                 shown < 1 ? `0 round(${(1 - shown).toFixed(3)} * (100% + 4 * var(--cell)), var(--cell))` : '';
 
+            name.style.transform = turned < 1 ? `scaleX(${turned})` : '';
+
             if (!shown || !next) return;
 
-            if (named !== here) {
-                named = here;
+            const naming = `${isBack} ${next.label}`;
+
+            if (named !== naming) {
+                named = naming;
                 name.textContent = next.label;
+                name.toggleAttribute('data-back', isBack);
+                says.textContent = isBack ? 'Previous stop: ' : 'Next stop: ';
                 sign.setAttribute('href', `#${next.el.id}`);
             }
 

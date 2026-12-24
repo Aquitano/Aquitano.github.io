@@ -91,7 +91,7 @@
     } from '../lib/balloon';
     import { drawScraps, scrapsFor, type Scraps } from '../lib/burst';
     import { createCargo, readArt, type Art, type Cargo, type Frame, type Placed } from '../lib/cargo';
-    import { courseAt, coursePlaces, riseAt, shownAt, turnedAt } from '../lib/course';
+    import { courseAt, coursePlaces, riseAt, shownAt, turnedAt, way } from '../lib/course';
     import { currentReading, flight, scrollAt } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createKeys } from '../lib/keys';
@@ -133,6 +133,18 @@
 
     /** Seconds until the changes between the pictures are worked out, and between two of them. */
     const PREPARES = { after: 0.6, pause: 0.12 };
+
+    /** Seconds that the balloon swells for once the page has come to rest at the burst, if nobody scrolls on before. */
+    const SWELLS = 1.1;
+
+    /**
+     * Once it has burst it stays burst. On the way between there and the stop before, the balloon that flies until then
+     * and what is left of it take turns.
+     */
+    const RELAY = { balloon: { from: 0.05, to: 0.62 }, parachute: { from: 0.62, to: 0.95 } };
+
+    /** The share of the screen that each of them has to go until it is out of sight. */
+    const OUT = { balloon: 0.95, parachute: 0.75 };
 
     /** Seconds after the burst at which it is shown without motion. */
     const STILL_BURST = 0.4;
@@ -634,6 +646,8 @@
 
         const burst = { blown: still ? 1 : 0, written: still ? 1 : 0, open: 0 };
         let burstAt: number | undefined;
+        /** How far the balloon has swollen by itself, from 0 to 1. */
+        let swollen = 0;
         let written: (Scraps & { lines: Box[] }) | undefined;
 
         const breaking = gsap
@@ -682,13 +696,16 @@
             ctx.globalAlpha = 1;
         };
 
-        const climb = (course: number, seconds: number, delta: number) => {
-            const rig = { ...pathNow()(course) };
+        /** The way up to the burst. The whole of it is `lifted` out of the picture by so many cells. */
+        const climb = (course: number, seconds: number, delta: number, lifted = 0) => {
+            const { y, ...own } = pathNow()(course);
+            const rig = { ...own, y: y - lifted };
             const size = rig.radius * 2 * cell;
             carried.balloon = { x: rig.x * cell - size / 2, y: rig.y * cell - size / 2, width: size, height: size };
             const over = scrollAt(flight.burst) - coursePlaces()[burstStop()].top;
-            const strain = clamp01((view.y - coursePlaces()[burstStop()].top) / Math.max(1, over));
-            burstAt = undefined;
+            const pushed = clamp01((view.y - coursePlaces()[burstStop()].top) / Math.max(1, over));
+            swollen = course === burstStop() ? Math.min(1, swollen + delta / SWELLS) : 0;
+            const strain = Math.max(pushed, swollen);
 
             // The last breath before it gives way: it swells beyond what the pressure alone would do.
             const radius = Math.round(rig.radius * (1 + strain ** 2 * 0.1));
@@ -716,18 +733,6 @@
                 if (course > PIGEONS.flyAt) pigeons?.startle(seconds);
 
                 pigeons?.draw(paint, cell, seconds, pointer);
-            }
-
-            if (breaking.progress() > 0) {
-                drawProof(shownAt(burstStop(), course));
-                drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
-                grabbed.radius = 0;
-                operable = [];
-                hangKeys([]);
-
-                if (burst.blown < 0.3) drawBalloon(body, knot);
-
-                return;
             }
 
             // However it is pulled, the load stays below the probe.
@@ -796,7 +801,8 @@
             return aside * smooth(clamp01(1 - apart / EVADES.within));
         };
 
-        const fall = (course: number, seconds: number, delta: number) => {
+        /** The way down after the burst. The parachute is `sunk` by so many cells. */
+        const fall = (course: number, seconds: number, delta: number, sunk = 0) => {
             const stops = coursePlaces();
             const began = scrollAt(flight.burst);
             const away = clamp01((view.y - began) / Math.max(1, stops[burstStop() + 1].top - began));
@@ -805,6 +811,7 @@
             if (burstAt === undefined) {
                 const seen = view.y - began < view.height * 0.8;
                 burstAt = seen ? seconds : -Infinity;
+                swollen = 0;
 
                 if (seen) breaking.timeScale(1).play();
                 else breaking.progress(1);
@@ -825,7 +832,7 @@
                 last,
             );
 
-            const pose = { x: place + aroundAddress({ x: place, y }), y };
+            const pose = { x: place + aroundAddress({ x: place, y }), y: y + sunk };
 
             const age = seconds - burstAt;
             const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;
@@ -911,6 +918,7 @@
         let lastScroll = view.y;
         let speed = 0;
         let gripSize = 0;
+        let isBroken = false;
 
         const draw = (seconds: number) => {
             const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
@@ -936,7 +944,12 @@
             if (key === shown || coursePlaces().length < 3) return;
 
             const delta = Math.min(0.1, seconds - lastSeconds);
-            const broken = currentReading().time >= flight.burst;
+            const course = courseAt(view.y);
+            const relay = burstAt === undefined ? 0 : course - burstStop() + 1;
+
+            const broken =
+                still || relay > RELAY.parachute.from || currentReading().time >= flight.burst || swollen === 1;
+
             const now = (view.y - lastScroll) / Math.max(0.008, seconds - lastSeconds);
             speed += (now - speed) * Math.min(1, delta * 9);
             // It runs ahead of the page a little when the visitor scrolls fast, and settles when they stop.
@@ -959,7 +972,6 @@
                 return;
             }
 
-            const course = courseAt(view.y);
             settle(delta, seconds - popped.at < POP.falls);
             drawSpeed(speed, broken);
 
@@ -972,16 +984,20 @@
 
             wasWriting = isWriting;
 
-            if (!broken && breaking.progress() > 0 && !breaking.reversed()) {
-                if (course < burstStop() - 0.6) breaking.pause().progress(0);
-                else breaking.timeScale(2.4).reverse();
-            }
+            isBroken = broken;
+
+            const shareOf = ({ from, to }: { from: number; to: number }) => clamp01((relay - from) / (to - from));
 
             if (broken) {
                 spot.style.visibility = 'hidden';
                 operable = [];
                 hangKeys([]);
-                fall(course, seconds, delta);
+                // It sinks away on the way back up, and comes from above on the way on.
+                const away = (1 - shareOf(RELAY.parachute)) ** 2 * OUT.parachute * rows;
+                fall(course, seconds, delta, relay < 1 ? interpolate(-away, away, way.back) : 0);
+            } else if (relay > 0) {
+                breaking.progress(1);
+                climb(burstStop() - 1, seconds, delta, shareOf(RELAY.balloon) ** 2 * OUT.balloon * rows);
             } else {
                 climb(course, seconds, delta);
             }
@@ -1018,7 +1034,7 @@
             };
         });
 
-        const isWhole = () => currentReading().time < flight.burst && !breaking.progress();
+        const isWhole = () => !isBroken;
 
         const pop = (now: number) => {
             popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };

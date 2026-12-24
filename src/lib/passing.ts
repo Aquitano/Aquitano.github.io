@@ -1,4 +1,4 @@
-import { CLOCK, courseAt, coursePlaces, shownAt } from './course';
+import { CLOCK, courseAt, coursePlaces, shownAt, way } from './course';
 import { gsap } from './gsap';
 import { scrollToTarget } from './lenis';
 import { forgetBoxes } from './quiet';
@@ -13,6 +13,16 @@ let dot = 2;
 /** How far below its place, or above it, the text of a stop is right now, in CSS pixels. */
 export const sunkAt = (stop: number, course: number) =>
     Math.round((1 - shownAt(stop, course)) * SINKS * dot) * (course > stop ? 1 : -1);
+
+/** A link can get the focus while it is out of sight, and then the page flies there. */
+export function comeToFocus(element: HTMLElement, stop: HTMLElement) {
+    element.addEventListener('focusin', ({ target }) => {
+        const byKeyboard = target instanceof Element && target.matches(':focus-visible');
+        const index = coursePlaces().findIndex(({ el }) => el === stop);
+
+        if (byKeyboard && Math.abs(courseAt(view.y) - index) > CLOCK.leaves.from) scrollToTarget(stop);
+    });
+}
 
 /**
  * The balloon climbs, so whatever it passes comes from above and sinks away below. All texts hang in one place, and each
@@ -38,7 +48,7 @@ export function letTextsPass() {
     gsap.ticker.add(() => {
         const { y: scrollY } = view;
         const places = coursePlaces();
-        const now = `${scrollY} ${places.length} ${places.at(-1)?.top}`;
+        const now = `${scrollY} ${way.back.toFixed(2)} ${places.length} ${places.at(-1)?.top}`;
 
         if (now === passed) return;
 
@@ -66,13 +76,5 @@ export function letTextsPass() {
         }
     });
 
-    for (const { text, stop } of texts) {
-        // A link can get the focus while its text is out of sight, and then the page flies there.
-        text.addEventListener('focusin', ({ target }) => {
-            const byKeyboard = target instanceof Element && target.matches(':focus-visible');
-            const index = coursePlaces().findIndex(({ el }) => el === stop);
-
-            if (byKeyboard && Math.abs(courseAt(view.y) - index) > CLOCK.leaves.from) scrollToTarget(stop);
-        });
-    }
+    for (const { text, stop } of texts) comeToFocus(text, stop);
 }
