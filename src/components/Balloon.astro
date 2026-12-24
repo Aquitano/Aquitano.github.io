@@ -94,7 +94,7 @@
     import { createEffects } from '../lib/effects';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { cellNow, isWide } from '../lib/layout';
-    import { isBehindLetter, lettersEnd } from '../lib/letters';
+    import { lettersEnd } from '../lib/letters';
     import { letBreakOnce } from '../lib/loose';
     import { createPassenger } from '../lib/passenger';
     import { createPendulum } from '../lib/pendulum';
@@ -103,7 +103,7 @@
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { view } from '../lib/view';
-    import { letBlow, pushedBy } from '../lib/wind';
+    import { letBlow, part, pushedBy } from '../lib/wind';
     import { answerTo, hear, tell, type Point } from '../lib/world';
     import { WRECKED } from '../lib/wreck';
 
@@ -177,8 +177,8 @@
     /** The rope, and the shade beside it that shows it in front of a white cloud. */
     const ROPE = { lit: '#e8eeff', shade: 'rgb(52 68 140 / 0.7)' };
 
-    /** Cells between the parachute and the last words in the sky at which the wind begins to carry it around them. */
-    const EVADES = 34;
+    /** Cells between the parachute and the last words in the sky at which they begin to make way for it. */
+    const PARTS = 22;
 
     /** The line that the parachute comes down on, as a share of the screen. */
     const comesDownAt = () => (isWide() ? 0.8 : 0.72);
@@ -237,8 +237,6 @@
         let columns = 1;
         let rows = 1;
         let axisAt = 0;
-        /** Where the longest line of the closing words ends, in CSS pixels. */
-        let wordsEnd = 0;
         let landedAt: number | undefined;
         let partyAt = -Infinity;
         let lead = 0;
@@ -264,12 +262,6 @@
             rows = line.height / cell;
             axisAt = line.left / cell;
             lastKey = '';
-
-            if (!closing) return;
-
-            const words = document.createRange();
-            words.selectNodeContents(closing);
-            wordsEnd = words.getBoundingClientRect().right;
         };
 
         const fill = (x: number, y: number, width: number, height: number, color: string) => {
@@ -303,14 +295,11 @@
             ctx.globalCompositeOperation = 'source-over';
         };
 
-        const paintBehindLetters = (x: number, y: number, color: string) =>
-            isBehindLetter(Math.round(x), Math.round(y)) || paint(x, y, color);
-
         const drawParachute = ({ x, y }: Point, probe: Point) => {
-            for (const side of [-12, -5, 5, 12]) drawLine(paintBehindLetters, x + side, y, probe.x, probe.y, '#aebbe0');
+            for (const side of [-12, -5, 5, 12]) drawLine(paint, x + side, y, probe.x, probe.y, '#aebbe0');
 
-            drawCanopy(paintBehindLetters, Math.round(x), Math.round(y));
-            drawProbe(paintBehindLetters, probe.x, probe.y + PROBE_HEIGHT - 1);
+            drawCanopy(paint, Math.round(x), Math.round(y));
+            drawProbe(paint, probe.x, probe.y + PROBE_HEIGHT - 1);
         };
 
         /** How high one of the crew hops right now, in cells. */
@@ -450,19 +439,15 @@
 
         const groundNow = () => bottomOf(field) / cell - WHEAT;
 
-        /** Where a parachute at this place has to be so that nobody reads the words through it. */
-        const besideWords = ({ x, y }: Point) => {
-            if (!closing) return x;
+        /** How close a parachute at this height is to the closing words, from 0 to 1 where it is among them. */
+        const amongWords = (y: number) => {
+            if (!closing) return 0;
 
             const { y: top, height } = boxOf(closing);
             const above = top / cell - y - CANOPY_LINES - PROBE_HEIGHT;
             const apart = Math.max(0, above, y - CANOPY_RADIUS - (top + height) / cell);
-            const aside = Math.max(x, wordsEnd / cell + CANOPY_RADIUS + 5);
 
-            // As far as the screen allows, and behind the letters from there on.
-            const widest = Math.max(x, columns - CANOPY_RADIUS - 3);
-
-            return Math.min(widest, interpolate(x, aside, smooth(clamp01(1 - apart / EVADES))));
+            return smooth(clamp01(1 - apart / PARTS));
         };
 
         /** The way down from the cloud into the wheat. */
@@ -480,15 +465,18 @@
             );
 
             const home = columns * comesDownAt();
-            const x = besideWords({ x: home, y: away });
 
             if (away >= landsAt || left < 2) landedAt ??= seconds;
             else if (away < landsAt - 6) landedAt = undefined;
 
-            const body = { x: x + pull.x + Math.sin(seconds * 0.9) * 1.6, y: Math.min(away + pull.y, landsAt) };
+            const body = { x: home + pull.x + Math.sin(seconds * 0.9) * 1.6, y: Math.min(away + pull.y, landsAt) };
             const knot = hang(body, CANOPY_LINES, delta, 0.6);
 
             if (ground < rows + 30) drawField({ x: home, y: 0 }, ground, seconds, delta);
+
+            const strength = landedAt === undefined ? amongWords(body.y) : 0;
+            const middle = body.y + (CANOPY_LINES + PROBE_HEIGHT - CANOPY_RADIUS) / 2;
+            part(strength ? { x: body.x * cell, y: middle * cell, strength } : undefined);
 
             if (landedAt === undefined) drawParachute(body, knot);
 
@@ -565,6 +553,7 @@
             lastScroll = view.y;
             lastKey = key;
             clear();
+            part(undefined);
             const isAbove = flies || covered;
 
             if (canvas.hasAttribute('data-above') !== isAbove) canvas.toggleAttribute('data-above', isAbove);

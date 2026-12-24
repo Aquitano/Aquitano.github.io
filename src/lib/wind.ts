@@ -23,6 +23,11 @@ const strengthAt = (age: number) =>
 
 const lasts = GUST.rises + GUST.holds + GUST.falls;
 
+let parted: (Point & { strength: number }) | undefined;
+
+/** Something flies through the clouds there, in CSS pixels, and holds them apart until it is somewhere else. */
+export const part = (at: typeof parted) => (parted = at);
+
 export const letBlow = ({ x, y }: Point) => {
     gusts = [{ x, y, began: gsap.ticker.time }, ...gusts].slice(0, GUSTS);
 };
@@ -33,7 +38,9 @@ export const gustsNow = () => {
 
     if (gusts.length) gusts = gusts.filter(({ began }) => time - began < lasts);
 
-    return gusts.map(({ x, y, began }) => ({ x, y, age: time - began, strength: strengthAt(time - began) }));
+    const blowing = gusts.map(({ x, y, began }) => ({ x, y, strength: strengthAt(time - began) }));
+
+    return parted ? [parted, ...blowing].slice(0, GUSTS) : blowing;
 };
 
 /** Which way a gust pushes what is there, and how hard, at most one unit long. */
