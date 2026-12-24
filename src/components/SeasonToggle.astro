@@ -2,13 +2,30 @@
     data-season-toggle
     type="button"
     aria-pressed="false"
-    class="season-toggle pixel corner-pill fixed bottom-3 z-40 flex cursor-pointer items-center gap-2 bg-deep p-3 portrait:left-3 landscape:right-3 pointer-fine:px-3 pointer-fine:py-1.5 portrait:pointer-fine:md:left-20 landscape:pointer-fine:md:right-20"
+    class="season-toggle pixel corner-pill fixed bottom-3 z-40 flex cursor-pointer items-center gap-2 bg-deep p-3 portrait:left-(--inset) landscape:right-(--inset) pointer-fine:px-3 pointer-fine:py-1.5"
 >
     <span data-season-icon aria-hidden="true" class="season-icon relative grid size-4.5 place-items-center"></span>
     <span data-season-label class="sr-only pointer-fine:not-sr-only"></span>
 </button>
 
 <style>
+    .season-toggle {
+        --inset: 0.75rem;
+    }
+
+    /* Beside the shortcuts button, which touch screens only get while the shortcuts are off. */
+    @media (width >= 48rem) and (pointer: fine) {
+        .season-toggle {
+            --inset: 5rem;
+        }
+    }
+
+    @media (width >= 48rem) {
+        :global(body:has([data-kbd-hint][data-off])) .season-toggle {
+            --inset: 5rem;
+        }
+    }
+
     .season-icon :global(svg) {
         width: 100%;
         height: 100%;
@@ -100,12 +117,12 @@
             track('seasonal_effects_toggled', { season, enabled: on });
         });
 
-        // The pill leaves with the launch sign, so it never covers the text below.
+        // The pill leaves with the launch sign, which sinks or, with reduced motion, scrolls up. So it never covers text.
         const sign = document.querySelector('[data-cue-sign]');
 
         if (sign) {
             new IntersectionObserver(([entry]) => toggle.classList.toggle('is-away', !entry.isIntersecting), {
-                rootMargin: '0px 0px -5% 0px',
+                rootMargin: '-90% 0px -5% 0px',
             }).observe(sign);
         }
 

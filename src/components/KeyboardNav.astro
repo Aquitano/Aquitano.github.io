@@ -102,8 +102,7 @@ const SHORTCUTS = [
 
     @media (max-width: 767px) {
         .kbd-hint[data-off] {
-            bottom: auto;
-            top: 4.5rem;
+            bottom: 4.5rem;
         }
     }
 
@@ -348,12 +347,12 @@ const SHORTCUTS = [
         if (hint) {
             hint.addEventListener('click', open);
 
-            // The pill leaves with the launch sign, so it never covers the text below.
+            // The pill leaves with the launch sign, which sinks or, with reduced motion, scrolls up. So it never covers text.
             const sign = document.querySelector('[data-cue-sign]');
 
             if (sign) {
                 new IntersectionObserver(([entry]) => hint.classList.toggle('is-away', !entry.isIntersecting), {
-                    rootMargin: '0px 0px -5% 0px',
+                    rootMargin: '-90% 0px -5% 0px',
                 }).observe(sign);
             }
 
