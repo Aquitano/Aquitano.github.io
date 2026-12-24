@@ -178,8 +178,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         shape-rendering: crispEdges;
     }
 
-    /* The menu has it as well. */
-    @media (width < 40rem) {
+    /* The menu has it as well, but only opens with a script. */
+    @media (width < 40rem) and (scripting: enabled) {
         .wide {
             display: none;
         }
