@@ -154,6 +154,13 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
         white-space: nowrap;
     }
 
+    /* As tall as its line, so that the frame around it stays off the words below. The margin takes back what the border
+       adds under the pointer. */
+    .title .big-link {
+        display: block;
+        margin-bottom: calc(min(0, -1 * var(--up)) * var(--size));
+    }
+
     /* Otherwise the shade of the letters would underline them all the time. */
     .title .big-link:not(:hover, :focus-visible) {
         text-decoration-line: none;
