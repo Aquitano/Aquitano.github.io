@@ -295,6 +295,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         [data-header] {
             position: absolute;
         }
+
+        /* Nothing would close the menu again over the place that somebody has chosen in it. */
+        [popovertarget] {
+            display: none;
+        }
     }
 </style>
 
