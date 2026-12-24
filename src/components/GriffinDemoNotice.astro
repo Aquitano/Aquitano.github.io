@@ -1,6 +1,3 @@
-<a href="#demo-content" class="demo-skip" lang="de">
-    Zum Inhalt
-</a>
 <aside class="demo-notice" aria-label="Archived project demo" lang="en">
     <p>Archived school project in German. Browsing only, no orders or donations.</p>
     <a href="/work/griffin-energy">
@@ -9,37 +6,13 @@
 </aside>
 
 <style>
-    :global(body) {
-        display: flex;
-        min-height: 100svh;
-        flex-direction: column;
-    }
-
-    :global(body > main) {
-        flex: 1;
-    }
-
-    :global(body > :is(header, .header-mobile, .demo-notice, footer)) {
-        flex-shrink: 0;
-    }
-
-    .demo-skip {
-        position: absolute;
-        top: -100px;
-        left: 20px;
-        z-index: 10001;
-        background: #fff;
-        color: #000;
-        padding: 12px;
-    }
-
-    .demo-skip:focus {
-        top: 12px;
-    }
-
-    :global(.header-mobile .navbar-toggle) {
-        min-width: 44px;
-        min-height: 44px;
+    @font-face {
+        font-family: 'Archivo Variable';
+        font-style: normal;
+        font-display: swap;
+        font-weight: 400 800;
+        font-stretch: 100% 125%;
+        src: url('../assets/fonts/archivo-latin.woff2') format('woff2');
     }
 
     .demo-notice {
@@ -54,7 +27,8 @@
         background: #0a0a0b;
         color: #e9e9e4;
         font:
-            400 14px/1.5 system-ui,
+            400 14px/1.5 'Archivo Variable',
+            system-ui,
             sans-serif;
     }
 
@@ -97,211 +71,11 @@
         text-underline-offset: 4px;
     }
 
-    :global(body .btn-primary:focus) {
-        color: #fff;
-    }
-
     .demo-notice a:hover {
         color: #e9e9e4;
-    }
-
-    :global(body :is(a, button, input, .btn):focus-visible) {
-        outline: 2px solid #b91c1c;
-        outline-offset: 4px;
     }
 
     .demo-notice a:focus-visible {
         outline-color: #e8874a;
     }
-
-    :global(.site-header__cart) {
-        display: none;
-    }
-
-    :global(body :is(button, input):disabled) {
-        cursor: not-allowed;
-        opacity: 0.65;
-    }
-
-    :global(.newsletter-form .btn:disabled) {
-        border-color: #6b6b6b;
-        background-color: #6b6b6b;
-    }
-
-    :global(.demo-donation) {
-        border: 0;
-        background: transparent;
-        padding: 8px;
-        font: inherit;
-    }
-
-    :global(.single-product .featuredPostSlider) {
-        list-style: none;
-        margin-bottom: 0;
-    }
-
-    :global(.single-product .featuredPostSlider > li) {
-        border: 1px solid #f1f1f1;
-    }
-
-    :global(.griffin-icon) {
-        display: inline-block;
-        width: 1em;
-        height: 1em;
-        vertical-align: -0.15em;
-        flex-shrink: 0;
-    }
-
-    :global(.griffin-icon-wide) {
-        width: 1.25em;
-    }
-
-    :global(.btn-primary .griffin-icon) {
-        margin-left: 6px;
-    }
-
-    :global(.single-product .product-info .product-footer) {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 12px;
-    }
-
-    :global(.single-product .product-info .product-footer .cart-qty-box) {
-        margin-right: 0;
-    }
-
-    :global(.demo-product-image) {
-        display: block;
-        max-width: 100%;
-        height: auto;
-        margin-inline: auto;
-    }
-
-    :global(.tawcvs-swatches > .demo-variant) {
-        display: inline-block;
-        width: auto;
-        height: auto;
-        margin: 0;
-        border: 0;
-        border-bottom: 2px solid #e41a1e;
-        border-radius: 0;
-        font-size: 25px;
-        font-weight: 700;
-        line-height: 1.4;
-        white-space: nowrap;
-        cursor: default;
-    }
-
-    :global(.header-mobile .navbar-nav > li > a) {
-        display: flex;
-        align-items: center;
-        min-height: 44px;
-    }
-
-    :global(#back-to-top) {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border: 0;
-        padding: 0;
-        width: 44px;
-        height: 44px;
-        line-height: 44px;
-        opacity: 0;
-        visibility: hidden;
-        pointer-events: none;
-        transition:
-            opacity 0.2s ease,
-            visibility 0.2s ease;
-    }
-
-    :global(#back-to-top.show) {
-        opacity: 1;
-        visibility: visible;
-        pointer-events: auto;
-    }
-
-    :global(.product-name .demo-donation) {
-        display: block;
-        margin-inline: auto;
-    }
-
-    /* The legacy CSS hides the mobile header from 767px but shows the desktop one only from 768px. */
-    @media (width: 767px) {
-        :global(.header-mobile) {
-            display: block;
-        }
-    }
-
-    @media (max-width: 991px) {
-        :global(.header-mobile .navbar-brand .logo img) {
-            width: 140px;
-            height: auto;
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        :global(html) {
-            scroll-behavior: auto;
-        }
-
-        :global(body *),
-        :global(body *::before),
-        :global(body *::after) {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.01ms !important;
-        }
-    }
 </style>
-
-<script>
-    const toggle = document.querySelector<HTMLButtonElement>('.navbar-toggle');
-
-    const menuId = toggle?.getAttribute('aria-controls');
-
-    const menu = menuId ? document.getElementById(menuId) : null;
-
-    const label = toggle?.querySelector('.sr-only');
-
-    if (toggle && menu && label) {
-        const setExpanded = (expanded: boolean) => {
-            menu.classList.toggle('in', expanded);
-            toggle.classList.toggle('collapsed', !expanded);
-            toggle.setAttribute('aria-expanded', String(expanded));
-            label.textContent = expanded ? 'Navigation schließen' : 'Navigation öffnen';
-        };
-
-        setExpanded(toggle.getAttribute('aria-expanded') === 'true');
-
-        toggle.addEventListener('click', () => {
-            setExpanded(!menu.classList.contains('in'));
-        });
-
-        document.addEventListener('keydown', (event) => {
-            if (event.key !== 'Escape' || toggle.getAttribute('aria-expanded') !== 'true') return;
-
-            event.preventDefault();
-            setExpanded(false);
-            toggle.focus();
-        });
-    }
-
-    const backToTop = document.querySelector<HTMLButtonElement>('#back-to-top');
-
-    if (backToTop) {
-        const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-        const syncBackToTop = () => {
-            backToTop.classList.toggle('show', window.scrollY > 100);
-        };
-
-        window.addEventListener('scroll', syncBackToTop, { passive: true });
-        syncBackToTop();
-
-        backToTop.addEventListener('click', () => {
-            window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' });
-        });
-    }
-</script>

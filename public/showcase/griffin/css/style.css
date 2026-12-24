@@ -8750,6 +8750,10 @@ header {
     transition: 0.2s opacity;
     cursor: pointer;
 }
+#back-to-top:after {
+    content: '\f106';
+    font-family: FontAwesome;
+}
 #back-to-top:hover {
     background: #ea474a;
 }
