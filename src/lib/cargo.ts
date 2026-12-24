@@ -160,6 +160,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
     let loose: Block[] | undefined;
     let looseWays: Way[] | undefined;
     let scale = 1;
+    let isClear = true;
 
     const resize = () => {
         scale = Math.min(2, window.devicePixelRatio || 1);
@@ -292,10 +293,16 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         resize,
         clear: () => {
             ctx.setTransform(scale, 0, 0, scale, 0, 0);
+
+            // It covers the screen in its own pixels, and an untouched canvas costs the browser nothing.
+            if (isClear) return;
+
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            isClear = true;
         },
         draw: ({ index, frame }: Placed, surroundings: Surroundings = {}) => {
             const corner = cornerIn(frame, index);
+            isClear = false;
 
             if (isActing(index)) drawAlive(index, corner, surroundings);
             else drawAtRest(index, corner, surroundings.pointer);
@@ -312,6 +319,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
          */
         turn: (from: Placed[] | { carried: Point }, to: Placed[], share: number, hook: Point, pointer?: Point) => {
             const carried = 'carried' in from ? from.carried : undefined;
+            isClear = false;
             const placed = 'carried' in from ? to : [...from, ...to];
             const corners = cornersOf(placed);
 
@@ -443,6 +451,7 @@ export function createCargo(canvas: HTMLCanvasElement, cast: Cast[]) {
         },
         /** Paints below whatever is drawn after it, in CSS pixels. */
         fill: (x: number, y: number, width: number, height: number, color: string) => {
+            isClear = false;
             ctx.fillStyle = color;
             ctx.fillRect(x, y, width, height);
         },
