@@ -1,11 +1,8 @@
 ---
 import DemoNotice from '../../../components/GriffinDemoNotice.astro';
 import "font-awesome/css/font-awesome.min.css";
-import "@fontsource/yantramanav/300.css";
-import "@fontsource/yantramanav/400.css";
-import "@fontsource/yantramanav/500.css";
-import "@fontsource/yantramanav/700.css";
-import "@fontsource/yantramanav/900.css";
+import "@fontsource/yantramanav/latin-400.css";
+import "@fontsource/yantramanav/latin-700.css";
 import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo/assets';
 ---
 
@@ -23,7 +20,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
             content="Brummselbeere, Griffin, GreenGriffin, Griffin Energy, ASG, ASG Passau, GriffinEnergy, Onlineshop, Energy Drink"
         />
         <title>Unser Produkt - Griffin Energy</title>
-        {griffinStylesheets.map((href) => <link rel="stylesheet" href={href} />)}
+        {griffinStylesheets('css/slick.css').map((href) => <link rel="stylesheet" href={href} />)}
     </head>
     <body>
         <DemoNotice />
@@ -39,7 +36,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                             <div class="navbar-brand">
                                 <a class="logo" href="/showcase/griffin/">
                                     <img
-                                        src={getGriffinAsset('images/2logo.png')}
+                                        src={getGriffinAsset('images/2logo.webp')}
                                         alt="Griffin Energy Drink Markenlogo"
                                         style="width: 73%"
                                         loading="lazy"
@@ -104,7 +101,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                     ><!-- logo -->
                     <div class="navbar-brand">
                         <a class="logo" href="/showcase/griffin/"
-                            ><img src={getGriffinAsset('images/2logo.png')} alt="Griffin Energy Logo" loading="lazy" /></a
+                            ><img src={getGriffinAsset('images/2logo.webp')} alt="Griffin Energy Logo" loading="lazy" /></a
                         >
                     </div>
                     <!-- logo -->
@@ -154,7 +151,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                                 <ul class="featuredPostSlider col-md-10 col-sm-11" style="margin-top: 50px">
                                     <li>
                                         <img
-                                            src={getGriffinAsset('images/untitled5-min.png')}
+                                            src={getGriffinAsset('images/untitled5-min.webp')}
                                             alt="Dose Griffin Energy Drink Vorderansicht"
                                             style="margin-left: 40px"
                                         />
@@ -309,7 +306,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
                 <div class="container">
                     <div class="row">
                         <div class="col-md-6 col-sm-12 col-xs-12 footer-block">
-                            <img src={getGriffinAsset('images/logo.png')} alt="Griffin Energy Wortmarke" />
+                            <img src={getGriffinAsset('images/logo.webp')} alt="Griffin Energy Wortmarke" />
                             <p class="address pt-30">
                                 *Dies ist ein fiktives Produkt und dient nur für schulische Zwecke.<br />
                                 <a href="/privacy" style="text-decoration: underline">Datenschutz / Privacy</a>
@@ -351,7 +348,7 @@ import { getGriffinAsset, griffinPageScripts, griffinStylesheets } from './_demo
         </div>
         <!-- ====Start all js here -->
         {
-            griffinPageScripts.map((scriptUrl) => <script src={scriptUrl} defer is:inline></script>)
+            griffinPageScripts('js/slick.min.js').map((scriptUrl) => <script src={scriptUrl} defer is:inline></script>)
         }
         <script defer is:inline>
             document.addEventListener('DOMContentLoaded', () => {
