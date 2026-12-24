@@ -31,8 +31,8 @@ import { allJobs, jobs, yearsOf } from '../lib/data';
         width: var(--column);
     }
 
-    /* A phone on its side */
-    @media (orientation: landscape) and (max-height: 30rem) {
+    /* A phone on its side, and a window that is just as low for the size of its type */
+    @media (orientation: landscape) and (max-height: 38rem) {
         .all {
             gap: calc(5 * var(--dot));
             width: 54vw;
