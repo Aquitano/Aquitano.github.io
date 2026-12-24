@@ -1,50 +1,12 @@
 import { gsap } from './gsap';
 import { boxOf } from './places';
-import { DUSK, RAMP } from './sky';
+import { tinted, TINTS, toRgb, type Rgb, type Tint } from './tint';
 import type { Point } from './world';
-
-type Rgb = [number, number, number];
-
-const toRgb = (hex: string): Rgb => [
-    parseInt(hex.slice(1, 3), 16),
-    parseInt(hex.slice(3, 5), 16),
-    parseInt(hex.slice(5, 7), 16),
-];
 
 /** The colour of every window pane in src/assets/land/land-town.png. */
 const PANE: Rgb = [51, 70, 124];
 
 const LIT = ['#fff0ae', '#ffd76a', '#ffb84d'].map(toRgb);
-
-/** Each step of the light pulls the drawing's own colours towards the sky's, by how bright they are. */
-const TINTS = {
-    dusk: { ramp: DUSK.map(toRgb), keeps: 0.5, dims: 0.86, brightest: 14 },
-    night: { ramp: RAMP.map(toRgb), keeps: 0.34, dims: 0.4, brightest: 6 },
-};
-
-type Tint = (typeof TINTS)[keyof typeof TINTS];
-
-const tinted = ([red, green, blue]: Rgb, { ramp, keeps, dims, brightest }: Tint): Rgb => {
-    const light = (red * 0.3 + green * 0.59 + blue * 0.11) / 255;
-    const sky = ramp[Math.round(light * brightest)];
-    const channel = (own: number, i: number) => own * dims * keeps + sky[i] * (1 - keeps);
-
-    return [channel(red, 0), channel(green, 1), channel(blue, 2)];
-};
-
-const mixed = (from: Rgb, to: Rgb, share: number): Rgb => [
-    from[0] + (to[0] - from[0]) * share,
-    from[1] + (to[1] - from[1]) * share,
-    from[2] + (to[2] - from[2]) * share,
-];
-
-/** One colour of the land in the light of the evening and the night, like the drawings that `createLand` paints. */
-export const landColor = (hex: string, { dusk, night }: { dusk: number; night: number }) => {
-    const own = toRgb(hex);
-    const evening = mixed(own, tinted(own, TINTS.dusk), dusk);
-
-    return `rgb(${mixed(evening, tinted(own, TINTS.night), night).map(Math.round).join(' ')})`;
-};
 
 type Sheet = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 
@@ -62,6 +24,27 @@ export const sheetOver = (image: HTMLImageElement): Sheet | undefined => {
     image.parentElement?.append(canvas);
 
     return { canvas, ctx };
+};
+
+const pixelsOf = (image: HTMLImageElement) => {
+    const { naturalWidth: width, naturalHeight: height } = image;
+    const ctx = new OffscreenCanvas(width, height).getContext('2d');
+    ctx?.drawImage(image, 0, 0);
+
+    return ctx?.getImageData(0, 0, width, height);
+};
+
+/** The same drawing in the evening. What the page opens with comes with it, and Evening.astro has painted that. */
+const eveningOf = (image: HTMLImageElement, pixels: ImageData) => {
+    const ready = image.parentElement?.querySelector<HTMLImageElement>('[data-evening]');
+
+    if (ready) return ready;
+
+    const sheet = sheetOver(image);
+
+    if (sheet) repaint(sheet, pixels, TINTS.dusk);
+
+    return sheet?.canvas;
 };
 
 /** Copies the drawing with every colour changed. */
@@ -139,15 +122,14 @@ const awayFrom = ({ x, y }: Point, { cells }: Pane) =>
 /** Paints a strip of landscape for the evening and the night. The returned function shows as much of both as it is told. */
 export async function createLand(image: HTMLImageElement) {
     await image.decode();
-    const dusk = sheetOver(image);
+    const pixels = pixelsOf(image);
+    const dusk = pixels && eveningOf(image, pixels);
     const night = sheetOver(image);
     const windows = sheetOver(image);
 
     if (!dusk || !night || !windows) return undefined;
 
-    dusk.ctx.drawImage(image, 0, 0);
-    const pixels = dusk.ctx.getImageData(0, 0, image.naturalWidth, image.naturalHeight);
-    repaint(dusk, pixels, TINTS.dusk);
+    night.canvas.style.opacity = '0';
     repaint(night, pixels, TINTS.night);
     const panes = findPanes(pixels);
     let evening = 0;
@@ -195,7 +177,7 @@ export async function createLand(image: HTMLImageElement) {
 
     return {
         show: (light: { dusk: number; night: number }) => {
-            dusk.canvas.style.opacity = light.dusk.toFixed(3);
+            dusk.style.opacity = light.dusk.toFixed(3);
             night.canvas.style.opacity = light.night.toFixed(3);
             evening = Math.max(light.dusk * 0.8, light.night * 1.1);
             showLamps();

@@ -256,8 +256,14 @@ export function hangBefore(words: Veil[], seconds: number) {
     known = undefined;
 }
 
-/** Seconds of the sunrise that the page opens with. */
-const RISES_IN = 3.6;
+/** Seconds in which the sun comes out from behind the hills when the page opens. */
+const OPENS_IN = 3;
+
+/** How far somebody has to move the pointer until it takes the sun, in CSS pixels. Where it lies when the page opens says nothing. */
+const TAKES_AFTER = 24;
+
+/** How slowly the sun begins to follow a pointer that has just taken it, and how many seconds it stays slower than usual. */
+const FIRST_TAKE = { speed: 0.3, lasts: 2.5 };
 
 /** From behind the hills up to its place below the words. */
 const rise = (seconds: number) =>
@@ -266,6 +272,17 @@ const rise = (seconds: number) =>
         .set(at, { x: () => overTheTown().x - radius * 1.5, y: () => view.height })
         .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
         .to(at, { y: () => overTheTown().y }, 0);
+
+/** The same without the night before it, so that the page opens in the light that it stays in. */
+const comeOut = () => {
+    const rest = overTheTown();
+
+    return gsap.fromTo(
+        at,
+        { x: rest.x - radius, y: Math.max(rest.y, view.height * DARKENS.from) },
+        { x: () => overTheTown().x, y: () => overTheTown().y, duration: OPENS_IN, ease: 'sine.out' },
+    );
+};
 
 /** A whole day in under a minute, for as long as nobody takes the sun. */
 const passDays = () =>
@@ -282,9 +299,11 @@ if (hero && !still) {
         y: gsap.quickTo(at, 'y', { duration: FOLLOWS, ease: 'power3.out' }),
     };
 
-    const alone = gsap.timeline().add(rise(RISES_IN)).add(passDays());
+    const alone = gsap.timeline().add(comeOut()).add(passDays());
 
-    if (window.scrollY > window.innerHeight * 0.5) alone.time(RISES_IN);
+    if (window.scrollY > window.innerHeight * 0.5) alone.time(OPENS_IN);
+
+    const isOpening = () => alone.time() < OPENS_IN && alone.isActive();
 
     /** The day stands still while the visitor is on the way. */
     const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1);
@@ -298,23 +317,45 @@ if (hero && !still) {
         holdOn(0);
     };
 
-    const moveTo = ({ x, y }: Point) => {
+    let isTaken = false;
+
+    const take = () => {
+        isTaken = true;
         alone.kill();
         // Once it is paused and runs again, even a killed timeline would take the sun back.
         window.removeEventListener('scroll', wait);
+        gsap.fromTo(
+            [follow.x.tween, follow.y.tween, holdOn.tween],
+            { timeScale: FIRST_TAKE.speed },
+            { timeScale: 1, duration: FIRST_TAKE.lasts, ease: 'power1.in' },
+        );
+    };
+
+    const moveTo = ({ x, y }: Point) => {
+        if (!isTaken) take();
+
         holdOn(1);
         follow.x(x, at.x);
         follow.y(Math.max(y, view.height * HIGHEST, headerHeight() + radius), at.y);
     };
 
+    let lay: Point | undefined;
+
     window.addEventListener(
         'pointermove',
-        ({ clientX: x, clientY: y, pointerType }) => pointerType === 'mouse' && moveTo({ x, y }),
+        ({ clientX: x, clientY: y, pointerType }) => {
+            if (pointerType !== 'mouse') return;
+
+            if (isTaken) return moveTo({ x, y });
+
+            if (!lay || isOpening()) lay = { x, y };
+            else if (Math.hypot(x - lay.x, y - lay.y) > TAKES_AFTER) moveTo({ x, y });
+        },
         { passive: true },
     );
     // A finger that scrolls ends in `pointercancel`, so only a tap moves the sun.
-    window.addEventListener('pointerup', ({ clientX: x, clientY: y }) => moveTo({ x, y }));
-    root.addEventListener('pointerleave', letGo);
+    window.addEventListener('pointerup', ({ clientX: x, clientY: y }) => isOpening() || moveTo({ x, y }));
+    root.addEventListener('pointerleave', () => isTaken && letGo());
     window.addEventListener('resize', () => alone.isActive() || letGo());
 }
 

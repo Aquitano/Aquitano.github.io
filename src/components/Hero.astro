@@ -5,6 +5,7 @@ import boat from '../assets/land/boat.png';
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
+import Evening from './Evening.astro';
 import Marked from './Marked.astro';
 import { breaks, cue, greeting, taglineHalves } from '../lib/data';
 
@@ -13,11 +14,11 @@ import { breaks, cue, greeting, taglineHalves } from '../lib/data';
  * behind the river a bank of fog comes up by `rises` of it.
  */
 const LAYERS = [
-    { image: far, bottom: 40, sinks: 0.04 },
+    { image: far, evening: 'land-far', bottom: 40, sinks: 0.04 },
     { image: bankBack, rises: 1.24 },
-    { image: town, bottom: 30, sinks: 0.09 },
+    { image: town, evening: 'land-town', bottom: 30, sinks: 0.09 },
     { image: bankMiddle, rises: 1.08 },
-    { image: near, bottom: -8, sinks: 0.2 },
+    { image: near, evening: 'land-near', bottom: -8, sinks: 0.2 },
 ];
 
 const works = taglineHalves.proof.slice(0, -breaks.length);
@@ -45,7 +46,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             <p data-hero-status class="hero-status"></p>
         </div>
         <div aria-hidden="true">
-            {LAYERS.map(({ image, bottom, sinks, rises }) =>
+            {LAYERS.map(({ image, evening, bottom, sinks, rises }) =>
                 rises ? (
                     <div data-fog={rises} class="land fog" style={`--w: ${image.width}; --h: ${image.height}`}>
                         <img
@@ -73,6 +74,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                             alt=""
                             class="land-sheet pixels"
                         />
+                        {evening && <Evening image={image} name={evening} />}
                     </div>
                 ),
             )}
@@ -284,7 +286,8 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     import { letBreak } from '../lib/loose';
     import { boxOf } from '../lib/places';
     import { sunlight } from '../lib/sun';
-    import { createLand, createShine, landColor, type Land } from '../lib/town';
+    import { landColor } from '../lib/tint';
+    import { createLand, createShine, type Land } from '../lib/town';
     import { view } from '../lib/view';
     import { answerTo, hear, tell, type Point } from '../lib/world';
 

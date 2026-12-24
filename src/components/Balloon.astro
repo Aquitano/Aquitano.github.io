@@ -8,6 +8,19 @@
 ></button>
 
 <style>
+    /* It is drawn once the sky is, and would jump into the picture. */
+    @media (prefers-reduced-motion: no-preference) {
+        :global(html[data-sky]) .balloon {
+            animation: arrive 700ms ease-out;
+        }
+    }
+
+    @keyframes arrive {
+        from {
+            opacity: 0;
+        }
+    }
+
     /* Between the town and the page's cloud, so that the balloon goes up into it and the parachute comes out of it. */
     .balloon {
         position: fixed;
