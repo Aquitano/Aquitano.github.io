@@ -85,7 +85,7 @@ function tabFromHere({ key }: KeyboardEvent) {
     if (key !== 'Tab' || !abandoned || jumpUnderWay()) return;
 
     // What begins in the upper half of the screen is what somebody is looking at.
-    const here = placeAt(view.y + view.height / 2);
+    const here = placeAt(view.y + view.height / 2) ?? headingAbove(view.height / 2);
 
     if (here && document.activeElement === abandoned) focusOn(here);
 
@@ -135,6 +135,12 @@ function rememberCutShort() {
 
     if (place) neverReached.add(place);
 }
+
+/** For pages without stops in their text. */
+const headingAbove = (line: number) =>
+    [...document.querySelectorAll<HTMLElement>('main :is(h1, h2, h3)')].findLast(
+        (heading) => heading.getBoundingClientRect().top <= line,
+    );
 
 /** Back and Forward restore where the page was scrolled to, but not where the keyboard was. */
 function focusRestored() {
