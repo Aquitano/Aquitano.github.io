@@ -73,6 +73,10 @@ describe('demos say what they show', () => {
         expect(scene.stands?.()).toBe(1);
         scene.step?.(now, 1);
         expect(scene.stands?.()).toBe(2);
+        scene.step?.(now, Infinity);
+        expect(scene.stands?.()).toBe(10);
+        scene.step?.(now, -Infinity);
+        expect(scene.stands?.()).toBe(0);
     });
 
     test('CHECK24', () => {

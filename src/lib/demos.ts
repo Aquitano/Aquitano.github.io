@@ -14,6 +14,8 @@ const STEPS = new Map([
     ['ArrowDown', -1],
     ['ArrowRight', 1],
     ['ArrowUp', 1],
+    ['Home', -Infinity],
+    ['End', Infinity],
 ]);
 
 type Demo = {

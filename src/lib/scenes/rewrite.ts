@@ -116,9 +116,9 @@ export const createRewrite = (calm: boolean): Scene => {
             for (const [index, file] of files.entries()) file.changed = now + index * REWRITES.next;
         },
         step: (now, by) => {
-            const file = by > 0 ? files.find((one) => !one.isJava) : files.findLast((one) => one.isJava);
+            const rest = by > 0 ? files.filter((one) => !one.isJava) : files.filter((one) => one.isJava).toReversed();
 
-            if (file) change(file, by > 0, now);
+            for (const file of rest.slice(0, Math.abs(by))) change(file, by > 0, now);
         },
         stands: countJava,
         isBusy: (now) => files.some((file) => changedBy(file, now) < 1),
