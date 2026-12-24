@@ -64,7 +64,7 @@ const SHORTCUTS = [
     data-kbd-hint
     type="button"
     aria-label="Show keyboard shortcuts"
-    class="kbd-hint pixel corner-pill fixed bottom-3 left-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 data-off:flex pointer-fine:md:flex"
+    class="kbd-hint pixel corner-pill fixed bottom-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 data-off:flex portrait:left-3 landscape:right-3 pointer-fine:md:flex"
 >
     <kbd class="kbd-cap">?</kbd>
     <span class="sr-only">Shortcuts</span>
@@ -348,13 +348,13 @@ const SHORTCUTS = [
         if (hint) {
             hint.addEventListener('click', open);
 
-            // Once anything below the hero reaches the bottom strip, the pill would sit over body text.
-            const hero = document.querySelector('[data-hero]');
+            // The pill leaves with the launch sign, so it never covers the text below.
+            const sign = document.querySelector('[data-cue-sign]');
 
-            if (hero) {
+            if (sign) {
                 new IntersectionObserver(([entry]) => hint.classList.toggle('is-away', !entry.isIntersecting), {
-                    rootMargin: '-90% 0px 0px 0px',
-                }).observe(hero);
+                    rootMargin: '0px 0px -5% 0px',
+                }).observe(sign);
             }
 
             setTimeout(() => hint.classList.add('is-shown'), 5000);

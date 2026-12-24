@@ -2,7 +2,7 @@
     data-season-toggle
     type="button"
     aria-pressed="false"
-    class="season-toggle pixel corner-pill fixed right-3 bottom-3 z-40 flex cursor-pointer items-center gap-2 bg-deep p-3 pointer-coarse:right-auto pointer-coarse:left-3 pointer-fine:px-3 pointer-fine:py-1.5"
+    class="season-toggle pixel corner-pill fixed bottom-3 z-40 flex cursor-pointer items-center gap-2 bg-deep p-3 portrait:left-3 landscape:right-3 pointer-fine:px-3 pointer-fine:py-1.5 portrait:pointer-fine:md:left-20 landscape:pointer-fine:md:right-20"
 >
     <span data-season-icon aria-hidden="true" class="season-icon relative grid size-4.5 place-items-center"></span>
     <span data-season-label class="sr-only pointer-fine:not-sr-only"></span>
@@ -100,13 +100,13 @@
             track('seasonal_effects_toggled', { season, enabled: on });
         });
 
-        // Past the first screen the pill steps aside like the shortcuts hint, so it never covers the text below.
-        const hero = document.querySelector('[data-hero]');
+        // The pill leaves with the launch sign, so it never covers the text below.
+        const sign = document.querySelector('[data-cue-sign]');
 
-        if (hero) {
+        if (sign) {
             new IntersectionObserver(([entry]) => toggle.classList.toggle('is-away', !entry.isIntersecting), {
-                rootMargin: '-90% 0px 0px 0px',
-            }).observe(hero);
+                rootMargin: '0px 0px -5% 0px',
+            }).observe(sign);
         }
 
         // Waits out the hero intro so the pill arrives after the page has settled. A surprise waits for its reveal,
