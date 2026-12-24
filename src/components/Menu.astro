@@ -1,6 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import { homeCloud, jobs } from '../lib/data';
+import { homeCloud, jobs, yearsOf } from '../lib/data';
 import { projectStops } from '../lib/projectStops';
 
 interface Props {
@@ -11,8 +11,6 @@ const { work } = Astro.props;
 
 /** `stop` is the place on the page that a row belongs to, which several projects can share. */
 type Row = { href: string; stop: string; label: string; years?: string };
-
-const yearsOf = (dates: string) => [...new Set(dates.match(/\d{4}/g))].join(', ');
 
 const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
     { rows: [{ href: '#top', stop: 'top', label: 'Launch' }] },
@@ -82,7 +80,7 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         --row: clamp(15 * var(--size), var(--room) / 16, 19 * var(--size));
         --at: calc(14.5 * var(--size));
         inset: calc(var(--header) + 0.25rem) 3rem auto auto;
-        width: min(170 * var(--size), 100vw - 1.5rem);
+        width: min(184 * var(--size), 100vw - 1.5rem);
         max-height: calc(100dvh - var(--header) - 0.75rem);
         margin: 0;
         padding: 0;
@@ -145,6 +143,10 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
     .label,
     .years {
         color: var(--muted);
+    }
+
+    .years {
+        white-space: nowrap;
     }
 
     a::before {
