@@ -48,7 +48,8 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
                     )}
                     <figcaption data-caption={id} class="caption pixel shaded">
                         <span class="sr-only">{value} </span>
-                        {[result, compared].filter(Boolean).join(', ')}
+                        {result}
+                        {compared && <span class="compared">, {compared}</span>}
                     </figcaption>
                 </figure>
                 <OperateKey id={id} />
@@ -86,6 +87,11 @@ const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures
         .caption:not([data-live]) {
             opacity: 0;
         }
+    }
+
+    /* The figure shows the number from before then, and nothing came before that one. */
+    #cloudflare:has([data-operate][data-busy]) .compared {
+        visibility: hidden;
     }
 
     .switch {
