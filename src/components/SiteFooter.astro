@@ -8,8 +8,8 @@ import { contact, facts, site, socials } from '../lib/data';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
 import { pixelPath } from '../lib/pixelPath';
 
-/** Only the flight has a crew that could say something. */
-const onFlight = Astro.url.pathname === '/';
+/** Only the home page has a crew that could say something. */
+const onHome = Astro.url.pathname === '/';
 
 const copyIcon = pixelPath([
     '###########..',
@@ -93,7 +93,7 @@ const doneIcon = pixelPath([
         </noscript>
     </div>
     <p data-copy-status role="status" class="bubble pixel z-10 noscript:hidden"></p>
-    {onFlight && (
+    {onHome && (
         <div class="tells pixel z-10">
             <p>{facts.student}</p>
             <p class="languages">{facts.languages}</p>
@@ -424,7 +424,7 @@ const doneIcon = pixelPath([
         }
     }
 
-    /* Only the flight has a crew that could say it. */
+    /* Only the home page has a crew that could say it. */
     :global(body:not(:has([data-hero]))) .bubble::after {
         display: none;
     }

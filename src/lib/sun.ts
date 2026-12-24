@@ -1,11 +1,9 @@
 import { UPPER_RIGHT } from './balloon';
-import { courseAt, coursePlaces } from './course';
+import { courseAt } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
-import { isWide } from './layout';
 import { boxOf } from './places';
 import { textBoxes, type Box } from './quiet';
-import { liftedBy } from './scene';
 import { view } from './view';
 
 type Point = { x: number; y: number };
@@ -37,18 +35,8 @@ const KEEPS_OFF = 0.35;
 
 const STEPS_ASIDE = 0.28;
 
-/** Above the clouds there are texts to read. The sun goes up out of the picture before them and comes back after them. */
-const LEAVES = { from: 1.1, to: 1.7 };
-
-const FADES = { from: 1.7, to: 2.1 };
-
-const OUT_OF_SIGHT = -0.14;
-
-/**
- * How much of a screen a sun that nobody holds sinks with the hills, and by when, so that the words which leave the first
- * line pass above it.
- */
-const SINKS = { by: 0.19, until: 0.45 };
+/** How much of a screen a sun that nobody holds sinks into the fog, and after how much of the way to the page's cloud. */
+const SINKS = { by: 0.16, until: 0.5 };
 
 /** How much further the sun goes down at night, so that it is gone where there is no town in front of it. */
 const DIPS = 0.3;
@@ -80,9 +68,6 @@ const REDDENS_IN = 0.12;
 /** Seconds that the page has to stand still until that counts. Words fly past the sun, and its colour must not flicker. */
 const STANDS = 0.12;
 
-/** Seconds in which the evening or the night down here gives way to the day above the clouds. */
-const TURNS_TO_DAY = 0.6;
-
 let behind = 0;
 
 let reddened = 0;
@@ -92,11 +77,8 @@ const veiled = { near: 0, disk: 0 };
 
 const page = { y: view.y, stands: 0 };
 
-/** How far the light above the town, and that above the ground at the end, has given way to the day, from 0 to 1. */
-let days: { town: number; ground: number } | undefined;
-
-/** How far the sun was behind a word on the first screen, and how much of that is left on the way up. */
-const evening = { began: 0, ends: { from: 1.05, to: 1.45 } };
+/** How far the sun was behind a word when the visitor left the first screen. */
+let evening = 0;
 
 /** How far the sun is behind one of the words, from 0 to 1. It counts from where a word is `from` pixels away. */
 const covered = (sun: Point, words: Veil[], within: { from: number; to: number }) =>
@@ -131,19 +113,13 @@ const overTheTown = (): Point => {
     return { x, y };
 };
 
-/**
- * On the way down it keeps clear of the texts. The page takes it up with the last of them, and brings it back above the
- * hills, where SiteFooter.astro leaves room for it. So no word ever passes in front of it.
- */
+/** Above the hills at the end, where SiteFooter.astro leaves room for it. The page brings it there. */
 const overTheField = (): Point => {
-    const x = view.width * (isWide() ? 0.875 : 0.88);
-    const y = view.height * (isWide() ? 0.25 : 0.17) - liftedBy();
+    if (!lastPlace) return overTheTown();
 
-    if (!lastPlace || y > headerHeight()) return { x, y };
+    const { x, y } = boxOf(lastPlace);
 
-    const { x: endsAt, y: comes } = boxOf(lastPlace);
-
-    return { x: endsAt, y: comes };
+    return { x, y };
 };
 
 const measureRadius = () => {
@@ -212,26 +188,17 @@ const hold = { share: 0 };
 const readLight = () => {
     const course = courseAt(view.y);
     const falls = currentReading().time >= flight.burst;
-    const cloudStop = coursePlaces().length - 2;
-
-    const gone = eased(
-        falls ? 1 - between({ from: cloudStop - 0.6, to: cloudStop - 0.15 }, course) : between(LEAVES, course),
-    );
-
-    const holds = still ? 0 : falls ? hold.share : 1;
-    const held = (1 - gone) * holds;
-    const lasts = 1 - (days?.[falls ? 'ground' : 'town'] ?? gone);
+    const held = still ? 0 : falls ? hold.share : 1;
     const rest = falls ? overTheField() : overTheTown();
     const sunk = falls || still ? 0 : view.height * SINKS.by * eased(clamp01(course / SINKS.until));
     const low = at.y / view.height;
-    const night = eased(between(DARKENS, low)) * lasts * holds;
+    const night = eased(between(DARKENS, low)) * held;
 
-    const own = {
+    const goal = {
         x: interpolate(rest.x, at.x, held),
         y: interpolate(rest.y, at.y, held) + sunk * (1 - hold.share) + night * view.height * DIPS,
     };
 
-    const goal = { x: own.x, y: interpolate(own.y, view.height * OUT_OF_SIGHT, gone) };
     const sun = { x: goal.x + aside.x, y: goal.y + aside.y };
 
     // The visitor's moon stands across from the sun, and never higher than where the sun rests, which is below the words.
@@ -239,11 +206,11 @@ const readLight = () => {
     const moonrise = view.height * interpolate(MOON.rises, MOON.stands, night);
 
     const risen = {
-        x: interpolate(rest.x, view.width - own.x, hold.share),
+        x: interpolate(rest.x, view.width - goal.x, hold.share),
         y: interpolate(rest.y, Math.max(rest.y, moonrise), hold.share),
     };
 
-    const seen = falls ? clamp01((1 - gone) * 4) * interpolate(litAt(rest), 1, holds) : 1 - between(FADES, course);
+    const seen = falls ? interpolate(litAt(rest), 1, held) : 1;
 
     // Some seasons play at night, and then the pointer has the moon instead of the sun.
     const moon = { x: interpolate(risen.x, sun.x, season.night), y: interpolate(risen.y, sun.y, season.night) };
@@ -254,10 +221,9 @@ const readLight = () => {
         radius,
         shown: shownAt(sun),
         strength: hero ? seen * (1 - season.night) : 0,
-        gone,
-        behind: behind * lasts,
+        behind,
         reddened,
-        dusk: eased(between(SETS, low)) * (1 - Math.max(night, season.night) * 0.85) * lasts * holds,
+        dusk: eased(between(SETS, low)) * (1 - Math.max(night, season.night) * 0.85) * held,
         night: Math.max(night, season.night),
         moon: {
             ...moon,
@@ -311,14 +277,7 @@ export function hangBefore(words: Veil[], seconds: number) {
     page.stands = page.y === view.y ? page.stands + seconds : 0;
     page.y = view.y;
     const stands = still || page.stands > STANDS;
-    const course = courseAt(view.y);
     const falls = currentReading().time >= flight.burst;
-    const turnsTo = { town: falls ? 1 : light.gone, ground: falls ? light.gone : 1 };
-    const { town, ground } = days ?? turnsTo;
-    days = {
-        town: comeTo(town, turnsTo.town, TURNS_TO_DAY, seconds),
-        ground: comeTo(ground, turnsTo.ground, TURNS_TO_DAY, seconds),
-    };
     // At the end the sun rests right below the closing words. It makes an evening of them only for whoever holds it there.
     const counts = falls ? hold.share : 1;
 
@@ -333,11 +292,10 @@ export function hangBefore(words: Veil[], seconds: number) {
     const near = veiled.near * counts;
     reddened = comeTo(reddened, veiled.disk, REDDENS_IN, seconds);
 
-    if (course < 0.05) evening.began = near;
+    // The evening that the sun has made behind the words lasts for as long as somebody can see the town.
+    if (falls || view.y < 1) evening = near;
 
-    // The evening that a sun nobody holds has made lasts until the words are gone.
-    const lasts = evening.began * (1 - hold.share) * (1 - between(evening.ends, course));
-    behind = comeTo(behind, Math.max(near, lasts), WARMS_IN, seconds);
+    behind = comeTo(behind, Math.max(near, evening), WARMS_IN, seconds);
 
     const { goal } = light;
     const place = besideTexts(goal);

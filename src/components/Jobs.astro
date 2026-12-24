@@ -1,152 +1,393 @@
 ---
 import Dates from './Dates.astro';
-import OperateKey from './OperateKey.astro';
-import Overview from './Overview.astro';
-import { deeper, jobs } from '../lib/data';
-
-/** The last three words share a line. Browsers balance the lines of short texts only. */
-const endsTogether = (text: string) => text.replace(/ (\S+) (\S+)$/, '\u00a0$1\u00a0$2');
+import Toy from './Toy.astro';
+import { headings, jobs } from '../lib/data';
 
 const drawings = import.meta.glob<{ default: ImageMetadata }>('../assets/figures/*.png', { eager: true });
 ---
 
-<section id="experience" data-section="Experience" data-utc="09:06" class="relative scroll-mt-0">
-    <Overview />
-    {jobs.map(({ id, company, role, dates, value, result, compared, context, also }) => {
-        const number = drawings[`../assets/figures/${id}.png`]?.default;
-        return (
-            <article id={id} data-stop={company} data-job class="stop section-x">
-                <div data-passes data-quiet-sky class="stop-text">
-                    <h3 class="stop-title pixel shaded">{company}</h3>
-                    <p class="stop-aside pixel shaded">
-                        {role}, <Dates dates={dates} />
-                    </p>
-                    <div data-deeper class="deeper">
-                        <p class="stop-body pixel shaded">{endsTogether(context)}</p>
-                        {also && <p class="stop-body pixel shaded">{endsTogether(also)}</p>}
-                    </div>
-                    {also && (
-                        <div data-beside-sign class="stop-links pixel shaded switch">
-                            <button data-deeper-switch type="button" class="link touch-target cursor-pointer">
-                                <span data-says>{deeper.more}</span>
-                                <span class="sr-only">: {company}</span>
-                            </button>
+<section id="experience" data-section="Experience" data-stop="Jobs" data-utc="08:59" class="jobs">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.jobs}
+    </h2>
+    <ol>
+        {jobs.map(({ id, company, role, dates, value, result, compared, did }) => {
+            const number = drawings[`../assets/figures/${id}.png`]?.default;
+            return (
+                <li id={id} data-stop={company} class="job">
+                    {/* Without a script it opens as well. */}
+                    <details data-job>
+                        <summary class="row section-x pixel">
+                            <span class="who">
+                                <h3 class="name">{company}</h3>
+                                <span class="role">{role}</span>
+                            </span>
+                            <span class="value">{value}</span>
+                            <span class="result">
+                                {result}
+                                {compared && <>, {compared}</>}
+                            </span>
+                            <span class="dates">
+                                <Dates dates={dates} />
+                            </span>
+                            <span class="opens" aria-hidden="true" />
+                        </summary>
+                        <div data-answers="puff" class="inside section-x">
+                            <ul class="did pixel shaded">
+                                {did.map((text) => (
+                                    <li>{text}</li>
+                                ))}
+                            </ul>
+                            {number && <Toy id={id} art={number} hangs />}
                         </div>
-                    )}
-                </div>
-                {/* The number is a picture, and what it counts hangs below it. */}
-                <figure class="stop-figure">
-                    {number && (
-                        <img
-                            data-cargo-art={id}
-                            src={number.src}
-                            width={number.width}
-                            height={number.height}
-                            alt=""
-                            class="stop-art pixels"
-                        />
-                    )}
-                    <figcaption data-caption={id} class="caption pixel shaded">
-                        <span class="sr-only">{value} </span>
-                        {result}
-                        {compared && <span class="compared">, {compared}</span>}
-                    </figcaption>
-                </figure>
-                <OperateKey id={id} />
-            </article>
-        );
-    })}
+                    </details>
+                </li>
+            );
+        })}
+    </ol>
 </section>
 
 <style>
-    .caption {
-        max-width: min(100vw - 2 * var(--gutter), 300 * var(--dot));
-        padding-block: calc(6 * var(--dot)) calc(2 * var(--dot));
+    .jobs {
+        --row: max(60 * var(--dot), (100svh - var(--header) - 98 * var(--dot)) / 4);
+        padding-bottom: calc(40 * var(--dot));
+    }
+
+    .job {
+        position: relative;
+        scroll-margin-top: var(--header);
+    }
+
+    /* A dotted line in the shade of the cloud */
+    .job::before {
+        content: '';
+        position: absolute;
+        inset: 0 var(--gutter) auto;
+        height: var(--cell);
+        background: repeating-linear-gradient(
+            90deg,
+            var(--cloud-shade) 0 var(--cell),
+            transparent 0 calc(3 * var(--cell))
+        );
+    }
+
+    .job:last-child::after {
+        content: '';
+        position: absolute;
+        inset: auto var(--gutter) 0;
+        height: var(--cell);
+        background: repeating-linear-gradient(
+            90deg,
+            var(--cloud-shade) 0 var(--cell),
+            transparent 0 calc(3 * var(--cell))
+        );
+    }
+
+    /* A hole that opens in the cloud, with the sky behind it. `--shut` says how much of it is still closed on both sides. */
+    details {
+        position: relative;
+        isolation: isolate;
+        color: var(--ink);
+    }
+
+    details::before,
+    details::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        clip-path: inset(50% 0);
+        pointer-events: none;
+    }
+
+    details::before {
+        background:
+            url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
+            url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
+                #1d54d2;
+        image-rendering: pixelated;
+    }
+
+    /* The lower edge is the upper one, upside down. */
+    details::after {
+        inset: auto 0 0;
+        height: calc(12 * var(--cell));
+        background: url('../assets/cloud/hole.png') calc(170 * var(--cell)) 0 / calc(480 * var(--cell)) 100% repeat-x;
+        image-rendering: pixelated;
+        transform: scaleY(-1);
+        clip-path: inset(100% 0 0);
+    }
+
+    details[open]::before,
+    details[open]::after {
+        clip-path: inset(0);
+    }
+
+    details[open] {
+        color: #fff;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        details:hover::before,
+        details:hover::after {
+            clip-path: inset(0);
+        }
+
+        details:hover {
+            color: #fff;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        details::before,
+        details::after {
+            transition: clip-path 240ms steps(8);
+        }
+
+        details :is(.row, .value, .role, .dates) {
+            transition: color 0s 90ms;
+        }
+    }
+
+    .row {
+        position: relative;
+        display: grid;
+        grid-template-columns: minmax(0, 42fr) minmax(0, 26fr) minmax(0, 32fr) minmax(0, 30fr) auto;
+        align-items: center;
+        column-gap: calc(10 * var(--dot));
+        min-height: var(--row);
+        padding-block: calc(8 * var(--dot));
+        list-style: none;
+        cursor: pointer;
         line-height: calc(16 * var(--dot));
-        text-wrap-style: balance;
+        -webkit-tap-highlight-color: transparent;
     }
 
-    @media (orientation: landscape) {
-        .caption {
-            max-width: calc(2 * (28vw - 12 * var(--dot)));
-        }
-    }
-
-    /* src/lib/captions.ts puts it below the number. */
-    @media (scripting: enabled) {
-        .caption {
-            position: fixed;
-            top: 0;
-            left: 0;
-            z-index: 7;
-            text-align: center;
-            pointer-events: none;
-        }
-
-        /* A screen reader reads it wherever the page is. */
-        .caption:not([data-live]) {
-            opacity: 0;
-        }
-    }
-
-    /* The figure shows the number from before then, and nothing came before that one. */
-    #cloudflare:has([data-operate][data-busy]) .compared {
-        visibility: hidden;
-    }
-
-    .switch {
+    .row::-webkit-details-marker {
         display: none;
     }
 
-    /* Both texts have one place, so that nothing around them moves when they change. */
-    @media (scripting: enabled) {
-        .deeper {
-            display: grid;
+    .row:focus-visible {
+        outline-offset: calc(-3 * var(--dot));
+    }
+
+    .name,
+    .value {
+        --size: calc(3 * var(--dot));
+        font-size: calc(var(--size) * 56 / 3);
+        line-height: calc(14 * var(--size));
+        white-space: nowrap;
+    }
+
+    .value {
+        color: var(--ember);
+    }
+
+    :is(details[open], details:hover) .value {
+        color: #ffd75e;
+    }
+
+    .role,
+    .dates {
+        color: var(--ink-soft);
+    }
+
+    .role {
+        display: block;
+        padding-bottom: calc(6 * var(--dot));
+    }
+
+    .dates {
+        text-align: right;
+    }
+
+    :is(details[open], details:hover) :is(.role, .dates) {
+        color: #dbe5fd;
+    }
+
+    .result {
+        text-wrap-style: balance;
+    }
+
+    /* A plus of nine pixels, whose upright part goes once the row is open */
+    .opens {
+        position: relative;
+        width: calc(9 * var(--dot));
+        height: calc(9 * var(--dot));
+        margin-left: calc(6 * var(--dot));
+    }
+
+    .opens::before,
+    .opens::after {
+        content: '';
+        position: absolute;
+        inset: calc(3 * var(--dot)) 0;
+        background: currentColor;
+    }
+
+    .opens::after {
+        inset: 0 calc(3 * var(--dot));
+    }
+
+    details[open] .opens::after {
+        display: none;
+    }
+
+    .row:active .opens {
+        translate: 0 var(--dot);
+    }
+
+    .inside {
+        display: grid;
+        grid-template-columns: minmax(0, 45fr) minmax(0, 52fr);
+        align-items: center;
+        justify-content: space-between;
+        column-gap: 3%;
+        padding-block: calc(4 * var(--dot)) calc(34 * var(--dot));
+    }
+
+    .did {
+        display: grid;
+        gap: calc(12 * var(--dot));
+        align-self: center;
+        line-height: calc(17 * var(--dot));
+        text-wrap-style: pretty;
+    }
+
+    .did li {
+        position: relative;
+        padding-left: calc(12 * var(--dot));
+    }
+
+    .did li::before {
+        content: '';
+        position: absolute;
+        top: calc(7 * var(--dot));
+        left: 0;
+        width: calc(4 * var(--dot));
+        height: calc(4 * var(--dot));
+        background: #ffd75e;
+    }
+
+    .inside > :global(.toy) {
+        --most-wide: min(38vw, 270 * var(--dot));
+        --most-tall: 34svh;
+        justify-self: center;
+    }
+
+    @supports (interpolate-size: allow-keywords) {
+        details {
+            interpolate-size: allow-keywords;
         }
 
-        .deeper > * {
-            grid-area: 1 / 1;
+        details::details-content {
+            height: 0;
+            overflow: clip;
         }
 
-        .deeper:not([data-is-deeper]) > :nth-child(2),
-        .deeper[data-is-deeper] > :first-child {
-            visibility: hidden;
+        details[open]::details-content {
+            height: auto;
         }
 
-        .switch {
-            display: flex;
+        @media (prefers-reduced-motion: no-preference) {
+            details::details-content {
+                transition:
+                    height 320ms steps(14),
+                    content-visibility 320ms allow-discrete;
+            }
+        }
+    }
+
+    /* Upright, a row is two lines: the name with its number, and below them what the number counts. */
+    @media (orientation: portrait) {
+        .jobs {
+            --row: max(66 * var(--dot), (100svh - var(--header) - 72 * var(--dot)) / 4);
+        }
+
+        .row {
+            padding-block: calc(5 * var(--dot));
+            grid-template-columns: 1fr auto;
+            align-content: center;
+            row-gap: calc(1 * var(--dot));
+        }
+
+        .name,
+        .value {
+            --size: calc(2 * var(--dot));
+        }
+
+        .value {
+            text-align: right;
+        }
+
+        .who {
+            display: contents;
+        }
+
+        .result,
+        .role,
+        .dates {
+            grid-column: 1 / -1;
+        }
+
+        .role {
+            order: 1;
+            padding: 0;
+        }
+
+        .dates {
+            order: 2;
+            text-align: left;
+        }
+
+        .opens {
+            position: absolute;
+            right: var(--gutter);
+            bottom: calc(9 * var(--dot));
+        }
+
+        .inside {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: calc(20 * var(--dot));
+            padding-top: calc(8 * var(--dot));
+        }
+
+        /* The clouds in it are on the right, and here there are words. */
+        details::before {
+            background-position:
+                0 0,
+                0 100%;
+        }
+
+        .inside > :global(.toy) {
+            --most-wide: 76vw;
+            --most-tall: 28svh;
+        }
+    }
+
+    @media (orientation: portrait) and (min-width: 40rem) {
+        .name,
+        .value {
+            --size: calc(3 * var(--dot));
         }
     }
 </style>
 
 <script>
-    import { deeper } from '../lib/data';
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    /** A link to a job leads to its row and opens it. */
+    const openRow = () => {
+        const row = document.getElementById(location.hash.slice(1))?.querySelector<HTMLDetailsElement>('[data-job]');
 
-    /** The text comes in from above in as many steps as it is pixels of its type away. */
-    const COMES = { from: 6, seconds: 0.24 };
+        if (row) row.open = true;
+    };
 
-    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-deeper-switch]')) {
-        const texts = button.closest('.stop-text')?.querySelector<HTMLElement>('[data-deeper]');
-        const says = button.querySelector('[data-says]');
+    openRow();
 
-        if (!texts || !says) continue;
+    window.addEventListener('hashchange', openRow);
 
-        button.addEventListener('click', () => {
-            const isDeeper = texts.toggleAttribute('data-is-deeper');
-            says.textContent = isDeeper ? deeper.back : deeper.more;
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+        const row = document.getElementById(link.hash.slice(1))?.querySelector<HTMLDetailsElement>('[data-job]');
 
-            if (prefersReducedMotion()) return;
-
-            const dot = getComputedStyle(texts).getPropertyValue('--dot');
-            gsap.from(texts.children[Number(isDeeper)], {
-                y: -COMES.from * parseFloat(dot),
-                opacity: 0,
-                duration: COMES.seconds,
-                ease: `steps(${COMES.from})`,
-                clearProps: 'transform,opacity',
-                overwrite: true,
-            });
-        });
+        if (row) link.addEventListener('click', () => (row.open = true));
     }
 </script>

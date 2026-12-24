@@ -1,4 +1,6 @@
 ---
+import bankBack from '../assets/cloud/bank-back.png';
+import bankMiddle from '../assets/cloud/bank-middle.png';
 import boat from '../assets/land/boat.png';
 import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
@@ -6,10 +8,16 @@ import town from '../assets/land/land-town.png';
 import Marked from './Marked.astro';
 import { breaks, cue, greeting, taglineHalves } from '../lib/data';
 
+/**
+ * From far to near. While the page scrolls, each strip of land sinks by `sinks` of the way, and behind the town and
+ * behind the river a bank of fog comes up by `rises` of it.
+ */
 const LAYERS = [
-    { image: far, bottom: 40, drop: 0.96 },
-    { image: town, bottom: 30, drop: 1.06 },
-    { image: near, bottom: -8, drop: 1.3 },
+    { image: far, bottom: 40, sinks: 0.04 },
+    { image: bankBack, rises: 1.24 },
+    { image: town, bottom: 30, sinks: 0.09 },
+    { image: bankMiddle, rises: 1.08 },
+    { image: near, bottom: -8, sinks: 0.2 },
 ];
 
 const works = taglineHalves.proof.slice(0, -breaks.length);
@@ -37,25 +45,38 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             <p data-hero-status class="hero-status"></p>
         </div>
         <div aria-hidden="true">
-            {LAYERS.map(({ image, bottom, drop }) => (
-                <div
-                    data-land={drop}
-                    data-meadow={image === near ? '' : undefined}
-                    class="land"
-                    style={`--w: ${image.width}; --h: ${image.height}; bottom: calc(${bottom} * var(--cell))`}
-                >
-                    <img
-                        data-lit
-                        data-town={image === town ? '' : undefined}
-                        src={image.src}
-                        width={image.width}
-                        height={image.height}
-                        alt=""
-                        class="land-sheet pixels"
-                    />
-                </div>
-            ))}
-            <div data-land="1.3" class="river">
+            {LAYERS.map(({ image, bottom, sinks, rises }) =>
+                rises ? (
+                    <div data-fog={rises} class="land fog" style={`--w: ${image.width}; --h: ${image.height}`}>
+                        <img
+                            data-lit
+                            src={image.src}
+                            width={image.width}
+                            height={image.height}
+                            alt=""
+                            class="land-sheet pixels"
+                        />
+                    </div>
+                ) : (
+                    <div
+                        data-land={sinks}
+                        data-meadow={image === near ? '' : undefined}
+                        class="land"
+                        style={`--w: ${image.width}; --h: ${image.height}; bottom: calc(${bottom} * var(--cell))`}
+                    >
+                        <img
+                            data-lit
+                            data-town={image === town ? '' : undefined}
+                            src={image.src}
+                            width={image.width}
+                            height={image.height}
+                            alt=""
+                            class="land-sheet pixels"
+                        />
+                    </div>
+                ),
+            )}
+            <div data-land="0.2" class="river">
                 <div data-boat class="boat" style={`--w: ${boat.width}; --h: ${boat.height}`}>
                     <img
                         data-lit
@@ -71,35 +92,24 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         {/* Where a season can stand something on the meadow */}
         <div
             data-hero-ledge
-            data-land="1.3"
+            data-land="0.2"
             class="absolute bottom-[calc(6*var(--cell))] left-[12%] lg:left-[32%]"
         ></div>
-        <a href="#tagline" data-land="1.3" class="cue signpost">
+        <a href="#experience" data-land="0.2" class="cue signpost">
             <span data-cue-sign class="sign pixel">
                 {cue}
             </span>
         </a>
     </div>
 </section>
-{/* The same words again: here is where the clouds of the tagline grow to on the way up. */}
-<section id="tagline" data-section="About" data-stop="What I do" data-utc="08:59" class="tagline section-x">
-    <p data-sky-words="sentence" aria-hidden="true" class="sentence display">
-        <span class="block">
-            <Marked text={taglineHalves.claim} />
-        </span>{' '}
-        <span class="block">
-            {works}
-            <span data-breaks>{breaks}</span>
-        </span>
-    </p>
-</section>
-
 <style>
-    .hero,
-    .tagline {
+    /* The page's cloud begins below the first screen, with room for the heads of its bank. */
+    .hero {
+        --bank: calc(40 * var(--cell));
         position: relative;
-        height: 100svh;
+        height: calc(100svh + var(--bank));
         scroll-margin-top: 0;
+        background: linear-gradient(transparent 100svh, #1c4a26 0);
     }
 
     .hero-stage {
@@ -164,18 +174,18 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         display: none;
     }
 
-    .tagline {
-        --hangs: calc(var(--header) + 3svh);
-        padding-top: var(--hangs);
+    /* It waits below the screen. What is under its heads is as good as one colour. */
+    .fog {
+        top: 100svh;
+        visibility: hidden;
     }
 
-    .sentence {
-        width: 7.2em;
-        /* It ends well above the balloon, which waits below it. */
-        font-size: min((100vw - 2 * var(--gutter)) / 7.15, (57svh - var(--header) - 2rem) / 5.23);
-        letter-spacing: -0.02em;
-        line-height: 1;
-        text-wrap: wrap;
+    .fog::after {
+        content: '';
+        position: absolute;
+        inset: 100% 0 auto;
+        height: 100svh;
+        background: var(--fog, #d9e1fa);
     }
 
     @media (orientation: landscape) {
@@ -196,20 +206,6 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
         .sun-rests {
             left: 84vw;
-        }
-    }
-
-    @media (orientation: landscape) {
-        /* High enough that its last line slides past above the balloon in a low window as well */
-        .tagline {
-            --hangs: calc(var(--header) + 1svh);
-        }
-
-        .sentence {
-            /* Five lines that end left of the balloon's way up */
-            width: 7.6em;
-            margin-left: -0.03em;
-            font-size: min((71vw - var(--gutter) - 24 * var(--cell)) / 7.1, (97svh - var(--header) - 1.5rem) / 5);
         }
     }
 
@@ -253,40 +249,15 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        /* The town sinks away below the balloon while the page scrolls, and the sentence hangs where the greeting was.
-           Without WebGL there are no clouds to turn into each other, and both texts scroll. */
-        :global(html:not([data-sky='off'])) .hero-stage,
-        :global(html:not([data-sky='off'])) .sentence {
-            position: fixed;
-        }
-
+        /* The town keeps its place until the fog has covered it. */
         .hero-stage {
-            z-index: 1;
+            position: fixed;
+            z-index: 0;
         }
 
-        /* The words of the first screen turn into the sentence, so the way there is short. */
-        :global(html:not([data-sky='off'])) .hero {
-            height: 80svh;
-        }
-
-        :global(html:not([data-sky='off'])) .tagline {
-            height: 100svh;
-        }
-
-        .sentence {
-            top: var(--hangs);
-        }
-    }
-
-    /* A still page has said it once already. The place stays, so that the links to it lead on to the first job. */
-    @media (scripting: none), (prefers-reduced-motion: reduce) {
-        .tagline {
-            height: 0;
-            padding: 0;
-        }
-
-        .sentence {
-            display: none;
+        .hero {
+            --bank: calc(20svh + 96 * var(--cell));
+            background: none;
         }
     }
 
@@ -295,10 +266,6 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     @media (scripting: enabled) {
         :global(html:not([data-sky])) .statement {
             animation: wait-for-sky 3s step-end;
-        }
-
-        :global(html:not([data-sky='off'])) .sentence {
-            color: transparent;
         }
     }
 
@@ -310,8 +277,9 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 </style>
 
 <script>
-    import { courseAt, riseAt } from '../lib/course';
+    import { awayFromTown, hidesSky } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { cellNow } from '../lib/layout';
     import { letBreak } from '../lib/loose';
     import { boxOf } from '../lib/places';
     import { sunlight } from '../lib/sun';
@@ -333,7 +301,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
     const BOAT = { waits: 25, speed: 14, rocks: 1.1 };
 
-    /** The share of the way up from the town after which the line of a season is out of sight. */
+    /** The share of a screen after which the line of a season is out of sight. */
     const STATUS_GONE = 0.06;
 
     const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
@@ -378,7 +346,11 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
                     for (const show of shows) show({ dusk, night });
 
-                    if (isAbove) return;
+                    if (isAbove) {
+                        stage.style.setProperty('--fog', landColor('#d9e1fa', { dusk, night }));
+
+                        return;
+                    }
 
                     ground?.toggleAttribute('data-dark', night > LAMPS_ON);
                     ground?.style.setProperty('--daylight', (1 - dusk * 0.3 - night * 0.55).toFixed(2));
@@ -459,34 +431,36 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 window.addEventListener(type, () => idle.restart(true), { passive: true });
             }
 
-            const layers = [...stage.querySelectorAll<HTMLElement>('[data-land]')];
+            const layers = [...stage.querySelectorAll<HTMLElement>('[data-land], [data-fog]')];
             const status = stage.querySelector<HTMLElement>('[data-hero-status]');
-            let risen = NaN;
+            let cell = cellNow();
+            let gone = NaN;
 
-            // The town and the clouds in Sky.astro sink by the same measure in the same frame, as one picture.
-            gsap.ticker.add(() => {
-                const rise = riseAt(courseAt(view.y));
-
-                if (rise === risen) return;
-
-                risen = rise;
-                stage.style.visibility = rise === 1 ? 'hidden' : '';
-
-                if (status) status.style.opacity = String(Math.max(0, 1 - rise / STATUS_GONE));
-
-                for (const layer of layers) {
-                    layer.style.transform = `translateY(${rise * Number(layer.dataset.land) * view.height}px)`;
-                }
+            window.addEventListener('resize', () => {
+                cell = cellNow();
+                gone = NaN;
             });
 
-            if (document.documentElement.dataset.sky === 'off') {
-                gsap.timeline({
-                    scrollTrigger: { trigger: '[data-hero]', start: 'top top', end: '+=170%', scrub: true },
-                })
-                    .to('.statement', { opacity: 0, duration: 0.3 }, 0.2)
-                    .from('.sentence', { opacity: 0, duration: 0.3 }, 0.5)
-                    .to('.sentence', { opacity: 0, duration: 0.3 }, 1.3);
-            }
+            // Fog comes up from the river, behind the houses first, and the page's own cloud comes last.
+            gsap.ticker.add(() => {
+                const away = awayFromTown();
+
+                if (away === gone) return;
+
+                gone = away;
+                stage.style.visibility = hidesSky(cell) || away > 2 ? 'hidden' : '';
+
+                if (status) status.style.opacity = String(Math.max(0, 1 - away / STATUS_GONE));
+
+                for (const layer of layers) {
+                    const { land, fog } = layer.dataset;
+                    const moved = (fog ? -Number(fog) : Number(land)) * away * view.height;
+
+                    if (fog) layer.style.visibility = away > 0 && !stage.style.visibility ? 'visible' : '';
+
+                    layer.style.transform = `translateY(${Math.round(moved / cell) * cell}px)`;
+                }
+            });
         }
     }
 </script>

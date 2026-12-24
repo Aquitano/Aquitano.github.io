@@ -1,0 +1,171 @@
+---
+import { headings, stack } from '../lib/data';
+---
+
+<section id="stack" data-section="Stack" data-stop="Stack" data-utc="12:58" class="stack">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.stack}
+    </h2>
+    <dl class="section-x">
+        {stack.map(({ label, text, tools }) => (
+            <div class="group">
+                <dt class="label pixel">{label}</dt>
+                <dd class="tools">
+                    <ul class="tiles pixel">
+                        {tools.map(({ name, at }) => (
+                            <li>
+                                <button data-tile type="button" aria-pressed={at ? 'false' : undefined} class="tile">
+                                    <span class="side front">{name}</span>
+                                    {at && <span class="side back">{at}</span>}
+                                </button>
+                            </li>
+                        ))}
+                    </ul>
+                    {text && <p class="text pixel">{text}</p>}
+                </dd>
+            </div>
+        ))}
+    </dl>
+</section>
+
+<style>
+    .stack {
+        padding-block: calc(70 * var(--dot)) calc(60 * var(--dot));
+        color: var(--ink);
+        scroll-margin-top: calc(var(--header) - 60 * var(--dot));
+    }
+
+    .group {
+        display: grid;
+        grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+        align-items: start;
+        padding-block: calc(13 * var(--dot)) calc(12 * var(--dot));
+        background: repeating-linear-gradient(
+                90deg,
+                var(--cloud-shade) 0 var(--cell),
+                transparent 0 calc(3 * var(--cell))
+            )
+            0 0 / 100% var(--cell) no-repeat;
+    }
+
+    .label {
+        --size: calc(2 * var(--dot));
+        line-height: calc(12 * var(--size));
+    }
+
+    .tiles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(6 * var(--dot));
+    }
+
+    /* A tile with a name on it. On its back it says where I used that, and then it is made of wood. */
+    .tile {
+        --deep-by: calc(2 * var(--size));
+        display: grid;
+        cursor: pointer;
+        user-select: none;
+        text-align: center;
+    }
+
+    .side {
+        grid-area: 1 / 1;
+        padding: calc(2 * var(--size)) calc(8 * var(--size)) calc(3 * var(--size) + var(--deep-by));
+        background: #fff;
+        line-height: calc(16 * var(--size));
+        white-space: nowrap;
+        box-shadow: inset 0 calc(-1 * var(--deep-by)) var(--cloud-shade);
+        clip-path: polygon(
+            0 var(--size),
+            var(--size) var(--size),
+            var(--size) 0,
+            calc(100% - var(--size)) 0,
+            calc(100% - var(--size)) var(--size),
+            100% var(--size),
+            100% calc(100% - var(--size)),
+            calc(100% - var(--size)) calc(100% - var(--size)),
+            calc(100% - var(--size)) 100%,
+            var(--size) 100%,
+            var(--size) calc(100% - var(--size)),
+            0 calc(100% - var(--size))
+        );
+    }
+
+    .back {
+        background: #ffcf40;
+        color: #2c1c08;
+        box-shadow: inset 0 calc(-1 * var(--deep-by)) #c98f3a;
+    }
+
+    .tile:not([aria-pressed='true']) .back,
+    .tile[aria-pressed='true'] .front {
+        visibility: hidden;
+    }
+
+    .tile:active .side {
+        --deep-by: var(--size);
+        padding-top: calc(3 * var(--size));
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .tile:hover .front {
+            background: #fff3c4;
+        }
+
+        .tile:hover .back {
+            background: #ffdc70;
+        }
+    }
+
+    .text {
+        max-width: calc(330 * var(--dot));
+        margin-top: calc(12 * var(--dot));
+        color: var(--ink-soft);
+        line-height: calc(17 * var(--dot));
+    }
+
+    @media (orientation: portrait) {
+        .group {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: calc(8 * var(--dot));
+        }
+    }
+</style>
+
+<script>
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+
+    /** Seconds of half a turn, and the steps it takes. */
+    const TURN = { half: 0.09, steps: 3 };
+
+    for (const tile of document.querySelectorAll<HTMLButtonElement>('[data-tile]')) {
+        const isTurning = () => gsap.isTweening(tile);
+
+        const turn = () => tile.setAttribute('aria-pressed', String(tile.getAttribute('aria-pressed') !== 'true'));
+
+        tile.addEventListener('click', () => {
+            const hasBack = tile.hasAttribute('aria-pressed');
+
+            if (prefersReducedMotion()) {
+                if (hasBack) turn();
+
+                return;
+            }
+
+            if (isTurning()) return;
+
+            const ease = `steps(${TURN.steps})`;
+
+            if (hasBack) {
+                gsap.timeline()
+                    .to(tile, { scaleX: 0.1, y: -4, duration: TURN.half, ease })
+                    .call(turn)
+                    .to(tile, { scaleX: 1, y: 0, duration: TURN.half, ease, clearProps: 'transform' });
+            } else {
+                gsap.timeline()
+                    .to(tile, { x: -4, duration: 0.05, ease: 'none', repeat: 3, yoyo: true })
+                    .set(tile, { clearProps: 'transform' });
+            }
+        });
+    }
+</script>

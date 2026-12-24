@@ -1,29 +1,76 @@
 ---
 import { getCollection } from 'astro:content';
-import Layout from '../layouts/Layout.astro';
-import Burst from '../components/Burst.astro';
-import Flight from '../components/Flight.astro';
+import bankFront from '../assets/cloud/bank-front.png';
+import bankUnder from '../assets/cloud/bank-under.png';
+import Balloon from '../components/Balloon.astro';
 import Hero from '../components/Hero.astro';
-import HomeCloud from '../components/HomeCloud.astro';
 import Jobs from '../components/Jobs.astro';
 import KeyboardNav from '../components/KeyboardNav.astro';
 import Menu from '../components/Menu.astro';
-import NextStop from '../components/NextStop.astro';
 import Projects from '../components/Projects.astro';
+import Stack from '../components/Stack.astro';
+import Layout from '../layouts/Layout.astro';
 
 const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.data.order);
+
+const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${height}; --bank: url(${src})`;
 ---
 
 <Layout>
-    <Flight />
-    <main id="main-content" tabindex="-1" class="overflow-x-clip">
+    <Balloon />
+    <main id="main-content" tabindex="-1">
         <Hero />
-        <Jobs />
-        <Projects work={work} />
-        <Burst />
-        <HomeCloud />
+        {/* The page is written on a cloud, which the visitor goes up into and comes out of at its lower end. */}
+        <div data-cloud data-answers="puff" class="cloud">
+            <div class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
+            <Jobs />
+            <Projects work={work} />
+            <Stack />
+            <div class="bank under" style={bank(bankUnder)} aria-hidden="true"></div>
+        </div>
+        <p data-operate-status role="status" class="sr-only"></p>
     </main>
-    <NextStop />
     <Menu work={work} />
     <KeyboardNav />
 </Layout>
+
+<style>
+    .cloud {
+        position: relative;
+        z-index: 2;
+        margin-bottom: 62svh;
+        overflow-x: clip;
+        background: var(--cloud);
+    }
+
+    .bank {
+        position: absolute;
+        inset-inline: 0;
+        height: calc(var(--h) * var(--cell));
+        background: var(--bank) 50% 0 / calc(var(--w) * var(--cell)) 100% repeat-x;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+
+    .heads {
+        bottom: 100%;
+    }
+
+    .under {
+        top: 100%;
+    }
+
+    /* The town scrolls out of the picture here, and only the heads of the bank lie over its meadow. */
+    @media (scripting: none), (prefers-reduced-motion: reduce) {
+        .heads {
+            height: calc(56 * var(--cell));
+            background-size: calc(var(--w) * var(--cell)) calc(var(--h) * var(--cell));
+        }
+    }
+</style>
+
+<script>
+    import { setUpToys } from '../lib/toys';
+
+    setUpToys();
+</script>

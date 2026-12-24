@@ -6,6 +6,7 @@ import { pixelPath } from '../lib/pixelPath';
 const NAV = [
     { label: 'Jobs', href: '/#experience' },
     { label: 'Projects', href: '/#work' },
+    { label: 'Stack', href: '/#stack' },
     { label: 'Contact', href: '/#contact' },
 ];
 
@@ -56,7 +57,7 @@ const profiles = socials.flatMap(({ label, href }) => {
     return icon ? [{ label, href, icon }] : [];
 });
 
-const onFlight = Astro.url.pathname === '/';
+const onHome = Astro.url.pathname === '/';
 
 /** Eight rows of the page's dithering, from nothing at the top to everything at the bottom. */
 const fade = pixelPath(
@@ -72,12 +73,12 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
 <header data-header class="fixed inset-x-0 top-0 z-50">
     <div class="bar section-x pixel shaded">
-        <a href="/#top" data-waits={onFlight ? '' : undefined} class="name touch-target">
+        <a href="/#top" data-waits={onHome ? '' : undefined} class="name touch-target">
             {site.name}
         </a>
         <nav aria-label="Main navigation" class="group">
             {NAV.map(({ label, href }) => (
-                <a href={href} data-nav-link class="nav-link link touch-target">
+                <a href={href} data-nav-link class:list={['nav-link link touch-target', label === 'Stack' && 'wide']}>
                     {label}
                 </a>
             ))}
@@ -93,7 +94,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
                     <span class="sr-only">(opens in new tab)</span>
                 </a>
             ))}
-            {onFlight && (
+            {onHome && (
                 <button type="button" popovertarget="menu" class="touch-target cursor-pointer">
                     <span class="menu-sign sign sign-plain">Menu</span>
                 </button>
@@ -177,9 +178,16 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         shape-rendering: crispEdges;
     }
 
+    /* The menu has it as well. */
+    @media (width < 40rem) {
+        .wide {
+            display: none;
+        }
+    }
+
     @media (width >= 40rem) {
         .bar {
-            --takes: 376;
+            --takes: 404;
         }
 
         .group {
@@ -193,7 +201,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
     @media (width >= 70rem) {
         .bar {
-            --takes: 530;
+            --takes: 560;
             display: grid;
             grid-template-columns: 1fr auto 1fr;
         }
@@ -244,8 +252,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         translate: calc(-1 * var(--board)) var(--board);
     }
 
-    /* Once the page scrolls up under it the header wears the colour of the sky behind it, down to an edge that lets
-       the first pixels through. */
+    /* Once the page scrolls up under it the header wears the colour of the sky behind it, or that of the cloud, down to an
+       edge that lets the first pixels through. */
     [data-header]::before {
         content: '';
         position: absolute;
@@ -264,6 +272,24 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         opacity: 1;
     }
 
+    [data-header][data-on-cloud]::before {
+        background: var(--cloud);
+    }
+
+    [data-header][data-on-cloud] {
+        color: var(--ink);
+        --shade: transparent;
+    }
+
+    [data-header][data-on-cloud] .link {
+        text-decoration-color: var(--cloud-shade);
+    }
+
+    [data-header][data-on-cloud] .nav-link[aria-current] {
+        color: var(--ember);
+        text-decoration-color: currentColor;
+    }
+
     /* Nothing sets that colour without a script, so the header scrolls away instead. */
     @media (scripting: none) {
         [data-header] {
@@ -273,18 +299,40 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 </style>
 
 <script>
-    import { courseAt, thinnedAt } from '../lib/course';
-    import { letTextsFade } from '../lib/fading';
+    import { cloudEdges, fogTop } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { cellNow } from '../lib/layout';
     import { bottomOf, boxOf, maxScroll } from '../lib/places';
     import { view } from '../lib/view';
 
     const header = document.querySelector<HTMLElement>('[data-header]');
 
-    const isFlight = !prefersReducedMotion() && document.querySelector('[data-apex]');
+    /** From the top of the first fog down to where all of its heads have closed, in cells. */
+    const HEADS = 40;
 
-    if (header && isFlight) {
-        letTextsFade(header);
+    /** From where the lower end of the cloud is no longer closed down to the last of it, in cells. */
+    const BUMPS = 20;
+
+    const isHome = document.querySelector('[data-cloud]') !== null;
+
+    if (header && isHome) {
+        const still = prefersReducedMotion();
+        let cell = cellNow();
+        window.addEventListener('resize', () => (cell = cellNow()));
+
+        gsap.ticker.add(() => {
+            const edges = cloudEdges(cell);
+            const { height } = boxOf(header);
+            const isAbove = edges === undefined || edges.bottom + BUMPS * cell <= height * 0.6;
+            const isInside = !isAbove && edges.top < height * 0.4;
+            // Without motion there is no fog, and the town scrolls by below the links.
+            const isOnCloud = still ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
+            const isCovered = isInside || (still && view.y >= 24);
+
+            if (header.hasAttribute('data-on-cloud') !== isOnCloud) header.toggleAttribute('data-on-cloud', isOnCloud);
+
+            if (header.hasAttribute('data-covered') !== isCovered) header.toggleAttribute('data-covered', isCovered);
+        });
     } else if (header) {
         const cover = () => header.toggleAttribute('data-covered', window.scrollY >= 24);
 
@@ -297,14 +345,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
 
     if (header && name && greeting) {
-        /** The clouds of the greeting blow away in their place. Where there are none it scrolls out below the header. */
-        const isGone = () =>
-            isFlight && document.documentElement.dataset.sky === 'on'
-                ? thinnedAt(courseAt(view.y)) === 1
-                : bottomOf(greeting) < boxOf(header).height;
-
+        // The greeting says it first. This one comes in with the cloud that has covered it.
         gsap.ticker.add(() => {
-            name.toggleAttribute('data-waits', !isGone());
+            const waits = !header.hasAttribute('data-on-cloud') && view.y < view.height && bottomOf(greeting) > 0;
+
+            if (name.hasAttribute('data-waits') !== waits) name.toggleAttribute('data-waits', waits);
         });
     }
 

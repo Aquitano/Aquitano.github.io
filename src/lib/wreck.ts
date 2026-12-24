@@ -8,11 +8,11 @@ export const WRECKED = 'wrecked';
 const TYPED = 'break';
 
 /** Texts that come down word by word. */
-const TEXTS = '[data-near] > :not(.stop-links, [data-sky-words])';
+const TEXTS = '[data-heading], .row > :not(.opens), .did li, .title, .aside, .summary, .label, .text';
 
 /** What comes down in one piece. */
 const PIECES =
-    '[data-header] .name, [data-nav-link], [data-header-links] > a, .sign, [data-board] > span, .stop-links > *, .address, .stone, .hut';
+    '[data-header] .name, [data-nav-link], [data-header-links] > a, .sign, .links > a, [data-toy-stand], .key, .balloon, .tile, .address, .stone, .hut';
 
 gsap.registerPlugin(SplitText);
 

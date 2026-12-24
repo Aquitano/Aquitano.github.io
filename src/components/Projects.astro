@@ -1,9 +1,10 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import OperateKey from './OperateKey.astro';
-import { pixelArtFor } from '../lib/pixelArt';
+import Toy from './Toy.astro';
+import type { AnswerName } from '../lib/answers';
+import { headings } from '../lib/data';
 import { opensNewTab } from '../lib/links';
-import { projectStops } from '../lib/projectStops';
+import { pixelArtFor } from '../lib/pixelArt';
 
 interface Props {
     work: CollectionEntry<'work'>[];
@@ -11,127 +12,239 @@ interface Props {
 
 const { work } = Astro.props;
 
-const pairsOf = <T,>(items: T[]) => items.flatMap((_, i) => (i % 2 ? [] : [items.slice(i, i + 2)]));
+const scenes = import.meta.glob<{ default: ImageMetadata }>('../assets/scenes/*.png', { eager: true });
+
+/** The world of each project: its colour above the drawing, and what flies up where somebody touches it. */
+const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
+    ['aqt-sync', { sky: '#050d2c', answers: 'ice' }],
+    ['aqt-health', { sky: '#1d1038', answers: 'hearts' }],
+    ['chill-flow', { sky: '#04131c', answers: 'notes' }],
+    ['bettergaming', { sky: '#0a1030', answers: 'coins' }],
+    ['griffin-energy', { sky: '#120c1c', answers: 'sparks' }],
+    ['frontiers-to-space', { sky: '#03030d', answers: 'star' }],
+]);
 ---
 
-<section id="work" data-section="Work" data-utc="10:30" class="relative scroll-mt-0">
-    <h2 class="sr-only">Projects</h2>
-    {projectStops(work).map(({ id: stop, label, projects }) => {
-        const isShared = projects.length > 1;
-        const Entry = isShared ? 'div' : Fragment;
-        return (
-            <article id={stop} data-stop={label} class="stop section-x">
-                {/* Every project keeps an address of its own at the stop that it shares. */}
-                {projects.slice(1).map(({ id }) => (
-                    <span id={`project-${id}`} class="absolute top-0" />
-                ))}
-                <div data-passes data-quiet-sky class:list={['stop-text', isShared && 'shared']}>
-                    {projects.map(({ id, data: { title, subtitle, year, summary, links } }) => (
-                        <Entry>
-                            <h3 class="stop-title pixel shaded">
+<section id="work" data-section="Work" data-stop="Projects" class="projects">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.projects}
+    </h2>
+    <div class="stack" style={`--count: ${work.length}`}>
+        {work.map(({ id, data: { title, subtitle, year, summary, links } }, i) => {
+            const art = pixelArtFor(id);
+            const scene = scenes[`../assets/scenes/${id}.png`]?.default;
+            const world = WORLDS.get(id);
+            return (
+                <>
+                    {/* The card sticks to the screen, so that a link has to lead to the place it comes from. */}
+                    <div id={`project-${id}`} data-stop={title} class="anchor" style={`--i: ${i}`} />
+                    <article
+                        data-card
+                        data-answers={world?.answers}
+                        class="card"
+                        style={`--i: ${i}; --sky-here: ${world?.sky}; --scene: url(${scene?.src})`}
+                    >
+                        <div class="says">
+                            <h3 class="title pixel shaded" style={`--letters: ${title.length}`}>
                                 <a href={`/work/${id}`} class="big-link">
                                     {title}
                                 </a>
                             </h3>
-                            <p class="stop-aside pixel shaded">
+                            <p class="aside pixel shaded">
                                 {subtitle}, {year}
                             </p>
-                            <p class="stop-body pixel shaded">{summary}</p>
-                            <div class="stop-links pixel shaded">
-                                {pairsOf([{ label: 'Case study', href: `/work/${id}` }, ...links]).map((pair) => (
-                                    <span class="stop-pair">
-                                        {pair.map((link) => (
-                                            <a
-                                                href={link.href}
-                                                target={opensNewTab(link) ? '_blank' : undefined}
-                                                rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
-                                                class="link touch-target"
-                                            >
-                                                {link.label}
-                                                <span class="sr-only">
-                                                    {link.href.startsWith('/work/') ? `: ${title}` : ` for ${title}`}
-                                                    {opensNewTab(link) && ' (opens in new tab)'}
-                                                </span>
-                                            </a>
-                                        ))}
-                                    </span>
+                            <p class="summary pixel shaded">{summary}</p>
+                            <div class="links pixel shaded">
+                                {[{ label: 'Case study', href: `/work/${id}` }, ...links].map((link) => (
+                                    <a
+                                        href={link.href}
+                                        target={opensNewTab(link) ? '_blank' : undefined}
+                                        rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
+                                        class="link touch-target"
+                                    >
+                                        {link.label}
+                                        <span class="sr-only">
+                                            {link.href.startsWith('/work/') ? `: ${title}` : ` for ${title}`}
+                                            {opensNewTab(link) && ' (opens in new tab)'}
+                                        </span>
+                                    </a>
                                 ))}
                             </div>
-                        </Entry>
-                    ))}
-                </div>
-                <div class="stop-pictures">
-                    {projects.map(({ id }) => {
-                        const art = pixelArtFor(id);
-                        return (
-                            art && (
-                                <img
-                                    data-cargo-art={id}
-                                    data-cargo-href={`/work/${id}`}
-                                    src={art.src}
-                                    width={art.width}
-                                    height={art.height}
-                                    alt=""
-                                    class="stop-art pixels"
-                                />
-                            )
-                        );
-                    })}
-                </div>
-                {projects.map(({ id }) => (
-                    <OperateKey id={id} />
-                ))}
-            </article>
-        );
-    })}
+                        </div>
+                        {art && <Toy id={id} art={art} />}
+                    </article>
+                </>
+            );
+        })}
+    </div>
 </section>
 
 <style>
-    /* Several projects at one stop: a list of short entries. src/lib/layout.ts leaves out what the screen has no room for,
-       first the summaries and then the lines that name them. The case studies say all of it. */
-    .shared {
+    .stack {
+        --edge: calc(4 * var(--cell));
+        --rests: calc(var(--header) + 9 * var(--cell));
+        --tall: calc(100svh - var(--rests) - (var(--count) - 1) * var(--edge) - 6 * var(--cell));
+        padding-inline: calc(8 * var(--cell));
+    }
+
+    .projects .part-name {
+        padding-bottom: calc(18 * var(--dot));
+    }
+
+    /* The room between two cards is above this and not below a card, which it would push out of its place. */
+    .anchor:not(:first-child) {
+        margin-top: calc(26 * var(--cell));
+    }
+
+    .anchor {
+        scroll-margin-top: calc(var(--rests) + var(--i) * var(--edge));
+    }
+
+    /* Each card comes to rest a little below the one before, whose upper edge stays in sight. */
+    .card {
+        --notch: calc(3 * var(--cell));
+        position: sticky;
+        top: calc(var(--rests) + var(--i) * var(--edge));
         display: grid;
-        gap: calc(8 * var(--dot));
-        width: var(--column);
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        column-gap: 3vw;
+        height: var(--tall);
+        padding: calc(14 * var(--cell)) calc(18 * var(--cell)) calc(10 * var(--cell));
+        overflow: clip;
+        background: var(--scene) 50% 100% / calc(640 * var(--cell)) calc(320 * var(--cell)) no-repeat var(--sky-here);
+        image-rendering: pixelated;
+        color: #fff;
+        box-shadow: inset 0 var(--cell) rgb(255 255 255 / 0.55);
+        clip-path: polygon(
+            0 var(--notch),
+            var(--cell) var(--notch),
+            var(--cell) var(--cell),
+            var(--notch) var(--cell),
+            var(--notch) 0,
+            calc(100% - var(--notch)) 0,
+            calc(100% - var(--notch)) var(--cell),
+            calc(100% - var(--cell)) var(--cell),
+            calc(100% - var(--cell)) var(--notch),
+            100% var(--notch),
+            100% calc(100% - var(--notch)),
+            calc(100% - var(--cell)) calc(100% - var(--notch)),
+            calc(100% - var(--cell)) calc(100% - var(--cell)),
+            calc(100% - var(--notch)) calc(100% - var(--cell)),
+            calc(100% - var(--notch)) 100%,
+            var(--notch) 100%,
+            var(--notch) calc(100% - var(--cell)),
+            var(--cell) calc(100% - var(--cell)),
+            var(--cell) calc(100% - var(--notch)),
+            0 calc(100% - var(--notch))
+        );
     }
 
-    @media (orientation: landscape) and (max-height: 30rem) {
-        .shared {
-            gap: calc(6 * var(--dot));
+    /* The words stand in the sky of the scene, and the ground below them is for whoever wants to play. */
+    .says {
+        align-self: start;
+        max-width: calc(300 * var(--dot));
+    }
+
+    /* As large as its name lets it be. A letter takes about 7.3 pixels of the type. */
+    .title {
+        --size: min(5 * var(--dot), round(down, 51vw / (var(--letters) * 7.3), 1px));
+        width: fit-content;
+        line-height: calc(14 * var(--size));
+        white-space: nowrap;
+    }
+
+    /* Otherwise the shade of the letters would underline them all the time. */
+    .title .big-link:not(:hover, :focus-visible) {
+        text-decoration-line: none;
+    }
+
+    .aside {
+        margin-top: calc(4 * var(--dot));
+        color: #dbe5fd;
+    }
+
+    .summary {
+        margin-top: calc(9 * var(--dot));
+        line-height: calc(17 * var(--dot));
+        text-wrap-style: pretty;
+    }
+
+    .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: calc(4 * var(--dot)) calc(12 * var(--dot));
+        margin-top: calc(10 * var(--dot));
+    }
+
+    .card > :global(.toy) {
+        --most-wide: 36vw;
+        --most-tall: calc(var(--tall) - 58 * var(--cell));
+    }
+
+    @media (orientation: portrait) {
+        .stack {
+            --edge: calc(3 * var(--cell));
+            padding-inline: calc(4 * var(--cell));
+        }
+
+        .card {
+            grid-template-columns: minmax(0, 1fr);
+            grid-template-rows: auto minmax(0, 1fr);
+            justify-items: center;
+            padding: calc(10 * var(--cell)) calc(var(--gutter) - 4 * var(--cell) + 2 * var(--dot)) calc(8 * var(--cell));
+        }
+
+        .says {
+            justify-self: start;
+        }
+
+        .title {
+            --size: min(
+                3 * var(--dot),
+                round(down, (100vw - 2 * var(--gutter) - 4 * var(--dot)) / (var(--letters) * 7.3), 0.25px)
+            );
+        }
+
+        .card > :global(.toy) {
+            --most-wide: 74vw;
+            --most-tall: calc(var(--tall) - 240 * var(--dot));
+            align-self: center;
         }
     }
 
-    @media (orientation: landscape) and (min-height: 30.01rem) {
-        .shared {
-            gap: calc(16 * var(--dot));
-        }
-    }
-
-    .shared :is(.stop-aside, .stop-body) {
-        margin-top: 0;
-    }
-
-    .shared .stop-links {
-        margin-top: calc(2 * var(--dot));
-    }
-
-    .shared[data-brief] .stop-body,
-    .shared[data-brief='2'] .stop-aside {
-        display: none;
-    }
-
-    .stop-pictures {
-        display: contents;
-    }
-
-    @media (scripting: none) {
-        .stop-pictures:has(:nth-child(2)) {
-            display: flex;
-            gap: 2rem;
+    /* Where a card is taller than the screen it scrolls by like anything else. */
+    @media (max-height: 38rem) {
+        .card {
+            position: relative;
+            top: auto;
+            height: auto;
+            min-height: calc(100svh - var(--header) - 10 * var(--cell));
         }
 
-        .stop-pictures:has(:nth-child(2)) .stop-art {
-            width: 25%;
+        .card > :global(.toy) {
+            --most-tall: 56svh;
         }
     }
 </style>
+
+<script>
+    import { scrollToTarget } from '../lib/lenis';
+
+    // A card that others have covered still counts as in sight for the browser, so the page has to go there by itself.
+    for (const card of document.querySelectorAll<HTMLElement>('[data-card]')) {
+        card.addEventListener('focusin', ({ target }) => {
+            const place = card.previousElementSibling;
+            const next = card.nextElementSibling?.nextElementSibling;
+            const isCovered = next ? next.getBoundingClientRect().top < card.getBoundingClientRect().bottom : false;
+
+            if (
+                isCovered &&
+                target instanceof HTMLElement &&
+                target.matches(':focus-visible') &&
+                place instanceof HTMLElement
+            )
+                scrollToTarget(place, { immediate: true });
+        });
+    }
+</script>

@@ -1,0 +1,655 @@
+<canvas data-balloon class="balloon pixels" aria-hidden="true"></canvas>
+<span data-axis class="axis" aria-hidden="true"></span>
+<button
+    data-grip
+    type="button"
+    class="grip"
+    aria-label="The balloon. Push it with the left and right arrow keys."
+></button>
+
+<style>
+    /* Between the town and the page's cloud, so that the balloon goes up into it and the parachute comes out of it. */
+    .balloon {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100lvh;
+        pointer-events: none;
+    }
+
+    /* What flies up where somebody touches the page is in front of it. */
+    .balloon[data-above] {
+        z-index: 30;
+    }
+
+    /* Tells the script how tall the screen is with a phone's address bar on it, and which line the balloon keeps to. */
+    .axis {
+        position: fixed;
+        top: 0;
+        left: var(--axis);
+        height: 100svh;
+    }
+
+    .grip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        display: none;
+        cursor: grab;
+        border-radius: 50%;
+        touch-action: pan-y;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .grip:active {
+        cursor: grabbing;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .grip {
+            display: block;
+        }
+    }
+</style>
+
+<script>
+    import { createAnswers } from '../lib/answers';
+    import {
+        CANOPY_RADIUS,
+        CREW_SIZE,
+        PROBE_HEIGHT,
+        SHARD_SECONDS,
+        drawCanopy,
+        drawConfetti,
+        drawFallenCanopy,
+        drawLaunchCrew,
+        drawLine,
+        drawPerson,
+        drawProbe,
+        drawReceiver,
+        drawShards,
+        envelope,
+        envelopeDrop,
+        makeShards,
+    } from '../lib/balloon';
+    import { awayFromTown, cloudEdges, hidesSky } from '../lib/cloud';
+    import { EMAIL_COPIED } from '../lib/email';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { cellNow, isWide } from '../lib/layout';
+    import { letBreakOnce } from '../lib/loose';
+    import { createPendulum } from '../lib/pendulum';
+    import { createCarrier, createPigeons } from '../lib/pigeons';
+    import { bottomOf, maxScroll } from '../lib/places';
+    import { createSkywriter } from '../lib/skywriter';
+    import { lightFrom, sunlight } from '../lib/sun';
+    import { POPS } from '../lib/toys';
+    import { view } from '../lib/view';
+    import { WRECKED } from '../lib/wreck';
+
+    type Point = { x: number; y: number };
+
+    const FRAMES_PER_SECOND = 24;
+
+    const CANOPY_LINES = 26;
+
+    /** Cells from the bottom of the field's drawing up to where people stand in the wheat. */
+    const WHEAT = 186;
+
+    /** The balloon's radius and the length of its rope, in cells. */
+    const LAUNCH = { radius: 13, rope: 24 };
+
+    /** The share of a screen that somebody scrolls until the balloon has left the picture. */
+    const CLIMBS = 0.82;
+
+    /** In screens: when the launch startles the pigeons, when their roof is in the fog, and when the wind takes the lines. */
+    const PIGEONS = { flyAt: 0.03, until: 0.7 };
+
+    const BLOWS_AWAY = 0.2;
+
+    /** Milliseconds that somebody has to be in another tab before the pigeons use it. */
+    const MOVES_AFTER = 3000;
+
+    const STEP = 1 / 120;
+
+    /** How long and how far a finger can be on the balloon without dragging it, and how fast its tap sends it off. */
+    const TAP = { ms: 350, px: 8 };
+
+    const KNOCK = 120;
+
+    /**
+     * As many taps in a row, each within so many seconds of the last, are too much for the balloon. Its load falls for a
+     * moment, with this `weight` in cells per second squared, until a new balloon fills up and catches it.
+     */
+    const POP = { taps: 3, within: 0.7, falls: 0.42, fills: 0.6, weight: 150 };
+
+    const swells = gsap.parseEase('back.out(1.8)');
+
+    /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
+    const HOME = { pull: 30, drag: 6.4 };
+
+    /** Cells per second that the crew runs, and where each of them stops beside the probe. */
+    const RUN = 42;
+
+    const BESIDE = [-25, -13, 14];
+
+    /** The rope, and the shade beside it that shows it in front of a white cloud. */
+    const ROPE = { lit: '#e8eeff', shade: 'rgb(52 68 140 / 0.7)' };
+
+    /** The line that the parachute comes down on, as a share of the screen. */
+    const comesDownAt = () => (isWide() ? 0.8 : 0.72);
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-balloon]');
+
+    const axis = document.querySelector<HTMLElement>('[data-axis]');
+
+    const grip = document.querySelector<HTMLButtonElement>('[data-grip]');
+
+    const ctx = canvas?.getContext('2d');
+
+    const meadow = document.querySelector<HTMLElement>('[data-meadow]');
+
+    const town = document.querySelector<HTMLElement>('[data-town]');
+
+    const cueSign = document.querySelector<HTMLElement>('[data-cue-sign]');
+
+    const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
+
+    const field = document.querySelector<HTMLElement>('[data-field]');
+
+    if (canvas && axis && grip && ctx && meadow && field) {
+        const still = prefersReducedMotion();
+        const { clamp, interpolate } = gsap.utils;
+        const clamp01 = clamp(0, 1);
+        const smooth = gsap.parseEase('sine.inOut');
+        const climbs = gsap.parseEase('sine.in');
+        const shards = makeShards(150);
+        const hang = createPendulum();
+        const pigeons = town && cueSign && greeting ? createPigeons(town, cueSign, greeting) : undefined;
+        const carrier = createCarrier();
+        const answers = createAnswers();
+        /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
+        const pull = { x: 0, y: 0, vx: 0, vy: 0 };
+        const crew = Array.from({ length: CREW_SIZE }, () => NaN);
+
+        const skywriter =
+            document.documentElement.dataset.sky === 'off'
+                ? undefined
+                : createSkywriter(
+                      [...document.querySelectorAll<HTMLElement>('[data-hero] mark')],
+                      still || view.y > view.height / 2,
+                  );
+
+        let pointer: Point | undefined;
+        let held: { x: number; y: number; pointer: number; from: Point; since: number } | undefined;
+        let cell = 3;
+        let columns = 1;
+        let rows = 1;
+        let axisAt = 0;
+        let landedAt: number | undefined;
+        let partyAt = -Infinity;
+        let lead = 0;
+        let lastKey = '';
+        let wasWriting = false;
+        let isEmpty = true;
+        let grabbed = { x: 0, y: 0, radius: 0 };
+        let taps = { count: 0, at: -Infinity };
+        let popped = { at: -Infinity, x: 0, y: 0, radius: 0 };
+
+        const resize = () => {
+            cell = cellNow();
+            columns = canvas.width = Math.ceil(document.documentElement.clientWidth / cell);
+            canvas.style.width = `${columns * cell}px`;
+            canvas.height = Math.ceil(canvas.clientHeight / cell);
+            const line = axis.getBoundingClientRect();
+            rows = line.height / cell;
+            axisAt = line.left / cell;
+            lastKey = '';
+        };
+
+        const fill = (x: number, y: number, width: number, height: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), width, height);
+        };
+
+        const paint = (x: number, y: number, color: string) => fill(x, y, 1, 1, color);
+
+        /** All of its shade comes first, so that it never lies on the rope where that leans. */
+        const drawTwine = (from: Point, to: Point) => {
+            drawLine(paint, from.x + 1, from.y, to.x + 1, to.y, ROPE.shade);
+            drawLine(paint, from.x, from.y, to.x, to.y, ROPE.lit);
+        };
+
+        const drawBalloon = ({ x, y, radius }: typeof grabbed, knot: Point) => {
+            const lit = envelope(radius, lightFrom({ x: x * cell, y: y * cell }));
+            drawTwine({ x, y: y + envelopeDrop(radius) }, knot);
+            ctx.drawImage(lit, Math.round(x - radius), Math.round(y - radius));
+        };
+
+        /** Everything that has been drawn takes on the colour of the evening and of the night. */
+        const dim = () => {
+            const { dusk, night } = sunlight();
+            ctx.globalCompositeOperation = 'source-atop';
+            fill(0, 0, canvas.width, canvas.height, `rgb(126 47 127 / ${(dusk * 0.2).toFixed(2)})`);
+            fill(0, 0, canvas.width, canvas.height, `rgb(10 18 52 / ${(night * 0.42).toFixed(2)})`);
+            ctx.globalCompositeOperation = 'source-over';
+        };
+
+        const drawParachute = ({ x, y }: Point, probe: Point) => {
+            for (const side of [-12, -5, 5, 12]) drawLine(paint, x + side, y, probe.x, probe.y, '#aebbe0');
+
+            drawCanopy(paint, Math.round(x), Math.round(y));
+            drawProbe(paint, probe.x, probe.y + PROBE_HEIGHT - 1);
+        };
+
+        let unsettled = 0;
+
+        /** The balloon floats back to its place once nobody holds it. */
+        const settle = (seconds: number, isFalling: boolean) => {
+            // Steps of one length bring it home in the same time on a slow screen as on a fast one.
+            unsettled += Math.min(seconds, 0.1);
+
+            for (; unsettled >= STEP; unsettled -= STEP) {
+                if (isFalling) {
+                    pull.vy += POP.weight * STEP;
+                    pull.y += pull.vy * STEP;
+                } else if (!held) {
+                    pull.vx += (-pull.x * HOME.pull - pull.vx * HOME.drag) * STEP;
+                    pull.vy += (-pull.y * HOME.pull - pull.vy * HOME.drag) * STEP;
+                    pull.x += pull.vx * STEP;
+                    pull.y += pull.vy * STEP;
+                }
+            }
+
+            if (!held && Math.hypot(pull.x, pull.y) < 0.2 && Math.hypot(pull.vx, pull.vy) < 1)
+                Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
+        };
+
+        /** The balloon as it is, or what is left of one that somebody has popped and the new one that fills up below it. */
+        const drawAnyBalloon = (body: typeof grabbed, knot: Point, seconds: number) => {
+            const age = seconds - popped.at;
+
+            if (age < SHARD_SECONDS) drawShards(fill, shards, popped, age);
+
+            const filled = clamp01((age - POP.falls) / POP.fills);
+
+            if (filled === 0) return;
+
+            const radius = filled === 1 ? body.radius : Math.max(3, Math.round(body.radius * swells(filled)));
+            drawBalloon({ ...body, y: body.y + envelopeDrop(body.radius) - envelopeDrop(radius), radius }, knot);
+        };
+
+        /** The way up from the meadow and out of the picture, before the fog gets there. */
+        const climb = (away: number, seconds: number, delta: number) => {
+            const { radius, rope } = LAUNCH;
+            const onMeadow = rows - 7 - PROBE_HEIGHT - rope - envelopeDrop(radius);
+            const gone = climbs(clamp01(away / CLIMBS));
+            const sway = Math.round(Math.sin(seconds * 0.7) * clamp01(away * 6) * 1.2);
+            const outside = -envelopeDrop(radius) - rope - PROBE_HEIGHT - 8;
+
+            const body = {
+                x: axisAt + pull.x + sway,
+                y: interpolate(onMeadow, outside, gone) + pull.y - lead,
+                radius,
+            };
+
+            const swung = hang({ x: body.x - sway, y: body.y + envelopeDrop(radius) }, rope, delta, 0.8);
+            const knot = { x: swung.x + sway, y: swung.y };
+
+            const ground =
+                Math.round((bottomOf(meadow) + Number(meadow.dataset.land) * away * view.height) / cell) - 15;
+
+            if (away < PIGEONS.until) {
+                if (away > PIGEONS.flyAt) pigeons?.startle(seconds);
+
+                pigeons?.draw(paint, cell, seconds, pointer);
+            }
+
+            // The first fog covers whoever stays on the meadow.
+            if (away < 0.3)
+                drawLaunchCrew(
+                    paint,
+                    Math.round(axisAt),
+                    ground,
+                    !isWide(),
+                    lightFrom({ x: axisAt * cell, y: ground * cell }).x * -1.6,
+                );
+
+            if (gone < 1) {
+                drawAnyBalloon(body, knot, seconds);
+                drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
+            }
+
+            grabbed = gone < 1 ? body : { x: 0, y: 0, radius: 0 };
+        };
+
+        /** The crew waits in the wheat, runs to wherever the probe comes down and throws confetti. */
+        const drawField = (probe: Point, ground: number, seconds: number, delta: number) => {
+            const landed = landedAt !== undefined;
+            const wait = probe.x - (isWide() ? 78 : 50);
+
+            if (landed) drawFallenCanopy(paint, Math.round(probe.x) + 3, Math.round(ground));
+
+            drawReceiver(paint, wait - 22, ground);
+            let arrived = 0;
+
+            for (const [member, beside] of BESIDE.entries()) {
+                const home = wait + member * 15;
+                const goal = landed ? probe.x + beside : home;
+                const at = Number.isNaN(crew[member]) || still ? goal : crew[member];
+                const step = clamp(-RUN * delta, RUN * delta, goal - at);
+                const running = Math.abs(goal - at) > 0.5;
+                crew[member] = at + step;
+
+                if (landed && !running) arrived++;
+
+                const glee = Math.max(0.25, 1 - (seconds - partyAt) / 6);
+
+                const hop = still
+                    ? 0
+                    : running
+                      ? Math.round(Math.abs(Math.sin(seconds * 14 + member * 2)) * 2)
+                      : landed
+                        ? Math.round(Math.abs(Math.sin(seconds * 6 + member * 1.1)) * 7 * glee)
+                        : 0;
+
+                const waves = !landed && member === 1 && Math.sin(seconds * 3) > 0.1;
+                drawPerson(paint, member, crew[member], ground, hop, (landed && !running) || waves);
+            }
+
+            if (landed) drawProbe(paint, probe.x, ground);
+
+            if (arrived === CREW_SIZE && partyAt < (landedAt ?? 0)) partyAt = seconds;
+
+            if (landed && !still) drawConfetti(paint, probe.x, ground, seconds - partyAt);
+        };
+
+        const groundNow = () => bottomOf(field) / cell - WHEAT;
+
+        /** The way down from the cloud into the wheat. */
+        const fall = (seconds: number, delta: number, cloudEnds: number) => {
+            const ground = groundNow();
+            const left = maxScroll() - view.y;
+            // It is on the ground a little before the page is, so that the last of the scrolling sees it land.
+            const share = smooth(1 - clamp01((left - view.height * 0.08) / (view.height * 1.35)));
+            const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;
+
+            const away = interpolate(
+                cloudEnds / cell - 40,
+                ground - left / cell - CANOPY_LINES - PROBE_HEIGHT + 4,
+                share,
+            );
+
+            const x = columns * comesDownAt();
+
+            if (away >= landsAt || left < 2) landedAt ??= seconds;
+            else if (away < landsAt - 6) landedAt = undefined;
+
+            const body = { x: x + pull.x + Math.sin(seconds * 0.9) * 1.6, y: Math.min(away + pull.y, landsAt) };
+            const knot = hang(body, CANOPY_LINES, delta, 0.6);
+
+            if (ground < rows + 30) drawField({ x, y: 0 }, ground, seconds, delta);
+
+            if (landedAt === undefined) drawParachute(body, knot);
+
+            grabbed = landedAt === undefined ? { ...body, radius: CANOPY_RADIUS } : { x, y: ground - 8, radius: 26 };
+        };
+
+        /** Without motion the balloon stands on the meadow and scrolls along with it, and the probe has landed. */
+        const stand = () => {
+            skywriter?.draw(paint, cell, columns, 0, 1);
+            const launch = Math.round(bottomOf(meadow) / cell) - 15;
+
+            if (launch > -20) {
+                const { radius, rope } = LAUNCH;
+                const knot = { x: axisAt, y: launch + 2 - PROBE_HEIGHT };
+                drawLaunchCrew(paint, Math.round(axisAt), launch, !isWide());
+                drawBalloon({ x: axisAt, y: knot.y - rope - envelopeDrop(radius), radius }, knot);
+                drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
+            }
+
+            landedAt = 0;
+            drawField({ x: columns * comesDownAt(), y: 0 }, groundNow(), 0, 0);
+        };
+
+        let lastSeconds = 0;
+        let lastScroll = view.y;
+        let speed = 0;
+        let gripSize = 0;
+
+        const clear = () => {
+            if (!isEmpty) ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            isEmpty = true;
+        };
+
+        const draw = (seconds: number) => {
+            const covered = hidesSky(cell);
+            const flies = answers.isFlying() || carrier.isOut(seconds);
+            const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
+
+            const lively =
+                flies ||
+                (!covered &&
+                    (held ||
+                        pull.x ||
+                        pull.y ||
+                        pull.vx ||
+                        pull.vy ||
+                        Math.abs(lead) > 0.1 ||
+                        Math.abs(speed) > 20 ||
+                        skywriter?.isFlying(seconds) ||
+                        seconds - partyAt < 4 ||
+                        seconds - popped.at < SHARD_SECONDS));
+
+            const key = covered && !flies ? 'covered' : `${view.y} ${lively ? seconds : time}`;
+
+            if (key === lastKey) return;
+
+            const delta = Math.min(0.1, seconds - lastSeconds);
+            const now = (view.y - lastScroll) / Math.max(0.008, seconds - lastSeconds);
+            speed += (now - speed) * Math.min(1, delta * 9);
+            // It runs ahead of the page a little when the visitor scrolls fast, and settles when they stop.
+            lead += (clamp(-9, 9, speed * 0.0026) - lead) * Math.min(1, delta * 7);
+            lastSeconds = seconds;
+            lastScroll = view.y;
+            lastKey = key;
+            clear();
+            const isAbove = flies || covered;
+
+            if (canvas.hasAttribute('data-above') !== isAbove) canvas.toggleAttribute('data-above', isAbove);
+
+            if (covered) {
+                grip.style.visibility = 'hidden';
+
+                if (!flies) return;
+            }
+
+            isEmpty = false;
+
+            if (still) {
+                stand();
+            } else if (!covered) {
+                const away = awayFromTown();
+                const edges = cloudEdges(cell);
+                settle(delta, seconds - popped.at < POP.falls);
+
+                if (edges && edges.top > 0) {
+                    if (away < BLOWS_AWAY) skywriter?.draw(paint, cell, columns, seconds, 1 - away / BLOWS_AWAY);
+
+                    const isWriting = skywriter?.isFlying(seconds) ?? false;
+
+                    // Once the plane is gone the sentence shows what it says, for whoever never touches its last word.
+                    if (wasWriting && !isWriting && away < BLOWS_AWAY) letBreakOnce();
+
+                    wasWriting = isWriting;
+                    climb(away, seconds, delta);
+                } else {
+                    fall(seconds, delta, edges?.bottom ?? 0);
+                }
+
+                dim();
+
+                const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
+
+                if (size !== gripSize) grip.style.width = grip.style.height = `${(gripSize = size)}px`;
+
+                grip.style.transform = `translate(${grabbed.x * cell - size / 2}px, ${grabbed.y * cell - size / 2}px)`;
+                grip.style.visibility = grabbed.radius ? 'visible' : 'hidden';
+            }
+
+            carrier.draw(paint, columns, seconds);
+            answers.draw(paint, fill, cell);
+        };
+
+        let lastMove = 0;
+
+        grip.addEventListener('pointerdown', (e) => {
+            if (e.button) return;
+
+            if (landedAt !== undefined) {
+                partyAt = gsap.ticker.time;
+
+                return;
+            }
+
+            grip.setPointerCapture(e.pointerId);
+            held = {
+                x: e.clientX / cell - pull.x,
+                y: e.clientY / cell - pull.y,
+                pointer: e.pointerId,
+                from: { x: e.clientX, y: e.clientY },
+                since: e.timeStamp,
+            };
+        });
+
+        const isOnTheWayUp = () => awayFromTown() < CLIMBS;
+
+        const pop = (now: number) => {
+            popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };
+            Object.assign(pull, { vx: 0, vy: 0 });
+
+            if (awayFromTown() < PIGEONS.until) pigeons?.startle(now);
+        };
+
+        /** A tap knocks the balloon away from the finger. */
+        const knock = (from: Point) => {
+            const now = gsap.ticker.time;
+
+            if (now - popped.at < POP.falls + POP.fills) return;
+
+            taps = { count: now - taps.at < POP.within ? taps.count + 1 : 1, at: now };
+
+            if (taps.count >= POP.taps && isOnTheWayUp()) {
+                taps.count = 0;
+                pop(now);
+
+                return;
+            }
+
+            const away = { x: grabbed.x - from.x / cell, y: grabbed.y - from.y / cell };
+            const far = Math.max(1, Math.hypot(away.x, away.y));
+            pull.vx += (away.x / far) * KNOCK;
+            pull.vy += (away.y / far) * KNOCK * 0.6 - KNOCK * 0.3;
+        };
+
+        grip.addEventListener('pointermove', (e) => {
+            if (!held || held.pointer !== e.pointerId) return;
+
+            const x = e.clientX / cell - held.x;
+            const y = e.clientY / cell - held.y;
+            // The throw it is let go with, averaged so that one late event does not fling it.
+            const moved = Math.max(8, e.timeStamp - lastMove) / 1000;
+            pull.vx = pull.vx * 0.6 + ((x - pull.x) / moved) * 0.4;
+            pull.vy = pull.vy * 0.6 + ((y - pull.y) / moved) * 0.4;
+            pull.x = x;
+            pull.y = y;
+            lastMove = e.timeStamp;
+        });
+
+        grip.addEventListener('lostpointercapture', (e) => {
+            const isTap =
+                held !== undefined &&
+                e.timeStamp - held.since < TAP.ms &&
+                Math.hypot(e.clientX - held.from.x, e.clientY - held.from.y) < TAP.px;
+
+            held = undefined;
+
+            if (isTap) {
+                knock({ x: e.clientX, y: e.clientY });
+
+                return;
+            }
+
+            // Held still before letting go is not a throw.
+            if (e.timeStamp - lastMove > 90) Object.assign(pull, { vx: 0, vy: 0 });
+
+            const thrown = Math.hypot(pull.vx, pull.vy);
+
+            if (thrown > 260) Object.assign(pull, { vx: (pull.vx / thrown) * 260, vy: (pull.vy / thrown) * 260 });
+        });
+
+        grip.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+
+            e.preventDefault();
+            pull.vx += e.key === 'ArrowLeft' ? -70 : 70;
+            pull.vy -= 12;
+        });
+        grip.addEventListener('click', (e) => {
+            if (e.detail === 0) knock({ x: grabbed.x * cell, y: (grabbed.y + grabbed.radius) * cell });
+        });
+
+        document.addEventListener(EMAIL_COPIED, () => {
+            if (landedAt !== undefined) partyAt = gsap.ticker.time;
+        });
+
+        window.addEventListener(
+            'pointermove',
+            ({ clientX: x, clientY: y, pointerType }) => {
+                if (pointerType === 'mouse') pointer = { x, y };
+            },
+            { passive: true },
+        );
+        document.documentElement.addEventListener('pointerleave', () => (pointer = undefined));
+        window.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => {
+            if (awayFromTown() < PIGEONS.until && pigeons?.isClose({ x, y }, cell)) pigeons.startle(gsap.ticker.time);
+        });
+
+        document.addEventListener('copy', () => {
+            const selection = getSelection();
+
+            if (still || !selection || selection.isCollapsed) return;
+
+            const { left, top, width } = selection.getRangeAt(0).getBoundingClientRect();
+            carrier.send({ x: (left + width / 2) / cell, y: top / cell }, gsap.ticker.time);
+        });
+
+        document.addEventListener(WRECKED, () => {
+            if (isOnTheWayUp()) pop(gsap.ticker.time);
+        });
+
+        document.addEventListener(POPS, ({ target }) => {
+            if (!(target instanceof HTMLElement)) return;
+
+            const { left, top, width, height } = target.getBoundingClientRect();
+            answers.pop(left + width / 2, top + height / 2, width / 2);
+        });
+
+        let leftAt = Infinity;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                leftAt = Date.now();
+            } else if (Date.now() - leftAt > MOVES_AFTER && awayFromTown() < PIGEONS.flyAt) {
+                pigeons?.moveToLetters();
+            }
+        });
+
+        resize();
+        window.addEventListener('resize', resize);
+        gsap.ticker.add(draw);
+    }
+</script>

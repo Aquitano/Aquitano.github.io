@@ -1,5 +1,5 @@
-import { chartOf, shaded, CHANGED, INK } from './acts';
-import type { Art, Pixel } from './cargo';
+import { chartOf, shaded, CHANGED, INK, type Act } from './acts';
+import type { Art, Pixel } from './picture';
 import { gsap } from './gsap';
 
 type Place = { x: number; y: number };
@@ -355,13 +355,94 @@ const fly: Operate = (art, calm) => {
     };
 };
 
+/** Lets the act of a picture play once more. */
+const replay =
+    (act: Act, lasts: number): Operate =>
+    (_, calm) => {
+        let began = -Infinity;
+
+        return {
+            press: (now) => (began = now),
+            isBusy: (now) => !calm && now - began < lasts,
+            show: (pixel, now) => act(pixel, Math.min(1, (now - began) / lasts)),
+        };
+    };
+
+const COIN = { turns: 3, lasts: 1.5 };
+
+/** The coin spins on its edge and comes to rest the way it was. */
+const spin: Operate = (_, calm) => {
+    let began = -Infinity;
+
+    return {
+        press: (now) => (began = now),
+        isBusy: (now) => !calm && now - began < COIN.lasts,
+        show: (pixel, now) => {
+            const share = clamp01((now - began) / COIN.lasts);
+            const width = Math.cos((1 - (1 - share) ** 2) * COIN.turns * Math.PI * 2);
+            const isBack = width < 0;
+
+            return [
+                {
+                    x: Math.round(pixel.x * Math.abs(width)) * (isBack ? -1 : 1),
+                    y: pixel.y - Math.round(Math.sin(share * Math.PI) * 5),
+                    color: Math.abs(width) < 0.25 ? INK : pixel.color,
+                },
+            ];
+        },
+    };
+};
+
+const FIZZ = { shakes: 0.7, lasts: 2.4, drops: 90, colors: ['rgb(255 226 122)', INK, 'rgb(94 233 181)'] };
+
+/** What has come out of the can so many seconds after somebody took it. */
+const spray = (age: number) =>
+    Array.from({ length: FIZZ.drops }, (_, i): Pixel[] => {
+        const chance = chanceOf({ x: i, y: 7 });
+        const flown = age - FIZZ.shakes - (i / FIZZ.drops) * 0.7;
+
+        if (flown <= 0 || flown > 0.9) return [];
+
+        return [
+            {
+                x: Math.round((chance - 0.5) * 50 * flown),
+                y: Math.round(2 - (52 + chanceOf({ x: 3, y: i }) * 34) * flown + 88 * flown ** 2),
+                color: FIZZ.colors[i % FIZZ.colors.length],
+            },
+        ];
+    }).flat();
+
+/** Whoever shakes the can has to live with what comes out of it. */
+const fizz: Operate = (art, calm) => {
+    let began = -Infinity;
+    const last = art.pixels.at(-1);
+
+    return {
+        press: (now) => (began = now),
+        isBusy: (now) => !calm && now - began < FIZZ.lasts,
+        show: (pixel, now) => {
+            const age = now - began;
+            const shaken = age < FIZZ.shakes ? Math.round(Math.sin(age * 55) * 2.4) : 0;
+            const own = { ...pixel, x: pixel.x + shaken, y: pixel.y + (shaken > 1 ? -1 : 0) };
+
+            return pixel === last ? [own, ...spray(age)] : [own];
+        },
+    };
+};
+
 const OPERATIONS = new Map([
     ['cloudflare', outage],
     ['check24', queue],
     ['4process', spoil],
     ['aqt-sync', restore],
+    ['bettergaming', spin],
+    ['griffin-energy', fizz],
     ['frontiers-to-space', fly],
 ]);
 
-/** What a visitor can do with a job's number or a project's picture, where there is something to do. */
-export const operationFor = (id: string, art: Art, calm = false) => OPERATIONS.get(id)?.(art, calm);
+/** Seconds that the acts take which a visitor can only play once more. */
+const REPLAYS = 2.4;
+
+/** What a visitor can do with a job's number or a project's picture. */
+export const operationFor = (id: string, art: Art, act: Act, calm = false) =>
+    (OPERATIONS.get(id) ?? replay(act, REPLAYS))(art, calm);

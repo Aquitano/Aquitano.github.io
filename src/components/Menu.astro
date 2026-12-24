@@ -1,7 +1,6 @@
 ---
 import type { CollectionEntry } from 'astro:content';
-import { homeCloud, jobs, yearsOf } from '../lib/data';
-import { projectStops } from '../lib/projectStops';
+import { headings, jobs, yearsOf } from '../lib/data';
 
 interface Props {
     work: CollectionEntry<'work'>[];
@@ -9,62 +8,49 @@ interface Props {
 
 const { work } = Astro.props;
 
-/** `stop` is the place on the page that a row belongs to, which several projects can share. */
-type Row = { href: string; stop: string; label: string; years?: string };
+/** `ground` is what the page has behind that place. */
+type Row = { href: string; label: string; years?: string; ground: 'dusk' | 'cloud' | 'day' };
 
-const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
-    { rows: [{ href: '#top', stop: 'top', label: 'Launch' }] },
+const groups: { lead: Row; rows: Row[] }[] = [
+    { lead: { href: '#top', label: 'Launch', ground: 'dusk' }, rows: [] },
     {
-        label: 'Jobs',
-        lead: { href: '#jobs', stop: 'jobs' },
+        lead: { href: '#experience', label: 'Jobs', ground: 'cloud' },
         rows: jobs.map(({ id, company, dates }) => ({
             href: `#${id}`,
-            stop: id,
             label: company,
             years: yearsOf(dates),
+            ground: 'cloud',
         })),
     },
     {
-        label: 'Projects',
-        rows: projectStops(work).flatMap(({ id: stop, projects }) =>
-            projects.map(({ id, data: { title } }) => ({ href: `#project-${id}`, stop, label: title })),
-        ),
+        lead: { href: '#work', label: headings.projects, ground: 'cloud' },
+        rows: work.map(({ id, data: { title } }) => ({ href: `#project-${id}`, label: title, ground: 'cloud' })),
     },
-    {
-        rows: [
-            { href: '#burst', stop: 'burst', label: 'Burst' },
-            { href: '#stack', stop: 'stack', label: homeCloud.words.join(' ') },
-            { href: '#contact', stop: 'contact', label: 'Contact' },
-        ],
-    },
+    { lead: { href: '#stack', label: headings.stack, ground: 'cloud' }, rows: [] },
+    { lead: { href: '#contact', label: 'Contact', ground: 'day' }, rows: [] },
 ];
 ---
 
-{/* Every place on the page in the colour that the sky has there, and the balloon at the one the visitor is at. */}
-<nav id="menu" popover aria-label="Menu" data-lenis-prevent class="menu pixel shaded">
+{/* Every place on the page in the colour that it has there, and the balloon at the one the visitor is at. */}
+<nav id="menu" popover aria-label="Menu" data-lenis-prevent class="menu pixel">
     <div class="way">
-        {groups.map(({ label, lead, rows }) => (
+        {groups.map(({ lead, rows }) => (
             <div class="group">
-                {label && lead && (
-                    <a id={`menu-${label}`} href={lead.href} data-menu-row data-menu-stop={lead.stop} class="row">
-                        <span class="name">{label}</span>
-                    </a>
+                <a href={lead.href} data-menu-row class:list={['row lead', lead.ground]}>
+                    <span class="name">{lead.label}</span>
+                </a>
+                {rows.length > 0 && (
+                    <ul aria-label={lead.label}>
+                        {rows.map(({ href, label, years, ground }) => (
+                            <li>
+                                <a href={href} data-menu-row class:list={['row', ground]}>
+                                    <span class="name">{label}</span>
+                                    {years && <span class="years">{years}</span>}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
                 )}
-                {label && !lead && (
-                    <p id={`menu-${label}`} data-menu-row class="row label">
-                        <span>{label}</span>
-                    </p>
-                )}
-                <ul aria-labelledby={label && `menu-${label}`}>
-                    {rows.map(({ href, stop, label: name, years }) => (
-                        <li>
-                            <a href={href} data-menu-row data-menu-stop={stop} class="row">
-                                <span class="name">{name}</span>
-                                {years && <span class="years">{years}</span>}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
             </div>
         ))}
         <span data-menu-marker class="marker"></span>
@@ -77,7 +63,7 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         --frame: calc(4 * var(--size));
         /* All of it fits below the header where a row can get that low, and scrolls where it cannot. */
         --room: calc(100dvh - var(--header) - 1rem - 2 * var(--frame));
-        --row: clamp(15 * var(--size), var(--room) / 16, 19 * var(--size));
+        --row: clamp(15 * var(--size), var(--room) / 14, 19 * var(--size));
         --at: calc(14.5 * var(--size));
         inset: calc(var(--header) + 0.25rem) 3rem auto auto;
         width: min(184 * var(--size), 100vw - 1.5rem);
@@ -108,7 +94,7 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         z-index: 1;
         width: var(--size);
         background: repeating-linear-gradient(
-            rgb(255 255 255 / 0.55) 0 calc(2 * var(--size)),
+            var(--cloud-shade) 0 calc(2 * var(--size)),
             transparent 0 calc(5 * var(--size))
         );
     }
@@ -121,18 +107,35 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         gap: calc(8 * var(--size));
         min-height: var(--row);
         padding: 0 calc(8 * var(--size)) 0 calc(28 * var(--size));
-        background: var(--here, transparent);
         line-height: calc(15 * var(--size));
     }
 
-    /* The sky of one place dithers into that of the next. */
-    .row::after {
+    .cloud {
+        background: var(--cloud);
+        color: var(--ink);
+    }
+
+    .dusk {
+        background: #7a3a8c;
+    }
+
+    .day {
+        background: var(--day);
+    }
+
+    /* The page's cloud dithers into what is above it and below it. */
+    :is(.dusk, .day)::after {
         content: '';
         position: absolute;
         inset: auto 0 0;
         height: calc(8 * var(--size));
-        background: var(--below, transparent);
+        background: var(--cloud);
         mask: var(--fades) 0 0 / calc(4 * var(--size)) 100%;
+    }
+
+    .day::after {
+        inset: 0 0 auto;
+        transform: scaleY(-1);
     }
 
     .row > * {
@@ -140,9 +143,12 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         z-index: 1;
     }
 
-    .label,
+    .row:not(.lead) .name {
+        margin-left: calc(8 * var(--size));
+    }
+
     .years {
-        color: var(--muted);
+        color: var(--ink-soft);
     }
 
     .years {
@@ -157,10 +163,20 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         z-index: 2;
         width: calc(5 * var(--size));
         height: calc(5 * var(--size));
-        background: var(--fg);
+        background: currentColor;
+    }
+
+    a:not(.lead)::before {
+        inset: calc(50% - 1.5 * var(--size)) auto auto calc(var(--at) - 1.5 * var(--size));
+        width: calc(3 * var(--size));
+        height: calc(3 * var(--size));
     }
 
     a[aria-current] .name {
+        color: var(--ember);
+    }
+
+    a:not(.cloud)[aria-current] .name {
         color: #ffcf40;
     }
 
@@ -203,10 +219,6 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
         visibility: hidden;
     }
 
-    .marker[data-is='burst'] {
-        background-image: url('../assets/pixel/burst.svg');
-    }
-
     .marker[data-is='parachute'] {
         background-image: url('../assets/pixel/parachute.svg');
     }
@@ -231,32 +243,25 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
 </style>
 
 <script>
-    import { flight, readingAtScroll } from '../lib/flight';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { skyColor } from '../lib/sky';
     import { stopAt, stopsOnPage } from '../lib/stops';
-
-    const DAY = { dusk: 0, night: 0 };
 
     const menu = document.querySelector<HTMLElement>('#menu');
 
     const marker = menu?.querySelector<HTMLElement>('[data-menu-marker]');
 
-    /** The rows from top to bottom, with the labels of the groups. */
-    const rows = [...(menu?.querySelectorAll<HTMLElement>('[data-menu-row]') ?? [])];
-
-    const links = rows.filter((row) => row instanceof HTMLAnchorElement);
+    const links = [...(menu?.querySelectorAll<HTMLAnchorElement>('[data-menu-row]') ?? [])];
 
     if (menu && marker) {
         const still = prefersReducedMotion();
         let current: HTMLAnchorElement | undefined;
 
-        /** The balloon floats to a row. It bursts where it burst, and from there on it is a parachute. */
+        /** The balloon floats to a row. It comes down on its parachute at the end. */
         const floatTo = (row: HTMLAnchorElement | undefined, seconds = 0.6) => {
             if (!row) return;
 
             const y = row.offsetTop + (row.offsetHeight - marker.offsetHeight) / 2;
-            marker.dataset.is = row.dataset.is;
+            marker.dataset.is = row === links.at(-1) ? 'parachute' : 'balloon';
             gsap.to(marker, {
                 y,
                 autoAlpha: 1,
@@ -267,32 +272,16 @@ const groups: { label?: string; lead?: Omit<Row, 'label'>; rows: Row[] }[] = [
             });
         };
 
-        // Measured on opening, when the page has its final height.
         menu.addEventListener('beforetoggle', (e) => {
             if (e.newState !== 'open') return;
 
             const stops = stopsOnPage();
             const here = stops[stopAt(stops, window.scrollY)]?.el.id;
-            // The tagline is on the first screen as well.
-            current = links.find(({ dataset }) => dataset.menuStop === (here === 'tagline' ? 'top' : here));
-            let color = '';
+            current = links.find(({ hash }) => hash === `#${here}`);
 
-            // From the last row up, so that a label finds the colour of the first row below it.
-            for (const row of rows.toReversed()) {
-                const stop = stops.find(({ el }) => el.id === row.dataset.menuStop);
-                row.style.setProperty('--below', color);
-
-                if (stop) {
-                    const { altitude, time } = readingAtScroll(stop.top);
-                    const falls = stop.el.id !== 'burst' && time >= flight.burst;
-                    color = skyColor(altitude / 1000, DAY, 0);
-                    row.dataset.is = stop.el.id === 'burst' ? 'burst' : falls ? 'parachute' : 'balloon';
-                }
-
-                row.style.setProperty('--here', color);
-
-                if (row === current) row.setAttribute('aria-current', 'true');
-                else row.removeAttribute('aria-current');
+            for (const link of links) {
+                if (link === current) link.setAttribute('aria-current', 'true');
+                else link.removeAttribute('aria-current');
             }
         });
 

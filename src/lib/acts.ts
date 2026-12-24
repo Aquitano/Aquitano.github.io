@@ -1,5 +1,5 @@
 import { bayer } from './balloon';
-import type { Art, Pixel } from './cargo';
+import type { Art, Pixel } from './picture';
 
 /**
  * What a picture does once when it is reached: what it draws for one of its pixels when `share` of the act is over. 0

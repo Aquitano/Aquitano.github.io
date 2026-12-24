@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import sharp from 'sharp';
 import { actFor } from '../src/lib/acts';
-import type { Art, Pixel } from '../src/lib/cargo';
+import type { Art, Pixel } from '../src/lib/picture';
 import { operationFor, type Operation } from '../src/lib/operations';
 
 const CHANGED = 'rgb(255 138 76)';
@@ -69,9 +69,7 @@ const drawnBy = ({ show }: Operation, { pixels }: Art, now: number) => pixels.fl
 
 const operated = async (name: string, folder?: string) => {
     const art = await readFigure(name, folder);
-    const operation = operationFor(name, art);
-
-    if (!operation) throw new Error(`Nobody can operate ${name}`);
+    const operation = operationFor(name, art, actFor(name, art));
 
     return { art, operation };
 };
@@ -82,6 +80,8 @@ describe('operated pictures', () => {
         ['check24', 'figures'],
         ['4process', 'figures'],
         ['aqt-sync', 'pixel'],
+        ['bettergaming', 'pixel'],
+        ['griffin-energy', 'pixel'],
         ['frontiers-to-space', 'pixel'],
     ])('%s ends up complete, whatever somebody does with it', async (name, folder) => {
         const { art, operation } = await operated(name, folder);

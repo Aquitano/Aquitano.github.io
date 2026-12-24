@@ -153,6 +153,8 @@ const drawSprite = (paint: Paint, rows: string[], x: number, bottom: number) => 
     }
 };
 
+export const PROBE_HEIGHT = 6;
+
 /** The probe: a foam box with an orange band and its antenna. */
 export const drawProbe = (paint: Paint, x: number, bottom: number) =>
     drawSprite(

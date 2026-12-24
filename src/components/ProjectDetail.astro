@@ -205,7 +205,7 @@ const facts = [
 <script>
     import { gsap, ScrollTrigger, offscreen, prefersReducedMotion } from '../lib/gsap';
     import { actFor } from '../lib/acts';
-    import { createCargo, readArt, type Frame } from '../lib/cargo';
+    import { createPicture, readArt, type Frame } from '../lib/picture';
     import { isWide } from '../lib/layout';
 
     const head = document.querySelector<HTMLElement>('[data-detail-head]');
@@ -217,9 +217,8 @@ const facts = [
     // The page opens with its picture whole, as the home page left it.
     const stage = async (surface: HTMLCanvasElement, source: HTMLImageElement) => {
         const art = await readArt(source);
-        const cast = { art, act: actFor(source.dataset.projectArt ?? '', art) };
         head?.toggleAttribute('data-staged', true);
-        const picture = createCargo(surface, [cast]);
+        const picture = createPicture(surface, { art, act: actFor(source.dataset.projectArt ?? '', art) });
 
         if (!picture) return;
 
@@ -233,7 +232,7 @@ const facts = [
                 ? { x: width * 0.72, width: width * 0.4, height: height * 0.7 }
                 : { x: width / 2, width: width * 0.78, height: height * 0.36 };
 
-            const { box: drawn } = picture.placeOf(0, { ...room, top: 0 });
+            const drawn = picture.boxIn({ ...room, top: 0 });
 
             return { ...room, top: height * (isWide() ? 0.52 : 0.28) - drawn.height / 2 };
         };
@@ -241,7 +240,7 @@ const facts = [
         head?.addEventListener('pointermove', ({ clientX: x, clientY: y, pointerType }) => {
             if (pointerType === 'mouse') pointer = { x, y };
 
-            if (x > window.innerWidth * 0.52) picture.play(0);
+            if (x > window.innerWidth * 0.52) picture.play();
         });
 
         head?.addEventListener('pointerleave', () => (pointer = undefined));
@@ -258,11 +257,7 @@ const facts = [
             if (bottom <= 0 || key === shown) return;
 
             shown = key;
-            picture.clear();
-            picture.draw(
-                { index: 0, frame: frame() },
-                { pointer: pointer && { x: pointer.x - left, y: pointer.y - top } },
-            );
+            picture.draw(frame(), pointer && { x: pointer.x - left, y: pointer.y - top });
         });
     };
 

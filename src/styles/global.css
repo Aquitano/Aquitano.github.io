@@ -27,6 +27,14 @@
     --deep: #0f2466;
     --accent: #ff8a4c;
 
+    /* The cloud that the home page is written on, and what is written on it. The drawings in src/assets/cloud have the
+       same colours. */
+    --cloud: #edf2ff;
+    --cloud-shade: #a9b7ea;
+    --ink: #1b2140;
+    --ink-soft: #4c578a;
+    --ember: #c4400f;
+
     /* The top of the sky right now, kept in step by Sky.astro. */
     --sky: var(--day);
 
@@ -37,9 +45,6 @@
     /* One pixel of its small type. A screen has room for 640 of them side by side and 360 one below the other, and one
        held upright for 260 and 426. They are as large as that allows, in whole pixels of the screen. */
     --dot: max(4px / 3, round(min(100vw / 640, 100svh / 360), 1px));
-
-    /* What the sign to the next stop takes at the bottom of the screen with the gap above it, where there is room for one. */
-    --sign-room: calc(28 * var(--cell) + 8 * var(--dot));
 
     /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
     --shade-x: -1;
@@ -79,16 +84,10 @@
     }
 }
 
-/* Pictures hang beside the text, or above it where the screen is held upright. */
+/* On a wide screen the balloon stands beside the last words of the sentence. */
 @media (orientation: landscape) {
     :root {
         --axis: 72%;
-    }
-}
-
-@media (max-height: 38rem) {
-    :root {
-        --sign-room: 0px;
     }
 }
 
@@ -170,21 +169,14 @@ body {
     isolation: isolate;
 }
 
-/* The part of a text that has scrolled up behind the header, set by src/lib/fading.ts. */
-[data-fades] {
-    mask:
-        var(--fades) 0 var(--under) / calc(4 * var(--cell)) calc(8 * var(--cell)) repeat-x,
-        linear-gradient(#000 0 0) 0 calc(var(--under) + 8 * var(--cell)) / 100% 100% no-repeat;
-}
-
 /* Without WebGL the sky is one flat colour that still follows the altitude. */
 html[data-sky='off'] body {
     background: var(--sky);
 }
 
-/* Without a script the whole flight is one long gradient. */
+/* Without a script it is a gradient on the pages that have nothing in front of it. */
 html:not([data-sky]) body {
-    background: linear-gradient(#1d54d2, #1d54d2 12%, #15399f 26%, #0a1234 44%, #03040f 60%, #03040f 82%, #1d54d2 94%);
+    background: #1d54d2;
 }
 
 html:not([data-sky]) body:not(:has([data-hero])) {
@@ -373,130 +365,13 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         background: var(--stands-in) 0 0 / 100% 100%;
     }
 
-    /* A stop of the climb: a text, and the balloon with a picture on its rope. */
-    .stop {
-        --column: calc(100vw - 2 * var(--gutter));
-        --leading: 16;
-        position: relative;
-        min-height: 100svh;
-        scroll-margin-top: 0;
-    }
-
-    .stop-text {
-        z-index: 10;
-        width: min(var(--column), 300 * var(--dot));
-        line-height: calc(var(--leading) * var(--dot));
-    }
-
-    /* The page has type in three sizes: this small one, twice that for a name, and three times for a job, which weighs
-       more than a project. The longest name of a project is 116 pixels long. */
-    .stop-title {
-        --size: min(2 * var(--dot), round(down, var(--column) / 116, 0.25px));
-        width: fit-content;
-        line-height: calc(14 * var(--size));
-    }
-
-    .stop[data-job] .stop-title {
-        --size: calc(3 * var(--dot));
-    }
-
-    .stop-aside {
-        margin-top: calc(4 * var(--dot));
-        color: var(--muted);
-        text-wrap-style: balance;
-    }
-
-    .stop-body {
-        margin-top: calc(8 * var(--dot));
-        text-wrap-style: balance;
-    }
-
-    .stop-links {
-        margin-top: calc(8 * var(--dot));
-    }
-
-    /* They stay in pairs, so that a line never has only the last of four. */
-    .stop-links,
-    .stop-pair {
-        display: flex;
-        flex-wrap: wrap;
-        gap: calc(4 * var(--dot)) calc(12 * var(--dot));
-    }
-
-    .stop-art {
-        width: min(100%, 26rem);
-        height: auto;
-    }
-
-    @media (orientation: landscape) {
-        .stop {
-            --column: 45vw;
-            --leading: 18;
-        }
-    }
-
-    /* Without a script each stop is a page of its own with its picture beside the text, or above it. */
-    @media (scripting: none) {
-        .stop {
-            display: flex;
-            flex-direction: column-reverse;
-            justify-content: center;
-            gap: 2.5rem;
-            padding-block: 5rem;
-        }
-
-        .stop-art {
-            max-width: 26rem;
-            max-height: 60svh;
-            object-fit: contain;
-            object-position: left;
-        }
-
-        @media (orientation: landscape) {
-            .stop {
-                flex-direction: row;
-                align-items: center;
-                justify-content: space-between;
-            }
-        }
-    }
-
-    @media (scripting: enabled) {
-        .stop-art {
-            display: none;
-        }
-
-        /* Every title rests at one height, which src/lib/layout.ts finds for the screen. */
-        .stop-text {
-            position: absolute;
-            top: var(--titles, 30svh);
-            left: max(var(--gutter), (100% - var(--measure)) / 2);
-        }
-
-        .stop[data-job] .stop-text {
-            top: var(--job-titles, 30svh);
-        }
-
-        .stop-text.all {
-            top: var(--list-titles, 24svh);
-        }
-    }
-
-    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        .stop {
-            height: calc(var(--screens, 1.1) * 100svh);
-            min-height: 0;
-        }
-
-        .stop-text {
-            position: fixed;
-        }
-
-        /* src/lib/passing.ts says which text is near enough to show. */
-        [data-passes]:not([data-near]) {
-            opacity: 0;
-            pointer-events: none;
-        }
+    /* The name of a part of the home page. The longest one is 119 pixels of the type long. */
+    .part-name {
+        --size: min(5 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / 119, 0.25px));
+        padding-block: calc(min(22 * var(--dot), 3.4svh)) calc(10 * var(--dot));
+        color: var(--ink);
+        line-height: calc(12 * var(--size));
+        white-space: nowrap;
     }
 
     .section-y {
