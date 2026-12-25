@@ -973,11 +973,11 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
      * A mesh whose program is compiled when it is first needed, which keeps the page waiting. If it is asked for before
      * that, the browser compiles it on the side.
      */
-    const lazily = (vertexShader: string, fragment: string, make: (program: string[]) => Mesh) => {
+    const lazily = (shaders: { vertex: string; fragment: string }, make: (from: typeof shaders) => Mesh) => {
         let mesh: Mesh | undefined;
         let ahead: WebGLProgram | undefined;
 
-        const now = () => (mesh ??= make([vertexShader, fragment]));
+        const now = () => (mesh ??= make(shaders));
 
         const isCompiled = () =>
             ahead !== undefined &&
@@ -991,8 +991,8 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
                 ahead = gl.createProgram();
 
                 for (const [type, source] of [
-                    [gl.VERTEX_SHADER, vertexShader],
-                    [gl.FRAGMENT_SHADER, fragment],
+                    [gl.VERTEX_SHADER, shaders.vertex],
+                    [gl.FRAGMENT_SHADER, shaders.fragment],
                 ] as const) {
                     const shader = gl.createShader(type);
 
@@ -1013,10 +1013,9 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
     };
 
     const [calm, blown] = [false, true].map((isWindy) =>
-        lazily(wordVertex(isWindy), wordFragment(isWindy), ([own, fragment]) => {
+        lazily({ vertex: wordVertex(isWindy), fragment: wordFragment(isWindy) }, (shaders) => {
             const program = new Program(gl, {
-                vertex: own,
-                fragment,
+                ...shaders,
                 uniforms: wordUniforms,
                 transparent: true,
                 cullFace: false,
@@ -1033,16 +1032,12 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
 
     const screen = new Triangle(gl);
 
-    const painter = (source: string) =>
-        lazily(
-            vertex,
-            source,
-            ([own, fragment]) =>
-                new Mesh(gl, {
-                    geometry: screen,
-                    program: new Program(gl, { vertex: own, fragment, uniforms, cullFace: false, ...flat }),
-                }),
-        );
+    const painter = (fragment: string) =>
+        lazily({ vertex, fragment }, (shaders) => {
+            const program = new Program(gl, { ...shaders, uniforms, cullFace: false, ...flat });
+
+            return new Mesh(gl, { geometry: screen, program });
+        });
 
     const high = painter(skyFragment(true, false));
     const low = painter(skyFragment(false, false));
