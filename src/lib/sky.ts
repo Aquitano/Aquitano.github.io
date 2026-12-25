@@ -149,24 +149,26 @@ const NOISE_SIDE = 512;
 
 const fract = (value: number) => value - Math.floor(value);
 
-/** The same formula as `hash` in the shader. */
-const hash = (x: number, y: number) => {
-    const across = fract(x * 0.1031);
-    const down = fract(y * 0.1031);
+const shareOf = (place: number) => fract(place * 0.1031);
+
+const hashOf = (across: number, down: number) => {
     const shift = across * (down + 33.33) + down * (across + 33.33) + across * (across + 33.33);
 
     return fract((across + down + shift * 2) * (across + shift));
 };
 
+/** The same formula as `hash` in the shader. */
+const hash = (x: number, y: number) => hashOf(shareOf(x), shareOf(y));
+
 /** One random number for each corner of the noise. The second half of each side is what lies before zero. */
 const drawNoise = () => {
-    const wrapped = (i: number) => (i < NOISE_SIDE / 2 ? i : i - NOISE_SIDE);
+    const shares = Array.from({ length: NOISE_SIDE }, (_, i) => shareOf(i < NOISE_SIDE / 2 ? i : i - NOISE_SIDE));
 
     const texels = new Uint8Array(NOISE_SIDE ** 2);
 
     // `Uint8Array.from` takes four times as long, and the page does not show until this is done.
     for (let i = 0; i < texels.length; i++)
-        texels[i] = hash(wrapped(i % NOISE_SIDE), wrapped(Math.floor(i / NOISE_SIDE))) * 255;
+        texels[i] = hashOf(shares[i % NOISE_SIDE], shares[Math.floor(i / NOISE_SIDE)]) * 255;
 
     return texels;
 };

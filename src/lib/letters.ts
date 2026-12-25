@@ -30,11 +30,14 @@ const covers = ({ word, x: left, y: top }: Hangs, x: number, y: number) => {
 /** Whether a cell is behind a letter of cloud. Whatever flies there passes behind it. */
 export const isBehindLetter = (x: number, y: number) => words.some((hangs) => covers(hangs, x, y));
 
-/** The same for many cells in the same few rows. Only the words that reach into those are asked. */
-export const behindLettersIn = (top: number, bottom: number) => {
+/** The words that reach into some rows: whether a cell is behind one of them, and a key for how they hang there. */
+export const lettersIn = (top: number, bottom: number) => {
     const close = words.filter(({ word, y }) => y - WORDS_EDGE - 1 <= bottom && y - WORDS_EDGE + word.rows + 1 >= top);
 
-    return (x: number, y: number) => close.some((hangs) => covers(hangs, x, y));
+    return {
+        hide: (x: number, y: number) => close.some((hangs) => covers(hangs, x, y)),
+        key: close.map(({ word, x, y }) => [word.width, x, y]).join(),
+    };
 };
 
 /** The last row in cells that a word takes up, or 0 without any. */

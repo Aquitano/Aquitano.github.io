@@ -1,7 +1,7 @@
 import { clamp01, gsap } from './gsap';
-import { behindLettersIn } from './letters';
+import { lettersIn } from './letters';
 import { OPENS_IN, whenCalm } from './opening';
-import { bayer, type Paint } from './pixels';
+import { bayer, paintOn, type Paint, type Print } from './pixels';
 import { boxOf } from './places';
 import { view } from './view';
 
@@ -92,7 +92,7 @@ const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: 
 
 /** A trail with a full core and a lumpy edge. `left` of it hangs in the air, and the wind has taken the rest. */
 const drawTrail = (paint: Paint, { y }: Stroke, from: number, to: number, left: number) => {
-    const isBehindLetter = behindLettersIn(y - 1, y + 2);
+    const { hide: isBehindLetter } = lettersIn(y - 1, y + 2);
 
     /** Row by row, so that the gap follows a slanted foot and is as wide on its left as on its right. */
     const isAtFoot = (x: number, row: number) =>
@@ -108,6 +108,33 @@ const drawTrail = (paint: Paint, { y }: Stroke, from: number, to: number, left: 
     }
 };
 
+/** A trail that hangs still is drawn once and then only printed. */
+const createFinished = () => {
+    let shown = '';
+    let picture: HTMLCanvasElement | undefined;
+
+    return (paint: Paint, print: Print, stroke: Stroke, left: number) => {
+        const { from, to, y } = stroke;
+        const key = `${from} ${to} ${y} ${left} ${lettersIn(y - 1, y + 2).key}`;
+
+        if (key !== shown) {
+            shown = key;
+            picture = undefined;
+            drawTrail(paint, stroke, from, to, left);
+
+            return;
+        }
+
+        if (!picture) {
+            picture = Object.assign(document.createElement('canvas'), { width: to - from + 1, height: 4 });
+            const own = paintOn(picture.getContext('2d'));
+            drawTrail((x, row, color) => own(x - from, row - y + 1, color), stroke, from, to, left);
+        }
+
+        print(picture, from, y - 1);
+    };
+};
+
 /**
  * A small plane that underlines the marked words once, there and back again for one line after the other. The trails stay
  * until the page leaves.
@@ -116,6 +143,7 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
     let began: number | undefined = isWritten ? -Infinity : undefined;
     let passes = marks.length;
     const strokesNow = createStrokes(marks);
+    const finished: ReturnType<typeof createFinished>[] = [];
 
     if (!isWritten) whenCalm(() => (began = gsap.ticker.time + OPENS_IN));
 
@@ -125,7 +153,7 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
         isFlying: (seconds: number) => began !== undefined && passed(seconds) > 0 && passed(seconds) < passes,
 
         /** `left` goes from 1 to 0 as the page leaves. */
-        draw(paint: Paint, cell: number, columns: number, seconds: number, left: number) {
+        draw(paint: Paint, print: Print, cell: number, columns: number, seconds: number, left: number) {
             if (began === undefined) return;
 
             const strokes = strokesNow(cell);
@@ -141,7 +169,7 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
                 const nose = Math.round(way > 0 ? flown : columns - flown);
                 const tail = nose - way * PLANE_LENGTH;
 
-                if (share === 1) drawTrail(paint, stroke, stroke.from, stroke.to, left);
+                if (share === 1) (finished[i] ??= createFinished())(paint, print, stroke, left);
                 else if (way > 0) drawTrail(paint, stroke, stroke.from, Math.min(stroke.to, tail), left);
                 else drawTrail(paint, stroke, Math.max(stroke.from, tail), stroke.to, left);
 

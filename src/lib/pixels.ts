@@ -2,6 +2,8 @@ export type Paint = (x: number, y: number, color: string) => void;
 
 export type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
 
+export type Print = (image: HTMLCanvasElement, x: number, y: number) => void;
+
 export type Rgb = [number, number, number];
 
 export const toRgb = (hex: string): Rgb => [
