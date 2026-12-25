@@ -67,7 +67,7 @@ export function fadeOutOnAbort(signal: AbortSignal, ...elements: HTMLElement[]) 
     });
 }
 
-/** Runs on GSAP's ticker, the rAF loop Lenis and ScrollTrigger already share. */
+/** Runs on GSAP's ticker, the rAF loop that Lenis already uses. */
 export function everyFrame(signal: AbortSignal, frame: (time: number, dt: number) => void) {
     const tick = (time: number, deltaMs: number) => frame(time, deltaMs / 1000);
     gsap.ticker.add(tick);

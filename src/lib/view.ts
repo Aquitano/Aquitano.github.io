@@ -1,6 +1,6 @@
 /**
- * Where the page is scrolled to, how large the window is and how large one pixel of the page's pixel art, in CSS pixels,
- * as it was when the frame began. Asking the window for it after something was written makes the browser restyle the page
+ * Where the page is scrolled to, how large the window is, and how large one pixel of the page's pixel art is. All of it is
+ * in CSS pixels and as it was when the frame began. Asking the window for it after something was written makes the browser restyle the page
  * in the middle of the frame.
  */
 export const view = { y: 0, width: 0, height: 0, cell: 3 };

@@ -154,6 +154,7 @@ const SHORTCUTS = [
 <script>
     import { touchSomething } from '../lib/world';
     import { track } from '../lib/analytics';
+    import { prefersReducedMotion } from '../lib/gsap';
     import { stopsOnPage } from '../lib/stops';
     import { focusOn, pauseScroll, resumeScroll, SCROLL_KEYS, scrollToTarget, targetScrollY } from '../lib/lenis';
 
@@ -191,7 +192,7 @@ const SHORTCUTS = [
 
         const goTo = (i: number) => {
             const { el } = stops[Math.max(0, Math.min(stops.length - 1, i))];
-            scrollToTarget(el);
+            scrollToTarget(el, { immediate: prefersReducedMotion() });
             focusOn(el);
         };
 
