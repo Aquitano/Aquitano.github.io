@@ -40,7 +40,7 @@
     const FRAMES_PER_SECOND = 12;
 
     /** The page opens with scraps of cloud that close up to its words, all of them together, in so many seconds. */
-    const FORMS = { from: 0.9, takes: 1.2 };
+    const FORMS = { from: 0.9, takes: 0.9 };
 
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
@@ -316,7 +316,7 @@
             lost.signal.addEventListener('abort', () => observer.disconnect());
 
             if (intro.scatter) {
-                whenCalm(() => gsap.to(intro, { scatter: 0, duration: FORMS.takes, ease: 'sine.inOut' }));
+                whenCalm(() => gsap.to(intro, { scatter: 0, duration: FORMS.takes, ease: 'power1.out' }));
             }
         }
 

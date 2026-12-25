@@ -27,7 +27,7 @@ const BINARY_MS = 350;
 const LOCK_STAGGER_MS = 70;
 
 /** The clouds have formed the name by here, counted from when the page begins to move. */
-const WORDS_FORM_MS = 1300;
+const WORDS_FORM_MS = 1000;
 
 const HOVER_COOLDOWN_MS = 3000;
 

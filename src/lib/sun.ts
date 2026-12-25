@@ -17,7 +17,7 @@ const eased = (share: number) => share * share * (3 - 2 * share);
 const between = ({ from, to }: { from: number; to: number }, at: number) => clamp01((at - from) / (to - from));
 
 /** Seconds the sun takes to catch up with the pointer. */
-const FOLLOWS = 0.5;
+const FOLLOWS = 0.35;
 
 /**
  * The light of the sky and the moon follow the sun at an even speed, in heights of the screen per second, so that a quick
@@ -292,13 +292,13 @@ export function hangBefore(words: Veil[], seconds: number) {
 }
 
 /** Seconds in which the sun comes up from behind the hills when the page opens. */
-const OPENS_IN = 2.6;
+const OPENS_IN = 2;
 
 /** How far somebody has to move the pointer until it takes the sun, in CSS pixels. Where it lies when the page opens says nothing. */
 const TAKES_AFTER = 24;
 
 /** How slowly the sun begins to follow a pointer that has just taken it, and how many seconds it stays slower than usual. */
-const FIRST_TAKE = { speed: 0.3, lasts: 2.5 };
+const FIRST_TAKE = { speed: 0.5, lasts: 0.6 };
 
 /** A height that has changed by less, as a share of the screen, is the toolbar of a phone. */
 const TOOLBAR = 0.2;
@@ -311,12 +311,12 @@ const rise = (seconds: number) =>
         .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
         .to(at, { y: () => overTheTown().y }, 0);
 
-/** The first one of the page. It is as quick at its end as at its beginning. */
+/** The first one of the page. It loses no time behind the hills, where nobody sees it. */
 const comeOut = () =>
     gsap.fromTo(
         at,
         { x: overTheTown().x - radius * 1.5, y: view.height },
-        { x: () => overTheTown().x, y: () => overTheTown().y, duration: OPENS_IN, ease: 'sine.inOut' },
+        { x: () => overTheTown().x, y: () => overTheTown().y, duration: OPENS_IN, ease: 'power1.out' },
     );
 
 /** A whole day in under a minute, for as long as nobody takes the sun. */
@@ -333,8 +333,8 @@ let skipOpening = () => false;
 
 if (hero && !still) {
     const pulls = {
-        x: gsap.quickTo(at, 'x', { duration: FOLLOWS, ease: 'power3.out' }),
-        y: gsap.quickTo(at, 'y', { duration: FOLLOWS, ease: 'power3.out' }),
+        x: gsap.quickTo(at, 'x', { duration: FOLLOWS, ease: 'power2.out' }),
+        y: gsap.quickTo(at, 'y', { duration: FOLLOWS, ease: 'power2.out' }),
     };
 
     const alone = gsap

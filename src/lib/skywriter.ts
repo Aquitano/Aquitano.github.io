@@ -9,7 +9,7 @@ type Paint = (x: number, y: number, color: string) => void;
 type Line = { y: number; way: 1 | -1; front: number };
 
 /** Seconds after the page has opened, when the clouds have formed the words. */
-const COMES_AFTER = 1.3;
+const COMES_AFTER = 1.1;
 
 const SECONDS_PER_PASS = 1.15;
 
