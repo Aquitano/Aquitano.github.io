@@ -793,7 +793,7 @@ export type Sky = {
     /** Hands over all words there are, in place of the ones before. None is uploaded in the middle of a movement. */
     take: (words: Word[]) => void;
     render: (state: SkyState) => void;
-    /** Has the browser compile on the side what only a gust, the night or the way up needs. It is ready in a few frames. */
+    /** Has the browser compile on the side what a gust, the night or a word further down the page needs later. */
     prepare: () => void;
 };
 
@@ -860,7 +860,7 @@ const createTiles = (gl: Renderer['gl'], columns: number, rows: number) => {
 };
 
 /** Paints the sky, one canvas pixel per cell. Returns undefined without WebGL 2, where the page keeps its CSS gradient. */
-export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | undefined {
+export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
 
     if (!context) return undefined;
@@ -1042,8 +1042,8 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
     const high = painter(skyFragment(true, false));
     const low = painter(skyFragment(false, false));
     const open = painter(skyFragment(false, true));
-    /** All that a page without a word in its sky ever needs, because the sun and the moon are only where words are. */
-    const wordless = painter(skyFragment(true, true));
+    /** For the pages without a sun, for as long as none of their words is on the screen. */
+    const bare = painter(skyFragment(true, true));
     const farClouds = painter(cloudFragment);
     let tiles = createTiles(gl, 1, 1);
 
@@ -1114,8 +1114,10 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
         if (words) {
             renderer.render({ scene: words.now(), target: letters });
             written = '';
-        } else if (rests && high.isDue()) {
-            renderer.render({ scene: high.now() });
+        } else if (rests) {
+            const sky = [low, high].find(({ isDue }) => isDue());
+
+            if (sky) renderer.render({ scene: sky.now() });
         }
     };
 
@@ -1211,26 +1213,23 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
             renderer.render({ scene: farClouds.now(), target: clouds });
 
-            if (!hasWords) {
-                renderer.render({ scene: wordless.now() });
-
-                return;
-            }
-
+            const full = uniforms.uStars.value > 0 ? high : low;
             const quick = open.ifReady();
 
-            if (uniforms.uStars.value > 0) renderer.render({ scene: high.now() });
-            else if (quick && moon.strength === 0) paintDay(quick, sun, veils);
-            else renderer.render({ scene: low.now() });
+            if (!inks.length && !sun.strength && !moon.strength) {
+                renderer.render({ scene: bare.now() });
+                full.prepare();
+            } else if (full === low && quick && !moon.strength) {
+                paintDay(quick, sun, veils);
+            } else {
+                renderer.render({ scene: full.now() });
+                open.prepare();
+            }
 
-            open.prepare();
             calm.prepare();
         },
         prepare() {
-            if (!hasWords) return;
-
-            blown.prepare();
-            high.prepare();
+            for (const program of [open, low, high, blown]) program.prepare();
         },
     };
 }

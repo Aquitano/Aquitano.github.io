@@ -63,7 +63,7 @@
 
     const canvas = document.querySelector<HTMLCanvasElement>('[data-sky]');
 
-    const sky = canvas && createSky(canvas, document.querySelector('[data-sky-words]') !== null);
+    const sky = canvas && createSky(canvas);
 
     const measure = () => {
         // The page is longer or shorter once a phone has been turned, and whoever holds it wants to read on where they were.
