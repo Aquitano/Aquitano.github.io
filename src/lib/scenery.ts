@@ -1,6 +1,5 @@
 import { bayer } from './balloon';
 import { gsap, prefersReducedMotion } from './gsap';
-import { cellNow } from './layout';
 
 type Point = { x: number; y: number };
 
@@ -432,10 +431,11 @@ const opened = new Map<HTMLElement, Promise<Open | undefined>>();
 /** The corner of the drawing on the screen. It hangs from the lower edge of its card, as Projects.astro has it. */
 const cornerOf = (card: HTMLElement) => {
     const { left, bottom, width } = card.getBoundingClientRect();
-    const cell = cellNow();
-    const sinks = Number(getComputedStyle(card).getPropertyValue('--sinks'));
+    const style = getComputedStyle(card);
+    const cell = parseFloat(style.backgroundSize) / SIZE.width;
+    const sinks = parseFloat(style.getPropertyValue('--sinks'));
 
-    return { cell, left: left + width / 2 - (SIZE.width / 2) * cell, top: bottom - (SIZE.height - sinks) * cell };
+    return { cell, left: left + width / 2 - (SIZE.width / 2) * cell, top: bottom + sinks - SIZE.height * cell };
 };
 
 const open = async (card: HTMLElement, { create }: Scene): Promise<Open | undefined> => {

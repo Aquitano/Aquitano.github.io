@@ -13,6 +13,19 @@
     initial-value: 2px;
 }
 
+/* Unregistered, Chromium rounds it in two ways, and what moves in a drawing is beside it. */
+@property --grain {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 3px;
+}
+
+@property --sinks {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
+
 @custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
 
 :root {
@@ -38,9 +51,12 @@
     /* The top of the sky right now, kept in step by Sky.astro. */
     --sky: var(--day);
 
+    /* The least by which a pixel of the pixel art can grow and still end at a pixel of the screen */
+    --device: 1px;
+
     /* One pixel of the page's pixel art. A screen shows at least 480 by 270 of them, and one held upright 270 by 270.
        The fewer there are, the less room the landscapes leave for the sky and its words. */
-    --cell: max(2px, round(down, min(100vw / 480, 100svh / 270), 1px));
+    --cell: max(2px, round(down, min(100vw / 480, 100svh / 270), var(--device)));
 
     /* One pixel of its small type. A screen has room for 640 of them side by side and 360 one below the other, and one
        held upright for 260 and 426. They are as large as that allows, in whole pixels of the screen. */
@@ -63,6 +79,19 @@
     --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
+/* Windows draws many laptops at these two sizes. */
+@media (resolution: 1.25dppx) {
+    :root {
+        --device: 0.8px;
+    }
+}
+
+@media (resolution: 1.5dppx) {
+    :root {
+        --device: calc(2px / 3);
+    }
+}
+
 @media (min-resolution: 1.5dppx) {
     :root {
         --dot: max(4px / 3, round(down, min(100vw / 640, 100svh / 360), 0.5px));
@@ -71,7 +100,7 @@
 
 @media (orientation: portrait) {
     :root {
-        --cell: max(2px, round(down, min(100vw, 100svh) / 270, 1px));
+        --cell: max(2px, round(down, min(100vw, 100svh) / 270, var(--device)));
         --dot: max(4px / 3, round(down, min(100vw / 260, 100svh / 426), 0.5px));
         --gutter: calc(14 * var(--dot));
         --header: min(4rem, 9svh);
