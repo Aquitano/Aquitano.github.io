@@ -1,8 +1,10 @@
 import { gsap } from '../gsap';
+import type { Fill } from '../pixels';
+import type { Point } from '../world';
 
-export type Point = { x: number; y: number };
+export { clamp01 } from '../gsap';
 
-export type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
+export type { Fill, Point };
 
 export type Size = { columns: number; rows: number };
 
@@ -48,9 +50,7 @@ export const COLORS = {
     sign: '#ffcf40',
 };
 
-export const { clamp, interpolate } = gsap.utils;
-
-export const clamp01 = clamp(0, 1);
+export const { interpolate } = gsap.utils;
 
 export const smooth = gsap.parseEase('power2.inOut');
 

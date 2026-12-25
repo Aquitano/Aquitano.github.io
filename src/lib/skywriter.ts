@@ -1,9 +1,7 @@
-import { bayer } from './balloon';
-import { gsap } from './gsap';
+import { clamp01, gsap } from './gsap';
 import { isBehindLetter } from './letters';
 import { OPENS_IN, whenCalm } from './opening';
-
-type Paint = (x: number, y: number, color: string) => void;
+import { bayer, type Paint } from './pixels';
 
 /** One stretch below a marked word, in cells. */
 type Stroke = { from: number; to: number; y: number };
@@ -39,8 +37,6 @@ const COLORS = new Map([
 ]);
 
 const PLANE_LENGTH = PLANE[0].length;
-
-const clamp01 = gsap.utils.clamp(0, 1);
 
 const strokesOf = (marks: HTMLElement[], cell: number): Stroke[] =>
     marks.flatMap((mark) => {

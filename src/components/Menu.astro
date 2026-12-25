@@ -8,24 +8,19 @@ interface Props {
 
 const { work } = Astro.props;
 
-/** `ground` is what the page has behind that place. */
-type Row = { href: string; label: string; years?: string; ground: 'dusk' | 'cloud' | 'day' };
+type Row = { href: string; label: string; years?: string };
 
-const groups: { lead: Row; rows: Row[] }[] = [
+/** `ground` is what the page has behind the place of the lead. All rows below one are on the cloud. */
+const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[] = [
     { lead: { href: '#top', label: 'Launch', ground: 'dusk' }, rows: [] },
     {
         lead: { href: '#experience', label: 'Jobs', ground: 'cloud' },
-        rows: jobs.map(({ id, company, dates }) => ({
-            href: `#${id}`,
-            label: company,
-            years: yearsOf(dates),
-            ground: 'cloud',
-        })),
+        rows: jobs.map(({ id, company, dates }) => ({ href: `#${id}`, label: company, years: yearsOf(dates) })),
     },
     { lead: { href: '#agents', label: 'Agents', ground: 'cloud' }, rows: [] },
     {
         lead: { href: '#work', label: headings.projects, ground: 'cloud' },
-        rows: work.map(({ id, data: { title } }) => ({ href: `#project-${id}`, label: title, ground: 'cloud' })),
+        rows: work.map(({ id, data: { title } }) => ({ href: `#project-${id}`, label: title })),
     },
     { lead: { href: '#stack', label: headings.stack, ground: 'cloud' }, rows: [] },
     { lead: { href: '#contact', label: 'Contact', ground: 'day' }, rows: [] },
@@ -42,9 +37,9 @@ const groups: { lead: Row; rows: Row[] }[] = [
                 </a>
                 {rows.length > 0 && (
                     <ul aria-label={lead.label}>
-                        {rows.map(({ href, label, years, ground }) => (
+                        {rows.map(({ href, label, years }) => (
                             <li>
-                                <a href={href} data-menu-row class:list={['row', ground]}>
+                                <a href={href} data-menu-row class="row cloud">
                                     <span class="name">{label}</span>
                                     {years && <span class="years">{years}</span>}
                                 </a>
@@ -150,9 +145,6 @@ const groups: { lead: Row; rows: Row[] }[] = [
 
     .years {
         color: var(--ink-soft);
-    }
-
-    .years {
         white-space: nowrap;
     }
 
@@ -280,10 +272,7 @@ const groups: { lead: Row; rows: Row[] }[] = [
             const here = stops[stopAt(stops, window.scrollY)]?.el.id;
             current = links.find(({ hash }) => hash === `#${here}`);
 
-            for (const link of links) {
-                if (link === current) link.setAttribute('aria-current', 'true');
-                else link.removeAttribute('aria-current');
-            }
+            for (const link of links) link.ariaCurrent = link === current ? 'true' : null;
         });
 
         // Its rows only have a height once it is open.

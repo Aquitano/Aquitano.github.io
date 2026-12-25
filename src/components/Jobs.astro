@@ -65,7 +65,8 @@ import { demos, headings, jobs } from '../lib/data';
     }
 
     /* A dotted line in the shade of the cloud */
-    .job::before {
+    .job::before,
+    .job:last-child::after {
         content: '';
         position: absolute;
         inset: 0 var(--gutter) auto;
@@ -78,15 +79,7 @@ import { demos, headings, jobs } from '../lib/data';
     }
 
     .job:last-child::after {
-        content: '';
-        position: absolute;
         inset: auto var(--gutter) 0;
-        height: var(--cell);
-        background: repeating-linear-gradient(
-            90deg,
-            var(--cloud-shade) 0 var(--cell),
-            transparent 0 calc(3 * var(--cell))
-        );
     }
 
     /* The hole is shut until the row opens. */
@@ -343,7 +336,6 @@ import { demos, headings, jobs } from '../lib/data';
         .row {
             padding-block: calc(5 * var(--dot));
             grid-template-columns: 1fr auto;
-            align-content: center;
             row-gap: calc(1 * var(--dot));
         }
 

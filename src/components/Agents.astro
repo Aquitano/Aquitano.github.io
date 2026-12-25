@@ -1,5 +1,6 @@
 ---
 import { agents, headings } from '../lib/data';
+import Link from './Link.astro';
 ---
 
 <section id="agents" data-section="Agents" data-stop="Agents" class="agents">
@@ -12,10 +13,9 @@ import { agents, headings } from '../lib/data';
             {agents.tools.map(({ name, language, does, href }) => (
                 <li class="tool">
                     <div>
-                        <a href={href} target="_blank" rel="noopener noreferrer" class="name link touch-target">
+                        <Link href={href} class="name link touch-target">
                             {name}
-                            <span class="sr-only">(opens in new tab)</span>
-                        </a>
+                        </Link>
                         <p class="language">{language}</p>
                     </div>
                     <p class="does">{does}</p>
@@ -47,6 +47,7 @@ import { agents, headings } from '../lib/data';
         --size: calc(2 * var(--dot));
         font-size: calc(var(--size) * 56 / 3);
         line-height: calc(12 * var(--size));
+        text-decoration-color: var(--cloud-shade);
     }
 
     .tool {
@@ -61,10 +62,6 @@ import { agents, headings } from '../lib/data';
                 transparent 0 calc(3 * var(--cell))
             )
             0 0 / 100% var(--cell) no-repeat;
-    }
-
-    .name {
-        text-decoration-color: var(--cloud-shade);
     }
 
     .language {

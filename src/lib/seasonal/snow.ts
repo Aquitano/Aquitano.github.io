@@ -1,5 +1,5 @@
 import { currentReading } from '../flight';
-import { gsap, prefersReducedMotion } from '../gsap';
+import { clamp01, gsap, prefersReducedMotion } from '../gsap';
 import { view } from '../view';
 import { pixelIcon } from './sprite';
 import { createStage, cssVar, everyFrame, random } from './stage';
@@ -23,8 +23,6 @@ export const icon = pixelIcon([
 const REPEL_RADIUS = 36;
 
 const clampScroll = gsap.utils.clamp(-20, 20);
-
-const clamp01 = gsap.utils.clamp(0, 1);
 
 const flakeCount = (width: number, height: number) => gsap.utils.clamp(50, 260, Math.round((width * height) / 700));
 

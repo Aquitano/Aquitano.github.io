@@ -1,4 +1,4 @@
-import { gsap } from './gsap';
+import { clamp01, gsap } from './gsap';
 import type { Point } from './world';
 
 /** Seconds in which a gust gets up, how long it keeps on, and until it has died down. */
@@ -9,10 +9,6 @@ export const GUSTS = 3;
 
 /** How far a gust reaches, as a share of the screen's longer side. */
 const REACHES = 0.34;
-
-const { clamp } = gsap.utils;
-
-const clamp01 = clamp(0, 1);
 
 const smooth = gsap.parseEase('sine.inOut');
 

@@ -1,8 +1,7 @@
 import { gsap } from './gsap';
 import { isBehindLetter } from './letters';
+import { drawRows, type Paint } from './pixels';
 import type { Point } from './world';
-
-type Paint = (x: number, y: number, color: string) => void;
 
 const COLORS = new Map([
     ['w', '#ffffff'],
@@ -77,19 +76,9 @@ const EATS = 4;
 /** Whether a pigeon has got on the balloon. */
 let isAboard = false;
 
-const drawRows = (paint: Paint, rows: string[], x: number, y: number) => {
-    for (const [j, row] of rows.entries()) {
-        for (const [i, key] of Array.from(row).entries()) {
-            const color = COLORS.get(key);
-
-            if (color) paint(x + i, y + j, color);
-        }
-    }
-};
-
 /** The pigeon on the balloon where the sky shows through the cloud, if somebody has fed one. Its feet are there. */
 export const drawAboard = (paint: Paint, { x, y }: Point) => {
-    if (isAboard) drawRows(paint, SITS.ahead, Math.round(x) - 4, Math.round(y) - SITS.ahead.length + 1);
+    if (isAboard) drawRows(paint, SITS.ahead, COLORS, Math.round(x) - 4, Math.round(y) - SITS.ahead.length + 1);
 };
 
 /**
@@ -103,7 +92,6 @@ export function createPassenger() {
     let meal = { at: -Infinity, x: 0, y: 0 };
 
     return {
-        isThere: () => bird !== undefined,
         isFlying: () => bird !== undefined && isAway,
         /** It gets on from there. */
         join: ({ x, y }: Point) => {
@@ -156,19 +144,25 @@ export function createPassenger() {
             const paintBehindLetters: Paint = (x, y, color) =>
                 (comesFrom !== 'space' && isBehindLetter(x, y)) || paint(x, y, color);
 
-            drawRows(paintBehindLetters, rows, corner.x, corner.y);
+            drawRows(paintBehindLetters, rows, COLORS, corner.x, corner.y);
 
             if (comesFrom === 'town') return;
 
             // It has put it down next to where it has landed.
             if (comesFrom === 'ground') {
-                drawRows(paintBehindLetters, HELMET, Math.round(sits.x) - 14, Math.round(sits.y) - HELMET.length + 1);
+                drawRows(
+                    paintBehindLetters,
+                    HELMET,
+                    COLORS,
+                    Math.round(sits.x) - 14,
+                    Math.round(sits.y) - HELMET.length + 1,
+                );
 
                 return;
             }
 
             const head = isAway ? { x: 3, y: -1 } : { x: looksBack ? -1 : 2, y: -2 };
-            drawRows(paintBehindLetters, HELMET, corner.x + head.x, corner.y + head.y);
+            drawRows(paintBehindLetters, HELMET, COLORS, corner.x + head.x, corner.y + head.y);
         },
     };
 }

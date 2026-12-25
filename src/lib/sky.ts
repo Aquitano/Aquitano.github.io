@@ -1,5 +1,6 @@
 import { Geometry, Mesh, Program, RenderTarget, Renderer, Texture, Triangle } from 'ogl';
-import type { Box } from './places';
+import { awayFrom, type Box } from './places';
+import { toRgb } from './pixels';
 import { SHOWS_FROM, WORDS_EDGE, type Word } from './skyWords';
 import { GUSTS } from './wind';
 
@@ -63,13 +64,13 @@ export const DUSK = [
     '#fff7e0',
 ];
 
-const toRgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const toShares = (hex: string) => toRgb(hex).map((channel) => channel / 255);
 
-const DAY_RGB = RAMP.map(toRgb);
+const DAY_RGB = RAMP.map(toShares);
 
-const LATE_RGB = LATE.map(toRgb);
+const LATE_RGB = LATE.map(toShares);
 
-const DUSK_RGB = DUSK.map(toRgb);
+const DUSK_RGB = DUSK.map(toShares);
 
 const blend = (from: number[][], to: number[][], share: number) =>
     from.map((color, i) => color.map((channel, j) => channel + (to[i][j] - channel) * share));
@@ -144,7 +145,8 @@ const fract = (value: number) => value - Math.floor(value);
 
 /** The same formula as `hash` in the shader. */
 const hash = (x: number, y: number) => {
-    const [across, down] = [fract(x * 0.1031), fract(y * 0.1031)];
+    const across = fract(x * 0.1031);
+    const down = fract(y * 0.1031);
     const shift = across * (down + 33.33) + down * (across + 33.33) + across * (across + 33.33);
 
     return fract((across + down + shift * 2) * (across + shift));
@@ -154,10 +156,13 @@ const hash = (x: number, y: number) => {
 const drawNoise = () => {
     const wrapped = (i: number) => (i < NOISE_SIDE / 2 ? i : i - NOISE_SIDE);
 
-    return Uint8Array.from(
-        { length: NOISE_SIDE ** 2 },
-        (_, i) => hash(wrapped(i % NOISE_SIDE), wrapped(Math.floor(i / NOISE_SIDE))) * 255,
-    );
+    const texels = new Uint8Array(NOISE_SIDE ** 2);
+
+    // `Uint8Array.from` takes four times as long, and the page does not show until this is done.
+    for (let i = 0; i < texels.length; i++)
+        texels[i] = hash(wrapped(i % NOISE_SIDE), wrapped(Math.floor(i / NOISE_SIDE))) * 255;
+
+    return texels;
 };
 
 /** How many heads of cloud there are next to each other and below each other until they repeat. */
@@ -656,44 +661,36 @@ const NOWHERE: Box = { x: -1000, y: -1000, width: 0, height: 0 };
 /** A box as the shader reads it: its middle, and half of its width and height. */
 const centred = ({ x, y, width, height }: Box) => [x + width / 2, y + height / 2, width / 2, height / 2];
 
-/** A word that the clouds spell, where its corner is in cells, how large it is drawn and how far the wind has taken it apart. */
+/** A word that the clouds spell, where its corner is in cells and how far the wind has taken it apart. */
 export type Spelling = {
     word: Word;
     x: number;
     y: number;
-    scale: number;
     scatter: number;
-    /** How much of its place in the sky is clear, from 0 to 1, when that is more than there is of the word. */
-    clear?: number;
+    /** How much of its place in the sky is clear, from 0 to 1. That is more than there is of a word on its way in. */
+    clear: number;
     /** How far it has tipped over, in degrees. */
-    turn?: number;
+    turn: number;
 };
-
-/** How much of the sky a word has to itself. */
-export const clearFor = ({ scatter, clear = 1 - scatter }: Spelling) => clear;
 
 /** The same for a whole heading. */
 const clearAround = (heading: Spelling[]) =>
-    heading.reduce((sum, word) => sum + clearFor(word), 0) / Math.max(1, heading.length);
+    heading.reduce((sum, word) => sum + word.clear, 0) / Math.max(1, heading.length);
 
 /** The box around the letters of a word. */
-export const inkOf = ({ word, x, y, scale }: Spelling): Box => ({
+export const inkOf = ({ word, x, y }: Spelling): Box => ({
     x,
-    y: y + word.ink.top * scale,
-    width: word.width * scale,
-    height: (word.ink.bottom - word.ink.top) * scale,
+    y: y + word.ink.top,
+    width: word.width,
+    height: word.ink.bottom - word.ink.top,
 });
 
-const closestTo = (sun: { x: number; y: number }, boxes: Box[]) => {
-    const away = ({ x, y, width, height }: Box) =>
-        Math.hypot(Math.max(x - sun.x, 0, sun.x - x - width), Math.max(y - sun.y, 0, sun.y - y - height));
-
-    return boxes.toSorted((a, b) => away(a) - away(b));
-};
+const closestTo = (sun: { x: number; y: number }, boxes: Box[]) =>
+    boxes.toSorted((a, b) => awayFrom(a, sun) - awayFrom(b, sun));
 
 /** The box around all words of a heading, without those that the wind has taken. */
 const blockAround = (heading: Spelling[]): Box => {
-    const words = heading.filter((word) => clearFor(word) > 0);
+    const words = heading.filter(({ clear }) => clear > 0);
 
     if (!words.length) return NOWHERE;
 
@@ -703,8 +700,8 @@ const blockAround = (heading: Spelling[]): Box => {
     return {
         x: left,
         y: top,
-        width: Math.max(...words.map(({ x, word, scale }) => x + word.width * scale)) - left,
-        height: Math.max(...words.map(({ y, word, scale }) => y + word.height * scale)) - top,
+        width: Math.max(...words.map(({ x, word }) => x + word.width)) - left,
+        height: Math.max(...words.map(({ y, word }) => y + word.height)) - top,
     };
 };
 
@@ -896,8 +893,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     resize(1, 1, 0);
 
     /** Words that are out of sight or blown away cost nothing. */
-    const isSeen = ({ word, y, scale, scatter }: Spelling) =>
-        scatter < 1 && y - WORDS_EDGE * scale < shared.uCells.value[1] && y + (word.height + WORDS_EDGE) * scale > 0;
+    const isSeen = ({ word, y, scatter }: Spelling) =>
+        scatter < 1 && y - WORDS_EDGE < shared.uCells.value[1] && y + word.height + WORDS_EDGE > 0;
 
     const writeLetters = (words: Spelling[], isWindy: boolean) => {
         renderer.bindFramebuffer(letters);
@@ -908,10 +905,10 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             if (!texture || !isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, turn = 0 } = spelling;
+            const { word, x, y, scatter, turn } = spelling;
             const angle = (turn / 180) * Math.PI;
             wordUniforms.uWord.value = texture;
-            wordUniforms.uPlace.value = [x, y, scale, word.size];
+            wordUniforms.uPlace.value = [x, y, 1, word.size];
             wordUniforms.uSize.value = [word.columns, word.rows];
             wordUniforms.uShows.value = word.shows;
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
@@ -940,14 +937,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             });
 
             // Words that hang still while the sky moves past them are the same picture until the next step of time.
-            const places = words.map(({ word, x, y, scale, scatter, turn }) => [
-                word.width,
-                x,
-                y,
-                scale,
-                scatter,
-                turn,
-            ]);
+            const places = words.map(({ word, x, y, scatter, turn }) => [word.width, x, y, scatter, turn]);
 
             const key = JSON.stringify([seconds, shared.uCells.value, wordUniforms.uGusts.value, places]);
 

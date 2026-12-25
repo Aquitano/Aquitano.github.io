@@ -1,7 +1,7 @@
 import { WORDS_EDGE, type Word } from './skyWords';
 
 /** A word of cloud where it is right now, in cells. */
-type Hangs = { word: Word; x: number; y: number; scale: number; scatter: number };
+type Hangs = { word: Word; x: number; y: number; scatter: number };
 
 /** From this much of a letter in a cell on it can be seen there, out of 255. */
 const SEEN = 70;
@@ -16,9 +16,9 @@ export const spellOut = (now: Hangs[]) => (words = now.filter(({ scatter }) => s
 
 /** Whether a cell is behind a letter of cloud. Whatever flies there passes behind it. */
 export const isBehindLetter = (x: number, y: number) =>
-    words.some(({ word, x: left, y: top, scale }) => {
-        const column = Math.round((x - left) / scale) + WORDS_EDGE;
-        const row = Math.round((y - top) / scale) + WORDS_EDGE;
+    words.some(({ word, x: left, y: top }) => {
+        const column = Math.round(x - left) + WORDS_EDGE;
+        const row = Math.round(y - top) + WORDS_EDGE;
 
         return (
             column >= 0 &&
@@ -30,4 +30,4 @@ export const isBehindLetter = (x: number, y: number) =>
     });
 
 /** The last row in cells that a word takes up, or 0 without any. */
-export const lettersEnd = () => Math.max(0, ...words.map(({ word, y, scale }) => y + word.ink.bottom * scale));
+export const lettersEnd = () => Math.max(0, ...words.map(({ word, y }) => y + word.ink.bottom));

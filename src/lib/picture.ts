@@ -1,7 +1,8 @@
 import type { Act } from './acts';
-import { bayer } from './balloon';
 import type { Operation } from './operations';
+import { bayer, chanceOf, pixelsOf } from './pixels';
 import { isInside, type Box } from './places';
+import type { Point } from './world';
 
 export type Pixel = { x: number; y: number; color: string };
 
@@ -10,16 +11,11 @@ export type Art = { pixels: Pixel[]; width: number; height: number };
 
 export async function readArt(image: HTMLImageElement): Promise<Art> {
     await image.decode();
-    const canvas = document.createElement('canvas');
-    const width = (canvas.width = image.naturalWidth);
-    const height = (canvas.height = image.naturalHeight);
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const { naturalWidth: width, naturalHeight: height } = image;
+    const data = pixelsOf(image)?.data;
     const pixels: Pixel[] = [];
 
-    if (!ctx) return { pixels, width, height };
-
-    ctx.drawImage(image, 0, 0);
-    const { data } = ctx.getImageData(0, 0, width, height);
+    if (!data) return { pixels, width, height };
 
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
@@ -58,17 +54,13 @@ const inSunshine = (color: string) => {
     return sunlit;
 };
 
-type Point = { x: number; y: number };
-
 export type Cast = {
     art: Art;
     act: Act;
-    /** Seconds that the act takes. */
-    lasts?: number;
     operation?: Operation;
     /** Starts a picture off the way its act leaves it. */
     played?: boolean;
-    /** Its pixels give way to the pointer. Numbers only shine, because they have to be read. */
+    /** Its pixels give way to the pointer. A chart only shines, because it has to be read. */
     stirs?: boolean;
 };
 
@@ -95,8 +87,8 @@ const stirred = ({ x, y }: Point, near: Point | undefined, strength: number): Po
 
     if (!off || away >= STIRS.reach) return { x: 0, y: 0 };
 
-    const chance = Math.abs((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1);
-    const push = ((1 - away / STIRS.reach) ** 2 * STIRS.away * (0.4 + chance * 1.2) * strength) / Math.max(1, away);
+    const share = (1 - away / STIRS.reach) ** 2;
+    const push = (share * STIRS.away * (0.4 + chanceOf(x, y) * 1.2) * strength) / Math.max(1, away);
 
     return { x: Math.round(off.x * push), y: Math.round(off.y * push) };
 };
@@ -107,7 +99,7 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
 
     if (!ctx) return undefined;
 
-    const { art, act, operation, stirs = false, lasts = ACT_SECONDS } = cast;
+    const { art, act, operation, stirs = false } = cast;
     const { pixels } = art;
     /** An odd number of pixels has half of one on each side of its middle. */
     const half = (pixels[0]?.x ?? 0) % 1;
@@ -136,7 +128,7 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
 
     const isOperating = () => operation?.isBusy(secondsNow()) ?? false;
 
-    const isActing = () => (secondsNow() - began) / lasts < 1 || isOperating();
+    const isActing = () => (secondsNow() - began) / ACT_SECONDS < 1 || isOperating();
 
     /** The picture at rest as one image, so that thousands of blocks cost no more than one. */
     const printAt = (size: number) => {
@@ -191,7 +183,7 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
                 return;
             }
 
-            const share = played ? Math.min(1, (now - began) / lasts) : 0;
+            const share = played ? Math.min(1, (now - began) / ACT_SECONDS) : 0;
             const near = stirs && pointer ? { x: (pointer.x - left) / size, y: (pointer.y - top) / size } : undefined;
             const isOperated = operation?.isBusy(now) ?? false;
             let color = '';

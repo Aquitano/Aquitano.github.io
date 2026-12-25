@@ -4,8 +4,8 @@ import type { CollectionEntry } from 'astro:content';
 import AqtHealthEvidence from './AqtHealthEvidence.astro';
 import AqtSyncEvidence from './AqtSyncEvidence.astro';
 import FrontiersToSpaceEvidence from './FrontiersToSpaceEvidence.astro';
+import Link from './Link.astro';
 import ReconciliationDemo from './ReconciliationDemo.astro';
-import { opensNewTab } from '../lib/links';
 import { pixelArtFor } from '../lib/pixelArt';
 
 interface Props {
@@ -63,15 +63,9 @@ const facts = [
                 <p class="mt-5 text-[1.0625rem] leading-relaxed">{project.description}</p>
                 <div class="mt-7 flex flex-wrap gap-x-7 gap-y-3 pointer-coarse:gap-y-5">
                     {project.links.map((link) => (
-                        <a
-                            href={link.href}
-                            target={opensNewTab(link) ? '_blank' : undefined}
-                            rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
-                            class="link touch-target font-bold"
-                        >
+                        <Link href={link.href} external={link.external} class="link touch-target font-bold">
                             {link.label}
-                            {opensNewTab(link) && <span class="sr-only">(opens in new tab)</span>}
-                        </a>
+                        </Link>
                     ))}
                     <a href="/#work" class="link touch-target">
                         All work
@@ -98,15 +92,9 @@ const facts = [
                 <figcaption class="meta mt-4 flex flex-wrap justify-between gap-x-8 gap-y-2">
                     <span>{project.imageCaption}</span>
                     {project.imageCredit && (
-                        <a
-                            href={project.imageCredit.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="link touch-target"
-                        >
+                        <Link href={project.imageCredit.href} class="link touch-target">
                             {project.imageCredit.label}
-                            <span class="sr-only">(opens in new tab)</span>
-                        </a>
+                        </Link>
                     )}
                 </figcaption>
             )}
@@ -203,10 +191,18 @@ const facts = [
 </style>
 
 <script>
-    import { gsap, ScrollTrigger, offscreen, prefersReducedMotion } from '../lib/gsap';
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { actFor } from '../lib/acts';
     import { createPicture, readArt, type Frame } from '../lib/picture';
     import { isWide } from '../lib/layout';
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Deep links land before the reveal scripts load, so their target is already painted.
+    // Leave anything on screen in place instead of hiding it and fading it back in.
+    const offscreen = (selector: string) =>
+        [...document.querySelectorAll(selector)].filter((el) => !ScrollTrigger.isInViewport(el));
 
     const head = document.querySelector<HTMLElement>('[data-detail-head]');
 
@@ -264,7 +260,7 @@ const facts = [
     if (!prefersReducedMotion()) {
         if (canvas && image) stage(canvas, image).catch(() => {});
 
-        for (const plot of offscreen([...document.querySelectorAll('[data-plot-line]')])) {
+        for (const plot of offscreen('[data-plot-line]')) {
             gsap.fromTo(
                 plot,
                 { clipPath: 'inset(-5% 100% -5% 0)' },
@@ -277,7 +273,7 @@ const facts = [
             );
         }
 
-        for (const terminal of offscreen([...document.querySelectorAll('[data-terminal]')])) {
+        for (const terminal of offscreen('[data-terminal]')) {
             const lines = terminal.querySelectorAll('[data-terminal-line]');
             gsap.set(lines, { autoAlpha: 0 });
             ScrollTrigger.create({

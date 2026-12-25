@@ -1,6 +1,7 @@
 import { gsap } from './gsap';
+import { pixelsOf, toRgb, type Rgb } from './pixels';
 import { boxOf } from './places';
-import { tinted, TINTS, toRgb, type Rgb, type Tint } from './tint';
+import { tinted, TINTS, type Tint } from './tint';
 import type { Point } from './world';
 
 /** The colour of every window pane in src/assets/land/land-town.png. */
@@ -24,14 +25,6 @@ export const sheetOver = (image: HTMLImageElement): Sheet | undefined => {
     image.parentElement?.append(canvas);
 
     return { canvas, ctx };
-};
-
-const pixelsOf = (image: HTMLImageElement) => {
-    const { naturalWidth: width, naturalHeight: height } = image;
-    const ctx = new OffscreenCanvas(width, height).getContext('2d');
-    ctx?.drawImage(image, 0, 0);
-
-    return ctx?.getImageData(0, 0, width, height);
 };
 
 /** The same drawing in the evening. What the page opens with comes with it, and Evening.astro has painted that. */
@@ -246,15 +239,13 @@ type Shine = {
 /** Lays the path of the sun or the moon on the river. It glitters, and it gets wider towards the viewer. */
 export async function createShine(image: HTMLImageElement) {
     await image.decode();
+    const data = pixelsOf(image)?.data;
     const sheet = sheetOver(image);
 
-    if (!sheet) return undefined;
+    if (!data || !sheet) return undefined;
 
     const { canvas, ctx } = sheet;
     const { width, height } = canvas;
-    ctx.drawImage(image, 0, 0);
-    const { data } = ctx.getImageData(0, 0, width, height);
-    ctx.clearRect(0, 0, width, height);
 
     /** The last row of water in each column. */
     const depth = Array.from({ length: width }, (_, x) => {

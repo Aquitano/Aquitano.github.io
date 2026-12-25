@@ -71,8 +71,8 @@ const sizeIn = (heading: HTMLElement, cell: number) => parseFloat(getComputedSty
 /** How much a cloud is thicker than the letter it is made of, in font sizes. */
 const CLOUDS_SWELL = 0.03;
 
-/** A drawing surface in cells with the heading's type set up on it. `swell` thickens every letter, in font sizes. */
-const surfaceFor = (heading: HTMLElement, cell: number, swell = 0) => {
+/** A drawing surface in cells with the heading's type set up on it. */
+const surfaceFor = (heading: HTMLElement, cell: number) => {
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
@@ -87,39 +87,20 @@ const surfaceFor = (heading: HTMLElement, cell: number, swell = 0) => {
         ctx.font = `${fontWeight} ${size}px ${fontFamily}`;
         ctx.fillStyle = ctx.strokeStyle = '#fff';
         ctx.lineJoin = 'round';
-        ctx.lineWidth = size * swell;
+        ctx.lineWidth = size * CLOUDS_SWELL;
     };
 
     const write = (letters: Letter[], left: number, top: number) => {
         for (const { char, x, baseline } of letters) {
-            if (swell) ctx?.strokeText(char, x - left, baseline - top);
-
+            ctx?.strokeText(char, x - left, baseline - top);
             ctx?.fillText(char, x - left, baseline - top);
         }
     };
 
     resize(1, 1);
 
-    return { canvas, ctx, resize, write };
+    return { ctx, resize, write };
 };
-
-/**
- * Draws a heading's words at one pixel per cell. Each letter goes exactly where the browser laid it out, so the drawing
- * keeps the heading's size, line breaks and kerning at any width.
- */
-export function drawLetters(heading: HTMLElement, cell: number) {
-    const { canvas, ctx, resize, write } = surfaceFor(heading, cell);
-
-    if (!ctx) return canvas;
-
-    const words = wordsOf(heading, cell, ctx);
-    const box = heading.getBoundingClientRect();
-    resize(Math.ceil(box.width / cell) + WORDS_EDGE * 2, Math.ceil(box.height / cell) + WORDS_EDGE * 2);
-
-    for (const { letters } of words) write(letters, -WORDS_EDGE, -WORDS_EDGE);
-
-    return canvas;
-}
 
 /** Averages every value with its neighbours along rows and columns. Three rounds come close to a Gaussian. */
 function blur(values: Float32Array, columns: number, rows: number, reach: number, rounds = 3) {
@@ -208,7 +189,7 @@ const inkOf = (ctx: CanvasRenderingContext2D, columns: number, rows: number) => 
 
 /** Draws each word of a heading on its own, so that words can move apart. */
 export function drawWords(heading: HTMLElement, cell: number): Word[] {
-    const { ctx, resize, write } = surfaceFor(heading, cell, CLOUDS_SWELL);
+    const { ctx, resize, write } = surfaceFor(heading, cell);
 
     if (!ctx) return [];
 

@@ -7,6 +7,8 @@ import balloon from '../assets/pixel/balloon-large.png';
 import { contact, facts, site, socials } from '../lib/data';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
 import { pixelPath } from '../lib/pixelPath';
+import LandImage from './LandImage.astro';
+import Link from './Link.astro';
 
 /** Only the home page has a crew that could say something. */
 const onHome = Astro.url.pathname === '/';
@@ -60,18 +62,10 @@ const doneIcon = pixelPath([
     </div>
     <div aria-hidden="true">
         <div class="land far" style={`--w: ${far.width}; --h: ${far.height}`}>
-            <img data-lit src={far.src} width={far.width} height={far.height} alt="" class="land-sheet pixels" />
+            <LandImage image={far} />
         </div>
         <div class="land field" style={`--w: ${field.width}; --h: ${field.height}`}>
-            <img
-                data-lit
-                data-field
-                src={field.src}
-                width={field.width}
-                height={field.height}
-                alt=""
-                class="land-sheet pixels"
-            />
+            <LandImage image={field} data-field />
         </div>
     </div>
     {/* The address stands on the hill in letters as tall as trees. */}
@@ -103,10 +97,9 @@ const doneIcon = pixelPath([
         <ul class="guide">
             {socials.map((social) => (
                 <li>
-                    <a href={social.href} target="_blank" rel="me noopener noreferrer" class="guide-link">
+                    <Link href={social.href} rel="me noopener noreferrer" class="guide-link">
                         <span class="sign pixel">{social.label}</span>
-                        <span class="sr-only">(opens in new tab)</span>
-                    </a>
+                    </Link>
                 </li>
             ))}
         </ul>
@@ -118,10 +111,9 @@ const doneIcon = pixelPath([
                 <p>
                     Build{' '}
                     {commitUrl ? (
-                        <a href={commitUrl} target="_blank" rel="noopener noreferrer" class="link touch-target">
+                        <Link href={commitUrl} class="link touch-target">
                             {buildSha}
-                            <span class="sr-only">(opens in new tab)</span>
-                        </a>
+                        </Link>
                     ) : (
                         buildSha
                     )}
@@ -131,30 +123,16 @@ const doneIcon = pixelPath([
         </div>
         <a href="/privacy" class="hut">
             <span class="picture" style={`--w: ${hut.width}; --h: ${hut.height}`}>
-                <img data-lit src={hut.src} width={hut.width} height={hut.height} alt="" class="land-sheet pixels" />
+                <LandImage image={hut} />
                 <span class="shutters">
-                    <img
-                        data-lit
-                        src={hutShut.src}
-                        width={hutShut.width}
-                        height={hutShut.height}
-                        alt=""
-                        class="land-sheet pixels"
-                    />
+                    <LandImage image={hutShut} />
                 </span>
             </span>
             <span class="board pixel">Privacy</span>
         </a>
         <a href="#main-content" data-tethered class="tethered">
             <span class="picture" style={`--w: ${balloon.width}; --h: ${balloon.height}`}>
-                <img
-                    data-lit
-                    src={balloon.src}
-                    width={balloon.width}
-                    height={balloon.height}
-                    alt=""
-                    class="land-sheet pixels"
-                />
+                <LandImage image={balloon} />
             </span>
             <span class="sign sign-plain pixel">Back to top</span>
         </a>
@@ -182,13 +160,11 @@ const doneIcon = pixelPath([
         font-size: max(2.25rem, min((100vw - 2 * var(--gutter)) / 7.3, var(--room) / 2));
         letter-spacing: -0.015em;
         line-height: 0.98;
-        text-wrap-style: balance;
     }
 
     /* Below the words, and only as low as the hill leaves it in sight. Where that is no room it sets behind the hill, or
        it stands beside words that leave some there. */
     .sun-ends {
-        --sun: clamp(14 * var(--cell), 4.2vw, 27 * var(--cell));
         --dips: calc(8 * var(--cell));
         --hill: calc(100svh - var(--header) - var(--above) - var(--ridge) + var(--dips) - 0.9 * var(--sun));
         position: absolute;
@@ -351,17 +327,30 @@ const doneIcon = pixelPath([
         }
     }
 
+    .bubble,
+    .tells {
+        background: #fff;
+        color: #1b2140;
+        box-shadow:
+            var(--size) 0 #fff,
+            calc(-1 * var(--size)) 0 #fff;
+    }
+
+    .bubble::after,
+    .tells::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        width: calc(9 * var(--size));
+        background: #fff;
+    }
+
     /* The crew says it, because it is the crew that cheers. */
     .bubble {
         right: max(1rem, 20% - 48 * var(--cell));
         bottom: calc(var(--meadow) + 66 * var(--cell));
         padding: calc(3 * var(--size)) calc(6 * var(--size));
-        background: #fff;
-        color: #1b2140;
         line-height: calc(14 * var(--size));
-        box-shadow:
-            var(--size) 0 #fff,
-            calc(-1 * var(--size)) 0 #fff;
     }
 
     .bubble:empty {
@@ -369,13 +358,8 @@ const doneIcon = pixelPath([
     }
 
     .bubble::after {
-        content: '';
-        position: absolute;
-        top: 100%;
         left: 50%;
-        width: calc(9 * var(--size));
         height: calc(6 * var(--size));
-        background: #fff;
         clip-path: polygon(0 0, 100% 0, 100% 33%, 67% 33%, 67% 67%, 33% 67%, 33% 100%, 0 100%);
     }
 
@@ -390,22 +374,12 @@ const doneIcon = pixelPath([
         width: min-content;
         bottom: calc(var(--meadow) + 56 * var(--cell) + var(--tail));
         padding: calc(2 * var(--size)) calc(6 * var(--size)) calc(3 * var(--size));
-        background: #fff;
-        color: #1b2140;
         line-height: calc(13 * var(--size));
-        box-shadow:
-            var(--size) 0 #fff,
-            calc(-1 * var(--size)) 0 #fff;
     }
 
     .tells::after {
-        content: '';
-        position: absolute;
-        top: 100%;
         right: calc(3 * var(--size));
-        width: calc(9 * var(--size));
         height: var(--tail);
-        background: #fff;
         clip-path: polygon(0 0, 100% 0, 100% 100%, 67% 100%, 67% 67%, 33% 67%, 33% 33%, 0 33%);
     }
 
@@ -477,8 +451,7 @@ const doneIcon = pixelPath([
     }
 
     .guide-link,
-    .hut,
-    .tethered {
+    .hut {
         display: block;
         width: fit-content;
     }
@@ -571,8 +544,12 @@ const doneIcon = pixelPath([
     }
 
     .tethered {
+        position: relative;
+        isolation: isolate;
         display: grid;
         justify-items: center;
+        width: fit-content;
+        padding-bottom: calc(6 * var(--cell));
     }
 
     .tethered .sign {
@@ -580,12 +557,6 @@ const doneIcon = pixelPath([
     }
 
     /* The line that holds it, down to its peg */
-    .tethered {
-        position: relative;
-        isolation: isolate;
-        padding-bottom: calc(6 * var(--cell));
-    }
-
     .tethered::before {
         content: '';
         position: absolute;
@@ -742,10 +713,10 @@ const doneIcon = pixelPath([
 <script>
     import { track } from '../lib/analytics';
     import { contact } from '../lib/data';
-    import { copyText, EMAIL_COPIED } from '../lib/email';
+    import { copyText } from '../lib/email';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { pushedBy } from '../lib/wind';
-    import { hear } from '../lib/world';
+    import { hear, tell } from '../lib/world';
 
     const SHOWN_MS = 2400;
 
@@ -758,12 +729,12 @@ const doneIcon = pixelPath([
     if (button && address && status) {
         let timer: ReturnType<typeof setTimeout>;
 
-        button.addEventListener('click', async () => {
+        button.addEventListener('click', async ({ clientX: x, clientY: y }) => {
             const copied = await copyText(button.dataset.copyEmail ?? '');
 
             if (copied) {
                 track('email_copied');
-                document.dispatchEvent(new Event(EMAIL_COPIED));
+                tell('copied', { x, y });
             } else {
                 getSelection()?.selectAllChildren(address);
             }

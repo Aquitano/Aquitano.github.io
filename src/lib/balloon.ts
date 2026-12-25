@@ -1,30 +1,11 @@
-type Paint = (x: number, y: number, color: string) => void;
-
-type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
+import { bayer, dither, drawRows, toRgb, type Fill, type Paint } from './pixels';
 
 /** The colours of the balloon, from its shaded side to its glint. */
-export const LATEX = ['#8f2a1f', '#c23d1c', '#f0581f', '#ff7f3f', '#ffad70', '#ffe0bf'];
+const LATEX = ['#8f2a1f', '#c23d1c', '#f0581f', '#ff7f3f', '#ffad70', '#ffe0bf'];
 
 const CANOPY = { warm: ['#d9481f', '#ff7a3d', '#ffa368'], pale: ['#b9c4e6', '#e8eeff', '#ffffff'] };
 
-const BAYER = [
-    [0, 8, 2, 10],
-    [12, 4, 14, 6],
-    [3, 11, 1, 9],
-    [15, 7, 13, 5],
-];
-
-/** The dither threshold of a pixel, from 0 to 1. */
-export const bayer = (x: number, y: number) => (BAYER[((y % 4) + 4) % 4][((x % 4) + 4) % 4] + 0.5) / 16;
-
-/** Picks from a ramp of colours, dithering between the two nearest. */
-export const dither = <Color>(ramp: Color[], value: number, x: number, y: number) => {
-    const level = Math.min(0.999, Math.max(0, value)) * (ramp.length - 1);
-
-    return ramp[Math.floor(level) + (level % 1 > bayer(x, y) ? 1 : 0)];
-};
-
-const LATEX_BYTES = LATEX.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+const LATEX_BYTES = LATEX.map(toRgb);
 
 const BELLY = 1.16;
 
@@ -58,7 +39,7 @@ export function envelope(radius: number, from = UPPER_RIGHT) {
 
     if (!ctx) return canvas;
 
-    // The balloon swells by a cell at a time while the page scrolls, so each size has to be drawn within a frame.
+    // A new balloon swells by a cell at a time, so each size has to be drawn within a frame.
     const image = ctx.createImageData(canvas.width, canvas.height);
 
     for (let y = -radius; y <= radius * BELLY; y++) {
@@ -93,12 +74,9 @@ export const CANOPY_RADIUS = 13;
 
 const GORES = 6;
 
-/** The parachute. `open` goes from a folded strip at 0 to the full canopy at 1. */
-export function drawCanopy(paint: Paint, x: number, y: number, open = 1) {
-    const radius = Math.max(1, Math.round(CANOPY_RADIUS * open));
-
-    for (let i = -radius; i <= radius; i++) {
-        const u = i / (radius + 0.5);
+export function drawCanopy(paint: Paint, x: number, y: number) {
+    for (let i = -CANOPY_RADIUS; i <= CANOPY_RADIUS; i++) {
+        const u = i / (CANOPY_RADIUS + 0.5);
         const height = Math.round(Math.sqrt(1 - u * u) * 9);
         const gore = Math.floor(((u + 1) / 2) * GORES);
         const scallop = Math.abs(((((u + 1) / 2) * GORES) % 1) - 0.5) < 0.3 ? 1 : 0;
@@ -121,12 +99,6 @@ export function drawFallenCanopy(paint: Paint, x: number, y: number) {
     }
 }
 
-export function drawLine(paint: Paint, x0: number, y0: number, x1: number, y1: number, color: string) {
-    const steps = Math.max(1, Math.abs(Math.round(x1 - x0)), Math.abs(Math.round(y1 - y0)));
-
-    for (let i = 0; i <= steps; i++) paint(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps, color);
-}
-
 const SPRITE_COLORS = new Map([
     ['w', '#ffffff'],
     ['g', '#aeb9d6'],
@@ -138,20 +110,11 @@ const SPRITE_COLORS = new Map([
     ['y', '#ffd76a'],
     ['r', '#c8452f'],
     ['t', '#2f7d6c'],
-    ['c', '#f0c98a'],
-    ['l', '#c98f4e'],
     ['k', '#8f5f32'],
 ]);
 
-const drawSprite = (paint: Paint, rows: string[], x: number, bottom: number) => {
-    for (const [j, row] of rows.entries()) {
-        for (const [i, key] of row.split('').entries()) {
-            const color = SPRITE_COLORS.get(key);
-
-            if (color) paint(x + i, bottom - rows.length + 1 + j, color);
-        }
-    }
-};
+const drawSprite = (paint: Paint, rows: string[], x: number, bottom: number) =>
+    drawRows(paint, rows, SPRITE_COLORS, x, bottom - rows.length + 1);
 
 export const PROBE_HEIGHT = 6;
 
@@ -164,6 +127,7 @@ export const drawProbe = (paint: Paint, x: number, bottom: number) =>
         Math.round(bottom),
     );
 
+/** The antenna is the last of them. Balloon.astro has its place and that of the crew as well. */
 const LAUNCH_CREW = [
     { x: -15, aside: -15, rows: ['.hh.', '.ss.', 'bbbb', 'bbbs', 'sbb.', '.dd.', '.dd.', '.d.d'] },
     { x: -23, aside: -23, rows: ['s..s', 'shhs', 'sssr', '.rr.', '.rr.', '.gg.', '.gg.', '.g.g'] },

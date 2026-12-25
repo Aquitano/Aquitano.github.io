@@ -1,7 +1,7 @@
 type Palette = Record<string, string>;
 
 /** Turns rows of characters into an SVG of square pixels. Characters without a colour in the palette stay empty. */
-export function pixelSvg(rows: string[], palette: Palette) {
+function pixelSvg(rows: string[], palette: Palette) {
     const pixels = rows.flatMap((row, y) =>
         row.split('').map((key, x) => (palette[key] ? `<path fill="${palette[key]}" d="M${x} ${y}h1v1h-1z"/>` : '')),
     );

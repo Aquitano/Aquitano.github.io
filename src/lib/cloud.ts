@@ -11,12 +11,12 @@ const DENSE = 56;
 const DENSE_BELOW = 44;
 
 /** Where the cloud has risen to and where it ends, in CSS pixels from the top of the screen. */
-export const cloudEdges = (cell: number) =>
-    cloud ? { top: boxOf(cloud).y - DENSE * cell, bottom: bottomOf(cloud) + DENSE_BELOW * cell } : undefined;
+export const cloudEdges = () =>
+    cloud ? { top: boxOf(cloud).y - DENSE * view.cell, bottom: bottomOf(cloud) + DENSE_BELOW * view.cell } : undefined;
 
 /** Whether the cloud fills the screen, so that nothing behind it has to be drawn. */
-export const hidesSky = (cell: number) => {
-    const edges = cloudEdges(cell);
+export const hidesSky = () => {
+    const edges = cloudEdges();
 
     return edges !== undefined && edges.top <= 0 && edges.bottom >= view.height;
 };

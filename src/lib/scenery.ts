@@ -1,7 +1,6 @@
-import { bayer } from './balloon';
-import { gsap, prefersReducedMotion } from './gsap';
-
-type Point = { x: number; y: number };
+import { clamp01, gsap, prefersReducedMotion } from './gsap';
+import { bayer, chanceOf, drawRows, paintOn } from './pixels';
+import type { Point } from './world';
 
 /** The drawings behind the projects, in cells. */
 const SIZE = { width: 640, height: 320 };
@@ -30,12 +29,7 @@ type Scene = {
     create: (stage: Stage) => Player;
 };
 
-const { clamp, interpolate, random } = gsap.utils;
-
-const clamp01 = clamp(0, 1);
-
-/** A number from 0 to 1 that always belongs to the same thing. */
-const chanceOf = (i: number, salt = 0) => Math.abs((Math.sin(i * 12.9898 + salt * 78.233) * 43758.5453) % 1);
+const { interpolate, random } = gsap.utils;
 
 /** The colours in a part of a drawing, each as one number. Outside of it there is none. */
 const colorsIn = (drawing: HTMLImageElement, left: number, top: number, width: number, height: number) => {
@@ -60,8 +54,8 @@ const LAMPS = [0x4fd1c5, 0xffb84d, 0xffd76a];
 
 const hexOf = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
 
-/** Where the houses in front begin, and how far from a window somebody can click. */
-const STREET = { from: 246 };
+/** The row in which the houses in front begin. */
+const STREET = 246;
 
 type Pane = Point & {
     color: number;
@@ -72,12 +66,12 @@ type Pane = Point & {
 /** The windows of the houses in front, which are the only things in the drawing that have these colours. */
 const panesIn = (drawing: HTMLImageElement): Pane[] => {
     const { width, height } = SIZE;
-    const colorAt = colorsIn(drawing, 0, STREET.from, width, height - STREET.from);
+    const colorAt = colorsIn(drawing, 0, STREET, width, height - STREET);
     const colors = new Set<number | undefined>([DARK, ...LAMPS]);
     const isPane = (x: number, y: number) => colors.has(colorAt(x, y));
     const panes: Pane[] = [];
 
-    for (let y = STREET.from; y <= height - PANE.height; y++) {
+    for (let y = STREET; y <= height - PANE.height; y++) {
         for (let x = 0; x <= width - PANE.width; x++) {
             const isCorner = isPane(x, y) && !isPane(x - 1, y) && !isPane(x, y - 1);
 
@@ -99,7 +93,7 @@ const DANCE = { lasts: 2.4, perSecond: 12 };
 
 /** A click turns the lamp in a window on or off, and the whole street plays along with the music. */
 const city: Scene = {
-    answers: ({ y }) => y >= STREET.from,
+    answers: ({ y }) => y >= STREET,
     create: ({ ctx, drawing, calm }) => {
         const panes = panesIn(drawing);
         const changed = new Map<Pane, { color: number; isHome: boolean }>();
@@ -221,16 +215,7 @@ const blocks: Scene = {
         const drawCoin = ({ x, y }: Point, turn: number) => {
             const rows = COIN_TURNS[Math.floor(turn) % COIN_TURNS.length];
 
-            for (const [j, row] of rows.entries()) {
-                for (const [i, key] of Array.from(row).entries()) {
-                    const color = COIN_COLORS.get(key);
-
-                    if (!color) continue;
-
-                    ctx.fillStyle = color;
-                    ctx.fillRect(Math.round(x - row.length / 2) + i, Math.round(y - rows.length / 2) + j, 1, 1);
-                }
-            }
+            drawRows(paintOn(ctx), rows, COIN_COLORS, x - rows[0].length / 2, y - rows.length / 2);
         };
 
         return {

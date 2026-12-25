@@ -1,6 +1,6 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
+import { gsap, prefersReducedMotion } from './gsap';
 import { stopAt, stopsOnPage } from './stops';
 import { readView, view } from './view';
 
@@ -27,16 +27,14 @@ export const jumpUnderWay = () => (lenis?.isScrolling === 'smooth' ? jumps.get(l
 const neverReached = new Set<HTMLElement>();
 
 /**
- * Starts Lenis and drives it from the GSAP ticker so smooth scroll and
- * ScrollTrigger share one rAF loop. Skipped entirely under reduced motion,
- * which leaves native scrolling in place.
+ * Starts Lenis and drives it from the GSAP ticker, so that everything on the page shares one rAF loop. Skipped entirely
+ * under reduced motion, which leaves native scrolling in place.
  */
 export function initSmoothScroll() {
-    if (lenis || prefersReducedMotion()) return;
+    if (prefersReducedMotion()) return;
 
     const instance = new Lenis({ autoRaf: false, lerp: FOLLOWS });
 
-    instance.on('scroll', () => ScrollTrigger.update());
     instance.on('virtual-scroll', ({ deltaY }) => deltaY && leaveJump());
 
     // Lenis derives its delta from this clock, so it needs real wall-clock time.
@@ -60,7 +58,8 @@ export function initSmoothScroll() {
     window.addEventListener('popstate', focusRestored);
 }
 
-const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
+/** The keys that a browser scrolls for. */
+export const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
 
 /** The browser scrolls for these keys, and a glide that is still under way would pull the page back from there. */
 function letKeysScroll({ key, defaultPrevented }: KeyboardEvent) {
@@ -125,7 +124,7 @@ function followAnchor(e: MouseEvent) {
 }
 
 /** Tab goes on from there, without another scroll. */
-function focusOn(target: HTMLElement) {
+export function focusOn(target: HTMLElement) {
     if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
     target.focus({ preventScroll: true });
 }
@@ -177,33 +176,28 @@ export function targetScrollY() {
     return jumpUnderWay()?.top ?? lenis.targetScroll;
 }
 
-/**
- * Scrolls via Lenis when it is running, otherwise falls back to the native API
- * so reduced-motion and no-JS paths behave as before.
- */
-export function scrollToTarget(target: number | HTMLElement, { immediate = false } = {}) {
-    if (lenis) {
-        const userData = {};
+function glideTo(
+    instance: Lenis,
+    top: number,
+    { immediate = false, place }: { immediate?: boolean; place?: HTMLElement } = {},
+) {
+    const userData = {};
+    const destination = clamp(0, instance.limit, top);
+    const duration = jumpSeconds(Math.abs(destination - window.scrollY));
+    jumps.set(userData, { top: destination, place });
+    instance.scrollTo(destination, { immediate, duration, easing: jumpEase, userData });
+}
 
-        const top =
-            target instanceof HTMLElement
-                ? target.getBoundingClientRect().top +
-                  window.scrollY -
-                  (parseFloat(getComputedStyle(target).scrollMarginTop) || 0)
-                : target;
-
-        const destination = clamp(0, lenis.limit, top);
-        const duration = jumpSeconds(Math.abs(destination - window.scrollY));
-        jumps.set(userData, { top: destination, place: target instanceof HTMLElement ? target : undefined });
-        lenis.scrollTo(destination, { immediate, duration, easing: jumpEase, userData });
+/** Without Lenis, as under reduced motion, the browser goes there at once. */
+export function scrollToTarget(place: HTMLElement, { immediate = false } = {}) {
+    if (!lenis) {
+        place.scrollIntoView({ behavior: immediate ? 'instant' : 'auto' });
 
         return;
     }
 
-    const behavior: ScrollBehavior = immediate ? 'instant' : 'auto';
-
-    if (target instanceof HTMLElement) target.scrollIntoView({ behavior });
-    else window.scrollTo({ top: Math.max(0, target), behavior });
+    const margin = parseFloat(getComputedStyle(place).scrollMarginTop) || 0;
+    glideTo(lenis, place.getBoundingClientRect().top + window.scrollY - margin, { immediate, place });
 }
 
 /** Scrolls just as far as it takes until all of something can be seen, with its scroll margins around it. */
@@ -220,7 +214,7 @@ export function bringIntoView(element: HTMLElement) {
     const below = bottom + (parseFloat(scrollMarginBottom) || 0) - window.innerHeight;
     const by = above < 0 ? above : Math.max(0, Math.min(above, below));
 
-    if (by) scrollToTarget(window.scrollY + by);
+    if (by) glideTo(lenis, window.scrollY + by);
 }
 
 export const pauseScroll = () => lenis?.stop();

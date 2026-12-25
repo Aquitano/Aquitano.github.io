@@ -1,12 +1,11 @@
 import { SplitText } from 'gsap/SplitText';
 import { sendAnswer } from './answers';
 import { gsap, prefersReducedMotion } from './gsap';
-import { cellNow } from './layout';
 import { drawThing } from './things';
+import { view } from './view';
+import type { Point } from './world';
 
 gsap.registerPlugin(SplitText);
-
-type Point = { x: number; y: number };
 
 /** What the letters of a heading do. `calm` is for visitors who have asked for less motion: nothing leaves its place. */
 type Play = (letters: HTMLElement[], heading: HTMLElement, calm: boolean) => gsap.core.Timeline;
@@ -47,7 +46,7 @@ const inkOf = (element: HTMLElement, letter = element.textContent.trim()) => {
  */
 const leap = (element: HTMLElement, from: Point, to: Point, high: number, duration: number) => {
     const flown = { share: 0 };
-    const inCells = snap(cellNow());
+    const inCells = snap(view.cell);
     const peak = Math.min(from.y, to.y) - high;
     const climbs = Math.sqrt(from.y - peak);
     const turns = climbs / (climbs + Math.sqrt(to.y - peak));
@@ -118,7 +117,7 @@ const TOSS = { each: 0.11, flies: 1, high: 9, pixel: 2 };
 
 /** "Projects": its letters throw one thing for each project onto the pile of cards below, all across it. */
 const toss: Play = (letters, heading, calm) => {
-    const cell = cellNow();
+    const { cell } = view;
     const pixel = pixelOf(heading);
     const { left, top, bottom } = heading.getBoundingClientRect();
     const width = heading.parentElement?.clientWidth ?? 0;

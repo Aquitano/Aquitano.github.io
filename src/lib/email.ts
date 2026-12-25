@@ -1,6 +1,3 @@
-/** Fired on the document once the address is on the visitor's clipboard. */
-export const EMAIL_COPIED = 'emailcopied';
-
 /** Puts a text on the clipboard. Browsers only offer the clipboard itself to pages with a certificate. */
 export async function copyText(text: string) {
     try {

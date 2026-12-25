@@ -1,22 +1,18 @@
 export const site = {
     name: 'Thomas Breindl',
     role: 'Software engineer',
-    status: 'CS student',
-    location: 'Passau, Germany',
     email: 'contact@thomasbreindl.me',
     url: 'https://thomasbreindl.me',
 };
 
 export const socials = [
-    { label: 'GitHub', handle: '@Aquitano', href: 'https://github.com/Aquitano' },
+    { label: 'GitHub', href: 'https://github.com/Aquitano' },
     {
         label: 'LinkedIn',
-        handle: 'thomas-breindl',
         href: 'https://www.linkedin.com/in/thomas-breindl/',
     },
     {
         label: 'X',
-        handle: '@breindlthomas',
         href: 'https://x.com/breindlthomas',
     },
 ];

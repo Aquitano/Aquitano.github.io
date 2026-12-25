@@ -1,9 +1,7 @@
-import { bayer } from './balloon';
-import { gsap } from './gsap';
+import { clamp01, gsap } from './gsap';
 import { isBehindLetter } from './letters';
+import { bayer, paintOn, type Paint } from './pixels';
 import type { Point } from './world';
-
-type Paint = (x: number, y: number, color: string) => void;
 
 type Print = (image: HTMLCanvasElement, x: number, y: number) => void;
 
@@ -18,10 +16,6 @@ type Effect = {
 const AIR = 'rgb(255 255 255 / 0.8)';
 
 const PUFF = { seconds: 0.6, curls: 4, wide: 1.05 };
-
-const { clamp } = gsap.utils;
-
-const clamp01 = clamp(0, 1);
 
 const settles = gsap.parseEase('power3.out');
 
@@ -216,17 +210,25 @@ const RAINBOW = {
 const RAINBOW_LASTS = RAINBOW.grows + RAINBOW.stays + RAINBOW.goes * 3;
 
 /** The upper half of a ring from its left end on, whose feet dissolve, behind the letters that hang there right now. */
-const dotsOf = (middle: Point, radius: number) =>
-    Array.from({ length: (radius * 2 + 1) * radius }, (_, i) => {
-        const [x, y] = [i % (radius * 2 + 1), Math.floor(i / (radius * 2 + 1))];
-        const band = Math.floor((radius - Math.hypot(x - radius, radius - y)) / RAINBOW.wide);
+const dotsOf = (middle: Point, radius: number) => {
+    const dots: (Point & { color: string; along: number })[] = [];
 
-        return { x, y, color: RAINBOW.colors[band], along: Math.atan2(radius - y, radius - x) / Math.PI };
-    })
-        .filter(({ x, y, color, along }) => color && bayer(x, y) < RAINBOW.thick[0] * Math.sin(along * Math.PI) * 3)
-        .filter(({ x, y }) => bayer(x, y) < RAINBOW.thick[0])
-        .filter(({ x, y }) => !isBehindLetter(middle.x - radius + x, middle.y - radius + y))
-        .toSorted((a, b) => a.along - b.along);
+    for (let y = 0; y < radius; y++) {
+        for (let x = 0; x <= radius * 2; x++) {
+            const band = Math.floor((radius - Math.hypot(x - radius, radius - y)) / RAINBOW.wide);
+
+            if (band < 0 || band >= RAINBOW.colors.length || bayer(x, y) >= RAINBOW.thick[0]) continue;
+
+            const along = Math.atan2(radius - y, radius - x) / Math.PI;
+            const isSolid = bayer(x, y) < RAINBOW.thick[0] * Math.sin(along * Math.PI) * 3;
+
+            if (isSolid && !isBehindLetter(middle.x - radius + x, middle.y - radius + y))
+                dots.push({ x, y, color: RAINBOW.colors[band], along });
+        }
+    }
+
+    return dots.toSorted((a, b) => a.along - b.along);
+};
 
 const drawRainbow = (middle: Point, radius: number, grows: boolean): Effect['draw'] => {
     const dots = dotsOf(middle, radius);
@@ -235,24 +237,20 @@ const drawRainbow = (middle: Point, radius: number, grows: boolean): Effect['dra
     let drawn = 0;
     let gone = 0;
 
-    const add = ({ x, y, color }: (typeof dots)[number]) => {
-        if (!ctx) return;
-
-        ctx.fillStyle = color;
-        ctx.fillRect(x, y, 1, 1);
-    };
+    const paint = paintOn(ctx);
 
     return (_, age, print) => {
         const share = grows ? age / RAINBOW.grows : 1;
         const step = Math.min(3, Math.max(0, Math.ceil((age - RAINBOW.grows - RAINBOW.stays) / RAINBOW.goes)));
 
-        for (; drawn < dots.length && dots[drawn].along <= share; drawn++) add(dots[drawn]);
+        for (; drawn < dots.length && dots[drawn].along <= share; drawn++)
+            paint(dots[drawn].x, dots[drawn].y, dots[drawn].color);
 
         if (step !== gone) {
             gone = step;
             ctx?.clearRect(0, 0, canvas.width, canvas.height);
 
-            for (const dot of dots) if (bayer(dot.x, dot.y) < RAINBOW.thick[step]) add(dot);
+            for (const { x, y, color } of dots) if (bayer(x, y) < RAINBOW.thick[step]) paint(x, y, color);
         }
 
         print(canvas, middle.x - radius, middle.y - radius);

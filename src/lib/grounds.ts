@@ -1,9 +1,7 @@
-import { bayer } from './balloon';
 import { gsap, prefersReducedMotion } from './gsap';
+import { bayer, pixelsOf, type Paint } from './pixels';
 import { isWater, sheetOver } from './town';
 import type { Point } from './world';
-
-type Paint = (x: number, y: number, color: string) => void;
 
 /** Something that happens on a drawing for some seconds. */
 type Scene = { began: number; lasts: number; draw: (paint: Paint, age: number) => void };
@@ -136,9 +134,7 @@ export const placeOf = (image: HTMLImageElement, { x, y }: Point): Point => {
 export async function createGround(image: HTMLImageElement) {
     await image.decode();
     const { naturalWidth: width, naturalHeight: height } = image;
-    const copy = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
-    copy?.drawImage(image, 0, 0);
-    const data = copy?.getImageData(0, 0, width, height).data;
+    const data = pixelsOf(image)?.data;
     const meadow = sheetOver(image);
     const { canvas: stage, play } = createStage(image);
     let flowers: Point[] = [];

@@ -1,4 +1,6 @@
 ---
+import Link from './Link.astro';
+
 const output = [
     'cloned 12 files into /tmp/aqt-restore-drill.p733mX/restore',
     '==> diffing the restored tree against the original',
@@ -14,15 +16,8 @@ const output = [
         <a class="link touch-target" href="/evidence/aqt-restore-2026-11-01.txt">
             Archived excerpt
         </a>
-        <a
-            class="link touch-target"
-            href="https://github.com/Aquitano/aqt-sync/actions/runs/41282154931"
-            target="_blank"
-            rel="noopener noreferrer"
-        >
-            Original CI run
-            <span class="sr-only">(opens in new tab)</span>
-        </a>
+        <Link class="link touch-target" href="https://github.com/Aquitano/aqt-sync/actions/runs/41282154931">Original CI
+            run</Link>
     </figcaption>
 </figure>
 

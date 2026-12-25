@@ -1,8 +1,8 @@
-import { chartOf, INK, type Act } from './acts';
+import { chartOf, INK, tileOf, type Act } from './acts';
+import { clamp01, gsap } from './gsap';
 import type { Art, Pixel } from './picture';
-import { gsap } from './gsap';
-
-type Place = { x: number; y: number };
+import { chanceOf } from './pixels';
+import type { Point } from './world';
 
 /**
  * What a visitor can do with a picture. It is a function of the time in seconds, and whatever happens, the picture ends
@@ -10,7 +10,7 @@ type Place = { x: number; y: number };
  */
 export type Operation = {
     /** Starts it, at a place in the picture's own pixels if somebody has pointed at one. */
-    press: (now: number, at?: Place) => void;
+    press: (now: number, at?: Point) => void;
     /** What the picture draws for one of its pixels, like an `Act`. */
     show: (pixel: Pixel, now: number) => Pixel[];
     isBusy: (now: number) => boolean;
@@ -23,24 +23,14 @@ type Operate = (art: Art, calm: boolean) => Operation;
 
 const { clamp, interpolate } = gsap.utils;
 
-const clamp01 = clamp(0, 1);
-
 const smooth = gsap.parseEase('power2.inOut');
-
-/** A number from 0 to 1 that always belongs to the same pixel. */
-const chanceOf = ({ x, y }: Place) => Math.abs((Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1);
-
-/** The logo is six tiles wide and six tall, and a tile takes nine pixels with the gap beside it. */
-const TILE = 9;
 
 /** How long the tiles stay away after the last hit, how one after the other comes back, and the look at all of them after that. */
 const RESTORE = { waits: 0.8, each: 0.08, flies: 0.4, compares: 0.6, lost: 5 };
 
 /** Tiles that somebody has knocked out come back to exactly where they were, and then every tile is compared. */
 const restore: Operate = (art, calm) => {
-    const tileOf = ({ x, y }: Place) => Math.floor(y / TILE) * 6 + Math.floor((x + art.width / 2) / TILE);
-
-    const tiles = [...new Set(art.pixels.map(tileOf))];
+    const tiles = [...new Set(art.pixels.map((pixel) => tileOf(art.width, pixel)))];
     const gone = new Map<number, { left: number; back: number }>();
     let whole = -Infinity;
 
@@ -52,7 +42,7 @@ const restore: Operate = (art, calm) => {
             const there = tiles.filter((tile) => isIn(tile, now));
 
             const hit = at
-                ? there.filter((tile) => tile === tileOf(at))
+                ? there.filter((tile) => tile === tileOf(art.width, at))
                 : gsap.utils.shuffle([...there]).slice(0, RESTORE.lost);
 
             if (!hit.length) return;
@@ -70,7 +60,7 @@ const restore: Operate = (art, calm) => {
         },
         isBusy: (now) => now < whole + RESTORE.compares,
         show: (pixel, now) => {
-            const tile = tileOf(pixel);
+            const tile = tileOf(art.width, pixel);
             const times = gone.get(tile);
             const compared = ((now - whole) / RESTORE.compares) * 1.15 - tile / 36;
 
@@ -82,7 +72,7 @@ const restore: Operate = (art, calm) => {
 
             if (calm) return back > 0 ? [pixel] : [];
 
-            const side = chanceOf({ x: tile, y: times.left % 7 }) - 0.5;
+            const side = chanceOf(tile, times.left % 7) - 0.5;
 
             if (back > 0) {
                 const away = (1 - back) ** 2;
@@ -173,7 +163,7 @@ const FIZZ = { shakes: 0.7, lasts: 2.4, drops: 90, colors: ['rgb(255 226 122)', 
 /** What has come out of the can so many seconds after somebody took it. */
 const spray = (age: number) =>
     Array.from({ length: FIZZ.drops }, (_, i): Pixel[] => {
-        const chance = chanceOf({ x: i, y: 7 });
+        const chance = chanceOf(i, 7);
         const flown = age - FIZZ.shakes - (i / FIZZ.drops) * 0.7;
 
         if (flown <= 0 || flown > 0.9) return [];
@@ -181,7 +171,7 @@ const spray = (age: number) =>
         return [
             {
                 x: Math.round((chance - 0.5) * 50 * flown),
-                y: Math.round(2 - (52 + chanceOf({ x: 3, y: i }) * 34) * flown + 88 * flown ** 2),
+                y: Math.round(2 - (52 + chanceOf(3, i) * 34) * flown + 88 * flown ** 2),
                 color: FIZZ.colors[i % FIZZ.colors.length],
             },
         ];

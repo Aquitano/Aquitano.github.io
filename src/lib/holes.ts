@@ -1,9 +1,9 @@
-import { dither, drawLine, drawProbe, envelope, envelopeDrop, PROBE_HEIGHT } from './balloon';
+import { drawProbe, envelope, envelopeDrop, PROBE_HEIGHT } from './balloon';
 import { gsap, prefersReducedMotion } from './gsap';
-import { cellNow } from './layout';
 import { drawAboard } from './passenger';
-
-type Point = { x: number; y: number };
+import { dither, drawLine, paintOn } from './pixels';
+import { view } from './view';
+import type { Point } from './world';
 
 /** The radius in cells that a hole has after so many clicks at the same place, and the seconds it stays that wide. */
 const DUG = [
@@ -53,11 +53,7 @@ type Hole = Point & {
 let holes: Hole[] = [];
 
 const drawBalloon = (ctx: CanvasRenderingContext2D, share: number) => {
-    const paint = (x: number, y: number, color: string) => {
-        ctx.fillStyle = color;
-        ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
-    };
-
+    const paint = paintOn(ctx);
     const { radius, rope } = BALLOON;
     const hangs = envelopeDrop(radius) + rope;
     const way = MOST.side + radius + hangs + PROBE_HEIGHT;
@@ -70,19 +66,12 @@ const drawBalloon = (ctx: CanvasRenderingContext2D, share: number) => {
     drawAboard(paint, { x, y: y - radius + 1 });
 };
 
-const dot = (ctx: CanvasRenderingContext2D | null, x: number, y: number, color: string) => {
-    if (!ctx) return;
-
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, 1, 1);
-};
-
 /** The sky in a hole of this radius, and on its own the edge of the cloud, which is in front of everything in the hole. */
 const printHole = (heads: Head[], radius: number) => {
     const { side } = MOST;
     const middle = (side - 1) / 2;
     const [sky, rim] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: side, height: side }));
-    const [skyCtx, rimCtx] = [sky.getContext('2d'), rim.getContext('2d')];
+    const [paintSky, paintRim] = [sky, rim].map((canvas) => paintOn(canvas.getContext('2d')));
     const around = heads.map(({ x, y, radius: own }) => ({ x: x * radius, y: y * radius, radius: own * radius }));
 
     for (let y = 0; y < side; y++) {
@@ -98,10 +87,10 @@ const printHole = (heads: Head[], radius: number) => {
             if (inside <= 0) continue;
 
             const isAbove = from.y < radius * 0.25;
-            dot(skyCtx, x, y, dither(SKY, 0.45 + (from.y / side) * 0.9, x, y));
+            paintSky(x, y, dither(SKY, 0.45 + (from.y / side) * 0.9, x, y));
 
-            if (inside < 1.7) dot(rimCtx, x, y, isAbove ? RIM.below : RIM.lit);
-            else if (inside < 3.2 && isAbove) dot(rimCtx, x, y, RIM.deeper);
+            if (inside < 1.7) paintRim(x, y, isAbove ? RIM.below : RIM.lit);
+            else if (inside < 3.2 && isAbove) paintRim(x, y, RIM.deeper);
         }
     }
 
@@ -156,7 +145,7 @@ const update = (now: number) => {
 
 /** Takes some of the cloud away that the page is written on. Whoever goes on at the same place gets through to the sky. */
 export function dig(cloud: HTMLElement, at: Point) {
-    const cell = cellNow();
+    const { cell } = view;
     const { left, top } = cloud.getBoundingClientRect();
     const place = { x: Math.round((at.x - left) / cell), y: Math.round((at.y - top) / cell) };
     const now = gsap.ticker.time;

@@ -127,15 +127,6 @@ const floats = Astro.url.pathname === '/';
             track('seasonal_effects_toggled', { season, enabled: on });
         });
 
-        // The pill leaves with the launch sign, which sinks or, with reduced motion, scrolls up. So it never covers text.
-        const sign = document.querySelector('[data-cue-sign]');
-
-        if (sign) {
-            new IntersectionObserver(([entry]) => toggle.classList.toggle('is-away', !entry.isIntersecting), {
-                rootMargin: '-90% 0px -5% 0px',
-            }).observe(sign);
-        }
-
         // Waits out the hero intro so the pill arrives after the page has settled. A surprise waits for its reveal,
         // unless the visitor switched it off before and it never plays.
         if (!config.surprise || !onAtLoad) show(1600);

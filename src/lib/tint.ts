@@ -1,12 +1,5 @@
+import { toRgb, type Rgb } from './pixels';
 import { DUSK, RAMP } from './sky';
-
-export type Rgb = [number, number, number];
-
-export const toRgb = (hex: string): Rgb => [
-    parseInt(hex.slice(1, 3), 16),
-    parseInt(hex.slice(3, 5), 16),
-    parseInt(hex.slice(5, 7), 16),
-];
 
 /** Each step of the light pulls the drawing's own colours towards the sky's, by how bright they are. */
 export const TINTS = {

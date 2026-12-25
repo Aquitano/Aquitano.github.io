@@ -1,9 +1,6 @@
 import { SplitText } from 'gsap/SplitText';
-import { gsap, prefersReducedMotion } from './gsap';
+import { gsap } from './gsap';
 import { letBreak } from './loose';
-
-/** Fired on the document when everything on the screen comes down. */
-export const WRECKED = 'wrecked';
 
 const TYPED = 'break';
 
@@ -26,7 +23,7 @@ const seen = (selector: string) =>
 let wreck: gsap.core.Timeline | undefined;
 
 /** Everything on the screen falls onto a heap at its lower edge and climbs back to where it was. */
-const letAllBreak = () => {
+const letAllBreak = (onBreak: () => void) => {
     if (wreck?.isActive()) return;
 
     // The heading above may be pressing one of the names down, and what is split comes back as it was.
@@ -36,7 +33,7 @@ const letAllBreak = () => {
     const falls = parts.map((part) => window.innerHeight - part.getBoundingClientRect().bottom);
 
     letBreak();
-    document.dispatchEvent(new Event(WRECKED));
+    onBreak();
 
     wreck = gsap
         .timeline({
@@ -61,7 +58,8 @@ const letAllBreak = () => {
         );
 };
 
-if (!prefersReducedMotion()) {
+/** Whoever types the last word of the tagline gets what it says. */
+export function letWordBreakAll(onBreak: () => void) {
     let typed = '';
 
     // Before the shortcuts hear of it, because the last letter of the word is one of them.
@@ -75,7 +73,7 @@ if (!prefersReducedMotion()) {
             if (typed !== TYPED) return;
 
             e.stopImmediatePropagation();
-            letAllBreak();
+            letAllBreak(onBreak);
         },
         { capture: true },
     );

@@ -1,11 +1,9 @@
 import { dig } from './holes';
-import { cellNow } from './layout';
+import { isInside } from './places';
+import type { Fill, Paint } from './pixels';
 import { touchScenery } from './scenery';
 import { view } from './view';
-
-type Paint = (x: number, y: number, color: string) => void;
-
-type Fill = (x: number, y: number, width: number, height: number, color: string) => void;
+import type { Point } from './world';
 
 /** What flies up where somebody has touched the page, in cells and seconds. */
 type Answer = {
@@ -147,21 +145,19 @@ export const sendAnswer = (name: AnswerName, x: number, y: number) => {
         };
     });
 
-    const cell = cellNow();
+    const { cell } = view;
     flying = [...flying.slice(-5), { answer, bits, at: now(), x: x / cell, y: y / cell, scrolled: view.y }];
 };
 
 /** Several clicks on a text select it. */
-const isOnText = (target: Element, { x, y }: { x: number; y: number }) =>
+const isOnText = (target: Element, { x, y }: Point) =>
     [...target.childNodes].some((node) => {
         if (!(node instanceof Text)) return false;
 
         const range = document.createRange();
         range.selectNodeContents(node);
 
-        return [...range.getClientRects()].some(
-            ({ left, right, top, bottom }) => x > left && x < right && y > top && y < bottom,
-        );
+        return [...range.getClientRects()].some((box) => isInside(box, x, y));
     });
 
 /** Small things that fly up wherever somebody touches the page. */

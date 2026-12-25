@@ -26,8 +26,6 @@
     initial-value: 0px;
 }
 
-@custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
-
 :root {
     /* The sky's ramp, darkest to lightest, is in src/lib/sky.ts. These are the stops the page itself needs. */
     --bg: #03040f;
@@ -69,6 +67,9 @@
 
     --header: 4rem;
 
+    /* The radius of the sun, for whatever leaves room for it. DISK in src/lib/sun.ts is the same. */
+    --sun: clamp(14 * var(--cell), 4.2vw, 27 * var(--cell));
+
     /* What every page keeps free on both sides */
     --gutter: calc(24 * var(--dot));
 
@@ -76,7 +77,6 @@
     --axis: 50%;
 
     --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
-    --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 /* Windows draws many laptops at these two sizes. */
@@ -127,14 +127,10 @@
     --color-line: var(--line);
     --color-panel: var(--panel);
     --color-deep: var(--deep);
-    --color-accent: var(--accent);
 
     --font-sans: 'B612', system-ui, sans-serif;
     --font-mono: 'B612 Mono', ui-monospace, monospace;
     --font-pixel: 'Jersey 10', 'B612', system-ui, sans-serif;
-
-    --ease-out-strong: var(--ease-out-strong);
-    --ease-in-out-strong: var(--ease-in-out-strong);
 }
 
 /* B612 was drawn for aircraft cockpit screens. These are Fontsource's latin files, unchanged. */
@@ -625,14 +621,6 @@ html:not([data-sky]) body:not(:has([data-hero])) {
             transition: opacity 200ms linear;
             transform: none;
         }
-    }
-
-    .pressable {
-        transition: transform 140ms var(--ease-out-strong);
-    }
-
-    .pressable:active {
-        transform: scale(0.97);
     }
 }
 

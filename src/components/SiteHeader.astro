@@ -1,5 +1,6 @@
 ---
-import { bayer } from '../lib/balloon';
+import Link from './Link.astro';
+import { bayer } from '../lib/pixels';
 import { site, socials } from '../lib/data';
 import { pixelPath } from '../lib/pixelPath';
 
@@ -88,13 +89,12 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         {/* There is room for one more short link here. */}
         <div data-header-links class="group links">
             {profiles.map(({ label, href, icon }) => (
-                <a href={href} target="_blank" rel="me noopener noreferrer" class="profile link touch-target">
+                <Link href={href} rel="me noopener noreferrer" class="profile link touch-target">
                     <svg viewBox="0 0 14 14" class="mark" aria-hidden="true">
                         <path d={icon} />
                     </svg>
                     <span class="profile-name">{label}</span>
-                    <span class="sr-only">(opens in new tab)</span>
-                </a>
+                </Link>
             ))}
             {onHome && (
                 <button type="button" popovertarget="menu" class="touch-target cursor-pointer">
@@ -313,7 +313,6 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 <script>
     import { cloudEdges, fogTop } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { cellNow } from '../lib/layout';
     import { bottomOf, boxOf, maxScroll } from '../lib/places';
     import { sunlight } from '../lib/sun';
     import { view } from '../lib/view';
@@ -335,11 +334,10 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
     if (header && isHome) {
         const still = prefersReducedMotion();
-        let cell = cellNow();
-        window.addEventListener('resize', () => (cell = cellNow()));
 
         gsap.ticker.add(() => {
-            const edges = cloudEdges(cell);
+            const { cell } = view;
+            const edges = cloudEdges();
             const { height } = boxOf(header);
             const isAbove = edges === undefined || edges.bottom + BUMPS * cell <= height * 0.6;
             const isNight = sunlight().night > DARK;
@@ -351,9 +349,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
             const isCovered = isInside || (still && view.y >= 24);
 
-            if (header.hasAttribute('data-on-cloud') !== isOnCloud) header.toggleAttribute('data-on-cloud', isOnCloud);
-
-            if (header.hasAttribute('data-covered') !== isCovered) header.toggleAttribute('data-covered', isCovered);
+            header.toggleAttribute('data-on-cloud', isOnCloud);
+            header.toggleAttribute('data-covered', isCovered);
         });
     } else if (header) {
         const cover = () => header.toggleAttribute('data-covered', window.scrollY >= 24);
@@ -369,9 +366,10 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     if (header && name && greeting) {
         // The greeting says it first. This one comes in with the cloud that has covered it.
         gsap.ticker.add(() => {
-            const waits = !header.hasAttribute('data-on-cloud') && view.y < view.height && bottomOf(greeting) > 0;
-
-            if (name.hasAttribute('data-waits') !== waits) name.toggleAttribute('data-waits', waits);
+            name.toggleAttribute(
+                'data-waits',
+                !header.hasAttribute('data-on-cloud') && view.y < view.height && bottomOf(greeting) > 0,
+            );
         });
     }
 
@@ -381,10 +379,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
     // An unmatched id clears every link.
     const setActive = (id: string) => {
-        for (const [linkId, link] of byId) {
-            if (linkId === id) link.setAttribute('aria-current', 'true');
-            else link.removeAttribute('aria-current');
-        }
+        for (const [linkId, link] of byId) link.ariaCurrent = linkId === id ? 'true' : null;
     };
 
     if (location.pathname === '/') {

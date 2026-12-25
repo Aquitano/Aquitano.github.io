@@ -1,8 +1,6 @@
-import { gsap } from './gsap';
-
-type Paint = (x: number, y: number, color: string) => void;
-
-type Point = { x: number; y: number };
+import { clamp01, gsap } from './gsap';
+import { drawRows, type Paint } from './pixels';
+import type { Point } from './world';
 
 /** The two ridges of the cathedral's roof in src/assets/land/land-town.png, in pixels of that drawing. */
 const ON_THE_ROOF: Point[] = [
@@ -95,19 +93,11 @@ const topsOf = (heading: HTMLElement) => {
     return tops;
 };
 
-const { clamp, interpolate } = gsap.utils;
+const { interpolate } = gsap.utils;
 
 const smooth = gsap.parseEase('sine.inOut');
 
-const drawBird = (paint: Paint, rows: string[], left: number, top: number) => {
-    for (const [j, row] of rows.entries()) {
-        for (const [i, key] of row.split('').entries()) {
-            const color = COLORS.get(key);
-
-            if (color) paint(Math.round(left) + i, Math.round(top) + j, color);
-        }
-    }
-};
+const drawBird = (paint: Paint, rows: string[], left: number, top: number) => drawRows(paint, rows, COLORS, left, top);
 
 /** The upper left corner of something on the screen, in cells. */
 const cornerOf = (element: HTMLElement, cell: number) => {
@@ -207,7 +197,7 @@ export function createPigeons(
             if (isGuest && own > 0 && own < MEAL_LASTS && seconds - flewAt > AWAY) {
                 const seat = i - guests;
                 const eats = { x: meal.x + ((seat * 9) % 23) - 11, y: meal.y + ((seat * 5) % 7) - 3 };
-                const share = smooth(clamp(0, 1, Math.min(own, MEAL_LASTS - own) / MEAL.flies));
+                const share = smooth(clamp01(Math.min(own, MEAL_LASTS - own) / MEAL.flies));
                 const at = { x: interpolate(x, eats.x, share), y: interpolate(y, eats.y, share) };
                 const pecks = Math.sin(Math.floor(seconds * 6) * 12.9 + i * 78.2) > -0.2;
                 const beats = FLIES[Math.floor(seconds * 11 + i) % FLIES.length];
@@ -232,7 +222,7 @@ export function createPigeons(
                 y: corner.y + CIRCLE.y - Math.sin(turn * 1.5 + i) * CIRCLE.high - (i % 4) * 3,
             };
 
-            const share = smooth(clamp(0, 1, Math.min(age, AWAY - age) / RISES));
+            const share = smooth(clamp01(Math.min(age, AWAY - age) / RISES));
             const beat = FLIES[Math.floor(seconds * 11 + i) % FLIES.length];
             const from = age < AWAY / 2 ? (before.at(i) ?? { x, y }) : { x, y };
             const at = { x: interpolate(from.x, round.x, share), y: interpolate(from.y, round.y, share) };
@@ -313,8 +303,8 @@ export function createCarrier() {
             if (!isOut(seconds)) return;
 
             const age = seconds - sent.at;
-            const comes = clamp(0, 1, age / TRIP.comes);
-            const goes = clamp(0, 1, (age - TRIP.comes) / (TRIP.goes - TRIP.comes));
+            const comes = clamp01(age / TRIP.comes);
+            const goes = clamp01((age - TRIP.comes) / (TRIP.goes - TRIP.comes));
 
             const { wings, paper, holds } = CARRIER;
 

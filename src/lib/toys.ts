@@ -1,12 +1,11 @@
 import { actFor } from './acts';
 import { readingOf } from './data';
 import { clockOf, readingAfter } from './flight';
-import { gsap, prefersReducedMotion } from './gsap';
+import { clamp01, gsap, prefersReducedMotion } from './gsap';
 import { operationFor } from './operations';
 import { createPicture, readArt, type Frame, type Picture } from './picture';
 import { view } from './view';
-
-type Point = { x: number; y: number };
+import type { Point } from './world';
 
 /** The canvas reaches this far beyond the picture on every side, as a share of it, for whatever flies off. */
 const AROUND = 0.3;
@@ -26,10 +25,7 @@ const STEPS = new Map([
     ['End', 100],
 ]);
 
-const clamp01 = gsap.utils.clamp(0, 1);
-
 type Toy = {
-    stand: HTMLElement;
     operate: HTMLElement | null;
     /** The value of a slider whose picture is at rest. */
     rests: string | null;
@@ -145,7 +141,7 @@ const setUp = async (root: HTMLElement): Promise<Toy | undefined> => {
 
     const frame = { x: 0, top: 0, width: 0, height: 0 };
     const rests = operate?.getAttribute('aria-valuenow') ?? null;
-    const toy: Toy = { stand, operate, rests, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
+    const toy: Toy = { operate, rests, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
 
     new ResizeObserver(([{ contentRect }]) => {
         const { width, height } = contentRect;

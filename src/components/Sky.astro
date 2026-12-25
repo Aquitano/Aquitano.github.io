@@ -17,19 +17,19 @@
 </style>
 
 <script>
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
     import { fogTop, hidesSky } from '../lib/cloud';
-    import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/course';
-    import { currentReading, flight, forgetReading, measureFlight } from '../lib/flight';
-    import { cellNow, isWide } from '../lib/layout';
+    import { currentReading, flight, measureFlight } from '../lib/flight';
+    import { isWide } from '../lib/layout';
     import { jumpUnderWay, stopGlide } from '../lib/lenis';
     import { spellOut } from '../lib/letters';
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
-    import { clearFor, createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
+    import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { drawWords, type Word } from '../lib/skyWords';
+    import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/stops';
     import { hangBefore, sunlight } from '../lib/sun';
-    import { readView, view } from '../lib/view';
+    import { readCell, readView, view } from '../lib/view';
     import { gustsNow, isGusty } from '../lib/wind';
     import { OPENS_IN, whenCalm } from '../lib/opening';
 
@@ -71,10 +71,10 @@
         const course = courseAt(view.y);
         const share = view.y / maxScroll();
         readView();
+        readCell();
         forgetPlaces();
         measureFlight();
         measureCourse();
-        forgetReading();
 
         if (!hasTurned) return;
 
@@ -123,7 +123,6 @@
         const lost = new AbortController();
         const hero = document.querySelector<HTMLElement>('[data-hero]');
         const still = prefersReducedMotion();
-        const clamp01 = gsap.utils.clamp(0, 1);
         const shareOf = ({ from, to }: typeof TAKEN, at: number) => clamp01((at - from) / (to - from));
 
         const headings: Heading[] = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
@@ -153,17 +152,27 @@
         let shown = '';
 
         const resize = () => {
-            cell = cellNow();
+            cell = view.cell;
             rows = Math.ceil(canvas.clientHeight / cell);
             header = document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? header;
             sky.resize(Math.ceil(canvas.clientWidth / cell), rows, header / cell);
             shown = '';
         };
 
+        /** A phone that hides its address bar has another size as well, but the words on it stay as large as they are. */
+        const sizeOfWords = () =>
+            [
+                cell,
+                ...headings.flatMap(({ el }) => [getComputedStyle(el).fontSize, el.offsetWidth, el.offsetHeight]),
+            ].join();
+
+        let written = '';
+
         const write = () => {
             if (lost.signal.aborted) return;
 
             forgetPlaces();
+            written = sizeOfWords();
 
             for (const heading of headings) heading.words = drawWords(heading.el, cell);
 
@@ -187,7 +196,6 @@
                     x: x / cell + word.x + Math.round(fallen.x * word.size - left * ARRIVES.from),
                     y: y / cell + word.y + Math.round(fallen.y * word.size),
                     turn: fallen.turn,
-                    scale: 1,
                     scatter: Math.max(left === 1 ? 1 : left * ARRIVES.scatter, taken),
                     clear: 1 - taken,
                 };
@@ -208,7 +216,7 @@
 
                     const spellings = spell(heading, drowned);
 
-                    return spellings.some((word) => clearFor(word) > 0) ? [spellings] : [];
+                    return spellings.some(({ clear }) => clear > 0) ? [spellings] : [];
                 }
 
                 // Where the page scrolls it, its words blow apart one by one as they reach the header.
@@ -231,7 +239,7 @@
         let isHidden = false;
 
         const paint = (seconds: number) => {
-            if (hidesSky(cell)) {
+            if (hidesSky()) {
                 isHidden = true;
 
                 return;
@@ -247,16 +255,16 @@
             isHidden = false;
 
             const words = spellings.flat().map((spelling) => {
-                const { word, x: left, y: top, scale } = spelling;
+                const { word, x: left, y: top, clear } = spelling;
                 const ink = inkOf(spelling);
 
                 return {
                     x: left * cell,
                     y: top * cell,
-                    width: word.width * scale * cell,
-                    height: word.height * scale * cell,
+                    width: word.width * cell,
+                    height: word.height * cell,
                     ink: { y: ink.y * cell, height: ink.height * cell },
-                    holds: clearFor(spelling),
+                    holds: clear,
                 };
             });
 
@@ -314,7 +322,8 @@
             'resize',
             () => {
                 resize();
-                write();
+
+                if (sizeOfWords() !== written) write();
             },
             { signal: lost.signal },
         );

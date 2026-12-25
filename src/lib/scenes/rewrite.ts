@@ -1,7 +1,7 @@
 import { COLORS, STAGE, chanceOf, clamp01, interpolate, smooth, type Fill, type Point, type Scene } from './scene';
 
 /** 310 lines, each for a hundred of the 31,000. */
-export const LINES = { files: 10, before: 31, after: 186 };
+const LINES = { files: 10, before: 31, after: 186 };
 
 const FILE = { x: 11, across: 14, line: 3, width: 11 };
 

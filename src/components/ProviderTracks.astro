@@ -3,13 +3,12 @@ import type { reconciliationRules } from '../lib/reconciliation';
 
 interface Props {
     rule: (typeof reconciliationRules)[number];
-    compact?: boolean;
 }
 
-const { rule, compact = false } = Astro.props;
+const { rule } = Astro.props;
 ---
 
-<div class:list={['policy-tracks', compact && 'compact']}>
+<div>
     <div class="track-axis" aria-hidden="true">
         {rule.axis.map((label) => (
             <span>{label}</span>
@@ -105,19 +104,19 @@ const { rule, compact = false } = Astro.props;
     }
 
     @media (max-width: 767px) {
-        .compact .track-axis {
+        .track-axis {
             margin-bottom: 0.5rem;
         }
 
-        .compact .provider-track + .provider-track {
+        .provider-track + .provider-track {
             margin-top: 0.75rem;
         }
 
-        .compact .provider-track p {
+        .provider-track p {
             margin-bottom: 0.25rem;
         }
 
-        .compact .track-legend {
+        .track-legend {
             margin-top: 0.75rem;
         }
     }

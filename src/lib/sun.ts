@@ -1,16 +1,13 @@
 import { UPPER_RIGHT } from './balloon';
-import { courseAt } from './course';
 import { currentReading, flight } from './flight';
-import { gsap, prefersReducedMotion } from './gsap';
+import { clamp01, gsap, prefersReducedMotion } from './gsap';
 import { OPENS_IN, whenCalm } from './opening';
-import { boxOf, type Box } from './places';
+import { awayFrom, boxOf, type Box } from './places';
+import { courseAt } from './stops';
 import { view } from './view';
-
-type Point = { x: number; y: number };
+import type { Point } from './world';
 
 const { clamp, interpolate } = gsap.utils;
-
-const clamp01 = clamp(0, 1);
 
 const eased = (share: number) => share * share * (3 - 2 * share);
 
@@ -30,7 +27,7 @@ const SETS = { from: 0.34, to: 0.6 };
 
 const DARKENS = { from: 0.66, to: 0.92 };
 
-/** The radius of the sun as a share of the screen's width, and the least and the most of it in cells. */
+/** The radius of the sun as a share of the screen's width, and the least and the most of it in cells. `--sun` is the same. */
 const DISK = { share: 0.042, least: 14, most: 27 };
 
 /** It never climbs into the header, whose links have to be read against the sky. */
@@ -86,10 +83,7 @@ const covered = (sun: Point, words: Veil[], within: { from: number; to: number }
     Math.max(
         0,
         ...words.map(({ x, y, width, height, holds }) => {
-            const away = Math.hypot(
-                Math.max(x - sun.x, 0, sun.x - x - width),
-                Math.max(y - sun.y, 0, sun.y - y - height),
-            );
+            const away = awayFrom({ x, y, width, height }, sun);
 
             return eased(between(within, away)) * holds;
         }),
@@ -123,29 +117,24 @@ const overTheField = (): Point => {
     return { x, y };
 };
 
-const measureRadius = () => {
-    const cell = parseFloat(getComputedStyle(root).getPropertyValue('--cell')) || 3;
-
-    return clamp(DISK.least * cell, DISK.most * cell, view.width * DISK.share);
-};
-
-let radius = measureRadius();
+const radiusNow = () => clamp(DISK.least * view.cell, DISK.most * view.cell, view.width * DISK.share);
 
 /** This file hears of a new size before Sky.astro has measured the page again, so it waits for the frame that follows. */
 const onceResized = (react: () => void) => window.addEventListener('resize', () => gsap.ticker.add(react, true, true));
-
-onceResized(() => (radius = measureRadius()));
 
 const header = document.querySelector<HTMLElement>('[data-header]');
 
 const headerHeight = () => (header ? boxOf(header).height : 64);
 
 /** How much of the disk can show, from 0 to 1, before the header would cut it. */
-const shownAt = ({ y }: Point) => between({ from: 0.15, to: 0.95 }, (y - headerHeight()) / radius);
+const shownAt = ({ y }: Point) => between({ from: 0.15, to: 0.95 }, (y - headerHeight()) / radiusNow());
 
 /** How much of its light a sun that the page brings or takes has on the screen, from 0 to 1. */
-const litAt = ({ y }: Point) =>
-    Math.min(clamp01((y - headerHeight()) / radius), clamp01((view.height + radius - y) / (2 * radius)));
+const litAt = ({ y }: Point) => {
+    const radius = radiusNow();
+
+    return Math.min(clamp01((y - headerHeight()) / radius), clamp01((view.height + radius - y) / (2 * radius)));
+};
 
 const at = overTheTown();
 
@@ -195,7 +184,7 @@ const readLight = () => {
 
     return {
         ...sun,
-        radius,
+        radius: radiusNow(),
         shown: shownAt(sun),
         strength: hero ? seen * (1 - season.night) : 0,
         behind: behind || 0,
@@ -280,7 +269,7 @@ export function hangBefore(words: Veil[], seconds: number) {
     if (stands) {
         // A word can be read until the wind has taken about half of it.
         const letters = words.map((word) => ({ ...word, ...word.ink, holds: clamp01(word.holds * 2) }));
-        const reach = radius * interpolate(ALONE, 1, hold.share);
+        const reach = radiusNow() * interpolate(ALONE, 1, hold.share);
         veiled.near = covered(light, words, { from: view.width * TOUCHES, to: 0 });
         veiled.disk = covered(light, letters, { from: reach * REDDENS.from, to: reach * REDDENS.to });
     }
@@ -310,7 +299,7 @@ const TOOLBAR = 0.2;
 const rise = (seconds: number) =>
     gsap
         .timeline({ defaults: { duration: seconds, ease: 'sine.out' } })
-        .set(at, { x: () => overTheTown().x - radius * 1.5, y: () => view.height })
+        .set(at, { x: () => overTheTown().x - radiusNow() * 1.5, y: () => view.height })
         .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
         .to(at, { y: () => overTheTown().y }, 0);
 
@@ -367,7 +356,7 @@ if (hero && !still) {
 
         holdOn(1);
         pulls.x(x, at.x);
-        pulls.y(Math.max(y, view.height * HIGHEST, headerHeight() + radius), at.y);
+        pulls.y(Math.max(y, view.height * HIGHEST, headerHeight() + radiusNow()), at.y);
     };
 
     let lay: Point | undefined;

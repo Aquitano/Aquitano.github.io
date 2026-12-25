@@ -1,3 +1,5 @@
+import { drawRows, paintOn } from './pixels';
+
 /** What stands for each project, in the page's own pixels. */
 const DRAWN = new Map([
     [
@@ -131,12 +133,7 @@ export function drawThing(project: string) {
     canvas.width = rows[0].length;
     canvas.height = rows.length;
 
-    for (const [y, row] of rows.entries()) {
-        for (const [x, key] of Array.from(row).entries()) {
-            ctx.fillStyle = COLORS.get(key) ?? 'transparent';
-            ctx.fillRect(x, y, 1, 1);
-        }
-    }
+    drawRows(paintOn(ctx), rows, COLORS, 0, 0);
 
     return canvas;
 }

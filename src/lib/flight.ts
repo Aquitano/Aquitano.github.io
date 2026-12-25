@@ -57,11 +57,14 @@ type Waypoint = { y: number; time: number };
 
 let waypoints: Waypoint[] = [];
 
+let cached: { scrollY: number; reading: Reading } | undefined;
+
 /**
  * Pins the page to the flight. Every `[data-utc]` element says when the balloon passes it, and its line is
  * the moment the element's top edge reaches the middle of the screen.
  */
 export function measureFlight() {
+    cached = undefined;
     const half = view.height / 2;
     const most = maxScroll();
 
@@ -94,8 +97,6 @@ function timeAt(scrollY: number) {
 
 const readingAtScroll = (scrollY: number) => readingAt(timeAt(scrollY));
 
-let cached: { scrollY: number; reading: Reading } | undefined;
-
 /** The reading that belongs to the current scroll position. */
 export function currentReading() {
     const { y: scrollY } = view;
@@ -104,5 +105,3 @@ export function currentReading() {
 
     return cached.reading;
 }
-
-export const forgetReading = () => (cached = undefined);

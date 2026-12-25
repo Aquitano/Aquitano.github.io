@@ -155,64 +155,45 @@ const SHORTCUTS = [
     import { touchSomething } from '../lib/world';
     import { track } from '../lib/analytics';
     import { stopsOnPage } from '../lib/stops';
-    import { pauseScroll, resumeScroll, scrollToTarget, targetScrollY } from '../lib/lenis';
+    import { focusOn, pauseScroll, resumeScroll, SCROLL_KEYS, scrollToTarget, targetScrollY } from '../lib/lenis';
 
     const dialog = document.querySelector<HTMLDialogElement>('[data-kbd-dialog]');
 
     const hint = document.querySelector<HTMLElement>('[data-kbd-hint]');
 
-    const stops = [...document.querySelectorAll<HTMLElement>('[data-stop]')];
-
-    const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
     const isTyping = (el: Element | null) =>
         el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
-    if (dialog && stops.length) {
-        let targets: number[] = [];
+    // The buttons in the corner leave with the launch sign, which sinks or, with reduced motion, scrolls up. So they
+    // never cover text.
+    const letLeave = ([{ isIntersecting }]: IntersectionObserverEntry[]) => {
+        for (const pill of document.querySelectorAll('.corner-pill')) pill.classList.toggle('is-away', !isIntersecting);
+    };
 
-        const measure = () => (targets = stopsOnPage().map(({ top }) => top));
+    if (dialog) {
+        let stops = stopsOnPage();
 
-        const currentIndex = () => {
-            const line = targetScrollY() + 8;
-            let idx = 0;
-            targets.forEach((t, i) => {
-                if (t <= line) idx = i;
-            });
-
-            return idx;
-        };
+        const currentIndex = () =>
+            Math.max(
+                0,
+                stops.findLastIndex(({ top }) => top <= targetScrollY() + 8),
+            );
 
         // Clamped stops can share the current scroll position, and stepping back onto one would not move the page.
         const previousIndex = () => {
             const here = targetScrollY();
             let i = currentIndex() - 1;
 
-            while (i > 0 && Math.abs(targets[i] - here) <= 8) i--;
+            while (i > 0 && Math.abs(stops[i].top - here) <= 8) i--;
 
             return i;
         };
 
         const goTo = (i: number) => {
-            const j = Math.max(0, Math.min(targets.length - 1, i));
-            const stop = stops[j];
-            scrollToTarget(stop, { immediate: reduce() });
-
-            if (!stop.hasAttribute('tabindex')) stop.setAttribute('tabindex', '-1');
-            stop.focus({ preventScroll: true });
+            const { el } = stops[Math.max(0, Math.min(stops.length - 1, i))];
+            scrollToTarget(el);
+            focusOn(el);
         };
-
-        measure();
-        let measureRaf = 0;
-
-        const remeasure = () => {
-            cancelAnimationFrame(measureRaf);
-            measureRaf = requestAnimationFrame(measure);
-        };
-
-        window.addEventListener('resize', remeasure);
-        window.addEventListener('load', measure);
-        document.fonts?.ready.then(measure);
 
         /** Whether the dialog has a use for it. The backdrop is the dialog as well. */
         const scrolls = ({ target }: Event) =>
@@ -285,7 +266,7 @@ const SHORTCUTS = [
             if (dialog.open) return;
 
             // Rows that open and close move everything below them.
-            measure();
+            stops = stopsOnPage();
 
             switch (e.key) {
                 case 'j':
@@ -337,7 +318,6 @@ const SHORTCUTS = [
             if (e.target === dialog) close();
         });
 
-        const SCROLL_KEYS = new Set(['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ']);
         dialog.addEventListener('keydown', (e) => {
             const activatesButton = e.key === ' ' && e.target instanceof HTMLButtonElement;
 
@@ -347,16 +327,11 @@ const SHORTCUTS = [
         if (hint) {
             hint.addEventListener('click', open);
 
-            // The pill leaves with the launch sign, which sinks or, with reduced motion, scrolls up. So it never covers text.
-            const sign = document.querySelector('[data-cue-sign]');
-
-            if (sign) {
-                new IntersectionObserver(([entry]) => hint.classList.toggle('is-away', !entry.isIntersecting), {
-                    rootMargin: '-90% 0px -5% 0px',
-                }).observe(sign);
-            }
-
             setTimeout(() => hint.classList.add('is-shown'), 5000);
         }
+
+        const sign = document.querySelector('[data-cue-sign]');
+
+        if (sign) new IntersectionObserver(letLeave, { rootMargin: '-90% 0px -5% 0px' }).observe(sign);
     }
 </script>

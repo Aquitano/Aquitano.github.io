@@ -1,4 +1,5 @@
 import type { Art, Pixel } from './picture';
+import type { Point } from './world';
 
 /**
  * What a picture does once when it is reached: what it draws for one of its pixels when `share` of the act is over. 0
@@ -11,12 +12,14 @@ export const INK = 'rgb(250 246 236)';
 /** The logo is six tiles wide and six tall, and a tile takes nine pixels with the gap beside it. */
 const TILE = 9;
 
+/** Which of the logo's tiles a pixel belongs to, counted row by row. */
+export const tileOf = (width: number, { x, y }: Point) => Math.floor(y / TILE) * 6 + Math.floor((x + width / 2) / TILE);
+
 /** The logo's tiles light up one after the other, like the chunks of a file that arrive. */
 const fillTiles =
     ({ width }: Art): Act =>
     (pixel, share) => {
-        const turn = (Math.floor(pixel.y / TILE) * 6 + Math.floor((pixel.x + width / 2) / TILE)) / 36;
-        const age = share * 1.15 - turn;
+        const age = share * 1.15 - tileOf(width, pixel) / 36;
 
         return [age > 0 && age < 0.06 ? { ...pixel, color: INK } : pixel];
     };

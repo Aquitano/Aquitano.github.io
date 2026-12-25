@@ -10,10 +10,9 @@ import SiteFooter from '../components/SiteFooter.astro';
 import Sky from '../components/Sky.astro';
 import SeasonToggle from '../components/SeasonToggle.astro';
 
-export interface Props {
+interface Props {
     title?: string;
     description?: string;
-    ogTitle?: string;
     image?: { src: string; alt: string };
     noindex?: boolean;
 }
@@ -34,7 +33,6 @@ const defaultKeywords = [
 const {
     title = `${site.name} | ${site.role}`,
     description = 'I build backend systems in Go, Java and Kotlin. At Cloudflare I added compaction to an analytics pipeline that handles 100 million events a second.',
-    ogTitle,
     image,
     noindex = false,
 } = Astro.props;
@@ -126,7 +124,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             noindex={noindex}
             openGraph={{
                 basic: {
-                    title: ogTitle ?? title,
+                    title,
                     type: 'website',
                     image: ogImageURL.toString(),
                     url: canonicalURL.toString(),

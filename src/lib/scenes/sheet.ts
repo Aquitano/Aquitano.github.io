@@ -1,7 +1,7 @@
 import { COLORS, chanceOf, clamp01, type Fill, type Point, type Scene } from './scene';
 
 /** A hundred columns by fifty rows make 5,000 edits. */
-export const SHEET = { x: 15, y: 10, columns: 100, rows: 50 };
+const SHEET = { x: 15, y: 10, columns: 100, rows: 50 };
 
 /** Seconds until the check begins, and that it takes for the whole sheet. */
 const CHECK = { waits: 0.35, takes: 0.9 };

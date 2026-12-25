@@ -6,8 +6,12 @@ import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
 import Evening from './Evening.astro';
+import LandImage from './LandImage.astro';
 import Marked from './Marked.astro';
 import { breaks, cue, greeting, taglineHalves } from '../lib/data';
+
+/** What is on the bank of the river sinks together, or it would slide over the meadow. */
+const BANK_SINKS = 0.2;
 
 /**
  * From far to near. While the page scrolls, each strip of land sinks by `sinks` of the way, and behind the town and
@@ -18,7 +22,7 @@ const LAYERS = [
     { image: bankBack, rises: 1.24 },
     { image: town, evening: 'land-town', bottom: 30, sinks: 0.09 },
     { image: bankMiddle, rises: 1.08 },
-    { image: near, evening: 'land-near', bottom: -8, sinks: 0.2 },
+    { image: near, evening: 'land-near', bottom: -8, sinks: BANK_SINKS },
 ];
 
 const works = taglineHalves.proof.slice(0, -breaks.length);
@@ -49,14 +53,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             {LAYERS.map(({ image, evening, bottom, sinks, rises }) =>
                 rises ? (
                     <div data-fog={rises} class="land fog" style={`--w: ${image.width}; --h: ${image.height}`}>
-                        <img
-                            data-lit
-                            src={image.src}
-                            width={image.width}
-                            height={image.height}
-                            alt=""
-                            class="land-sheet pixels"
-                        />
+                        <LandImage image={image} />
                     </div>
                 ) : (
                     <div
@@ -65,39 +62,24 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                         class="land"
                         style={`--w: ${image.width}; --h: ${image.height}; bottom: calc(${bottom} * var(--cell))`}
                     >
-                        <img
-                            data-lit
-                            data-town={image === town ? '' : undefined}
-                            src={image.src}
-                            width={image.width}
-                            height={image.height}
-                            alt=""
-                            class="land-sheet pixels"
-                        />
+                        <LandImage image={image} data-town={image === town ? '' : undefined} />
                         {evening && <Evening image={image} name={evening} />}
                     </div>
                 ),
             )}
-            <div data-land="0.2" class="river">
+            <div data-land={BANK_SINKS} class="river">
                 <div data-boat class="boat" style={`--w: ${boat.width}; --h: ${boat.height}`}>
-                    <img
-                        data-lit
-                        src={boat.src}
-                        width={boat.width}
-                        height={boat.height}
-                        alt=""
-                        class="land-sheet pixels"
-                    />
+                    <LandImage image={boat} />
                 </div>
             </div>
         </div>
         {/* Where a season can stand something on the meadow */}
         <div
             data-hero-ledge
-            data-land="0.2"
+            data-land={BANK_SINKS}
             class="absolute bottom-[calc(6*var(--cell))] left-[12%] lg:left-[32%]"
         ></div>
-        <a href="#experience" data-land="0.2" class="cue signpost">
+        <a href="#experience" data-land={BANK_SINKS} class="cue signpost">
             <span data-cue-sign class="sign pixel">
                 {cue}
             </span>
@@ -129,7 +111,6 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         --leading: 1.13;
         --lines: 6;
         --type: min(var(--wide) / 7.15, var(--sky-height) / 7.6);
-        --sun: clamp(14 * var(--cell), 4.2vw, 27 * var(--cell));
         padding: calc(var(--header) + 1svh) var(--gutter) 0;
         font-size: var(--type);
     }
@@ -282,9 +263,8 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     import { awayFromTown, hidesSky } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createGround, placeIn, placeOf, type Ground } from '../lib/grounds';
-    import { cellNow } from '../lib/layout';
     import { letBreak } from '../lib/loose';
-    import { boxOf } from '../lib/places';
+    import { boxOf, isInside } from '../lib/places';
     import { waitFor } from '../lib/opening';
     import { sunlight } from '../lib/sun';
     import { landColor } from '../lib/tint';
@@ -551,11 +531,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
             answerTo('front', ({ x, y }) => {
                 const box = boat?.style.visibility === 'inherit' ? boat.getBoundingClientRect() : undefined;
-                const isOnBoard = box && x > box.left && x < box.right && y > box.top && y < box.bottom;
 
-                if (isOnBoard) tell('hoot', { x: box.left + box.width * BOAT.funnel.x, y: box.top });
+                if (!box || !isInside(box, x, y)) return false;
 
-                return Boolean(isOnBoard);
+                tell('hoot', { x: box.left + box.width * BOAT.funnel.x, y: box.top });
+
+                return true;
             });
 
             hear('splash', ({ x }) => {
@@ -575,13 +556,9 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
             const layers = [...stage.querySelectorAll<HTMLElement>('[data-land], [data-fog]')];
             const status = stage.querySelector<HTMLElement>('[data-hero-status]');
-            let cell = cellNow();
             let gone = NaN;
 
-            window.addEventListener('resize', () => {
-                cell = cellNow();
-                gone = NaN;
-            });
+            window.addEventListener('resize', () => (gone = NaN));
 
             // Fog comes up from the river, behind the houses first, and the page's own cloud comes last.
             gsap.ticker.add(() => {
@@ -590,7 +567,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 if (away === gone) return;
 
                 gone = away;
-                const isHidden = hidesSky(cell) || away > 2;
+                const isHidden = hidesSky() || away > 2;
 
                 if (isHidden && stage.style.visibility) return;
 
@@ -604,7 +581,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
                     if (fog) layer.style.visibility = away > 0 && !isHidden ? 'visible' : '';
 
-                    layer.style.transform = `translateY(${Math.round(moved / cell) * cell}px)`;
+                    layer.style.transform = `translateY(${Math.round(moved / view.cell) * view.cell}px)`;
                 }
             });
         }

@@ -80,7 +80,6 @@
         drawConfetti,
         drawFallenCanopy,
         drawLaunchCrew,
-        drawLine,
         drawPerson,
         drawProbe,
         drawReceiver,
@@ -90,22 +89,22 @@
         makeShards,
     } from '../lib/balloon';
     import { awayFromTown, cloudEdges, hidesSky } from '../lib/cloud';
-    import { EMAIL_COPIED } from '../lib/email';
     import { createEffects } from '../lib/effects';
-    import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { cellNow, isWide } from '../lib/layout';
+    import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
+    import { isWide } from '../lib/layout';
     import { lettersEnd } from '../lib/letters';
     import { letBreakOnce } from '../lib/loose';
     import { createPassenger } from '../lib/passenger';
     import { createPendulum } from '../lib/pendulum';
     import { createCarrier, createPigeons } from '../lib/pigeons';
+    import { drawLine } from '../lib/pixels';
     import { bottomOf, boxOf, maxScroll } from '../lib/places';
     import { createSkywriter } from '../lib/skywriter';
     import { lightFrom, sunlight } from '../lib/sun';
     import { view } from '../lib/view';
     import { letBlow, part, pushedBy } from '../lib/wind';
     import { answerTo, hear, tell, type Point } from '../lib/world';
-    import { WRECKED } from '../lib/wreck';
+    import { letWordBreakAll } from '../lib/wreck';
 
     const FRAMES_PER_SECOND = 24;
 
@@ -148,7 +147,7 @@
     /** Seconds until a call of the antenna gets an answer from the probe, and how far both can be seen, in cells. */
     const CALLS = { answered: 0.75, reach: 30 };
 
-    /** Where the crew stands at the launch, in cells from its antenna. */
+    /** Where the crew stands at the launch, in cells from its antenna, as LAUNCH_CREW in balloon.ts has it. */
     const CREW_AT = { wide: [-46, 3], upright: [-4, 32] };
 
     /** Cells above and below the place where the lower side of the cloud is no longer closed, in which it can rain from. */
@@ -207,7 +206,6 @@
     if (canvas && axis && grip && ctx && meadow && field) {
         const still = prefersReducedMotion();
         const { clamp, interpolate } = gsap.utils;
-        const clamp01 = clamp(0, 1);
         const smooth = gsap.parseEase('sine.inOut');
         const climbs = gsap.parseEase('sine.in');
         const shards = makeShards(150);
@@ -255,7 +253,7 @@
         let antennaAt: Point | undefined;
 
         const resize = () => {
-            cell = cellNow();
+            cell = view.cell;
             columns = canvas.width = Math.ceil(document.documentElement.clientWidth / cell);
             canvas.style.width = `${columns * cell}px`;
             canvas.height = Math.ceil(canvas.clientHeight / cell);
@@ -396,18 +394,19 @@
         };
 
         /** The crew waits in the wheat, runs to wherever the probe comes down and throws confetti. */
-        const drawField = (probe: Point, ground: number, seconds: number, delta: number) => {
+        const drawField = (probeX: number, ground: number, seconds: number, delta: number) => {
             const landed = landedAt !== undefined;
-            const wait = probe.x - (isWide() ? 78 : 50);
+            const wait = probeX - (isWide() ? 78 : 50);
 
-            if (landed) drawFallenCanopy(paint, Math.round(probe.x) + 3, Math.round(ground));
+            if (landed) drawFallenCanopy(paint, Math.round(probeX) + 3, Math.round(ground));
 
             drawReceiver(paint, wait - 22, ground);
+            antennaAt = { x: wait - 22, y: ground - 13 };
             let arrived = 0;
 
             for (const [member, beside] of BESIDE.entries()) {
                 const home = wait + member * 15;
-                const goal = landed ? probe.x + beside : home;
+                const goal = landed ? probeX + beside : home;
                 const at = Number.isNaN(crew[member]) || still ? goal : crew[member];
                 const step = clamp(-RUN * delta, RUN * delta, goal - at);
                 const running = Math.abs(goal - at) > 0.5;
@@ -431,11 +430,11 @@
                 drawPerson(paint, member, crew[member], ground, Math.max(hop, excited), cheers);
             }
 
-            if (landed) drawProbe(paint, probe.x, ground);
+            if (landed) drawProbe(paint, probeX, ground);
 
             if (arrived === CREW_SIZE && partyAt < (landedAt ?? 0)) partyAt = seconds;
 
-            if (landed && !still) drawConfetti(paint, probe.x, ground, seconds - partyAt);
+            if (landed && !still) drawConfetti(paint, probeX, ground, seconds - partyAt);
         };
 
         const groundNow = () => bottomOf(field) / cell - WHEAT;
@@ -473,7 +472,9 @@
             const body = { x: home + pull.x + Math.sin(seconds * 0.9) * 1.6, y: Math.min(away + pull.y, landsAt) };
             const knot = hang(body, CANOPY_LINES, delta, 0.6);
 
-            if (ground < rows + 30) drawField({ x: home, y: 0 }, ground, seconds, delta);
+            antennaAt = undefined;
+
+            if (ground < rows + 30) drawField(home, ground, seconds, delta);
 
             // In whole cells, so that the sky is not drawn again for less than one.
             const [x, y] = [body.x, body.y].map(Math.round);
@@ -487,7 +488,6 @@
                 landedAt === undefined ? { ...body, radius: CANOPY_RADIUS } : { x: home, y: ground - 8, radius: 26 };
 
             probeAt = landedAt === undefined ? knot : { x: home, y: ground - PROBE_HEIGHT };
-            antennaAt = ground < rows + 30 ? { x: home - (isWide() ? 78 : 50) - 22, y: ground - 13 } : undefined;
 
             if (landedAt === undefined) passenger.draw(paint, { x: body.x, y: body.y - 9 }, 'space', delta);
             else passenger.draw(paint, { x: Math.round(home) - 40, y: ground - 1 }, 'ground', delta);
@@ -507,7 +507,7 @@
             }
 
             landedAt = 0;
-            drawField({ x: columns * comesDownAt(), y: 0 }, groundNow(), 0, 0);
+            drawField(columns * comesDownAt(), groundNow(), 0, 0);
         };
 
         let lastSeconds = 0;
@@ -522,7 +522,7 @@
         };
 
         const draw = (seconds: number) => {
-            const covered = hidesSky(cell);
+            const covered = hidesSky();
             const flies = answers.isFlying() || carrier.isOut(seconds);
             const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
 
@@ -559,7 +559,7 @@
             part(undefined);
             const isAbove = flies || covered;
 
-            if (canvas.hasAttribute('data-above') !== isAbove) canvas.toggleAttribute('data-above', isAbove);
+            canvas.toggleAttribute('data-above', isAbove);
 
             if (covered) {
                 grip.style.visibility = 'hidden';
@@ -575,7 +575,7 @@
                 effects.draw(paint, cell, print);
             } else if (!covered) {
                 const away = awayFromTown();
-                const edges = cloudEdges(cell);
+                const edges = cloudEdges();
                 settle(delta, seconds - popped.at < POP.falls);
 
                 isBelow = !edges || edges.top <= 0;
@@ -710,7 +710,7 @@
             if (e.detail === 0) knock({ x: grabbed.x * cell, y: (grabbed.y + grabbed.radius) * cell });
         });
 
-        document.addEventListener(EMAIL_COPIED, () => {
+        hear('copied', () => {
             if (landedAt !== undefined) partyAt = gsap.ticker.time;
         });
 
@@ -768,6 +768,7 @@
         };
 
         if (!still) {
+            letWordBreakAll(() => isOnTheWayUp() && pop(gsap.ticker.time));
             answerTo('front', inFront);
             answerTo('sky', (at) => {
                 letBlow(at);
@@ -813,7 +814,7 @@
         }
 
         const isUnderCloud = ({ y }: Point) => {
-            const edges = cloudEdges(cell);
+            const edges = cloudEdges();
 
             return (
                 edges !== undefined && y > edges.bottom - DRIPS.above * cell && y < edges.bottom + DRIPS.below * cell
@@ -846,10 +847,6 @@
             if (rains) rain(at);
 
             return rains;
-        });
-
-        document.addEventListener(WRECKED, () => {
-            if (isOnTheWayUp()) pop(gsap.ticker.time);
         });
 
         let leftAt = Infinity;

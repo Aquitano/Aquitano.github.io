@@ -1,4 +1,5 @@
 ---
+import Link from './Link.astro';
 import EvidenceSection from './EvidenceSection.astro';
 import FlightPlot from './FlightPlot.astro';
 ---
@@ -15,23 +16,10 @@ import FlightPlot from './FlightPlot.astro';
         <FlightPlot metric="pressure" />
     </div>
     <div class="mt-14 flex flex-wrap gap-x-8 gap-y-4 pointer-coarse:gap-y-7">
-        <a
+        <Link
             class="link touch-target"
             href="https://github.com/Aquitano/FrontiersToSpace/blob/2fb1b9a35821a83a70aa6f4bb118f472eaba2ae5/data/filtered_data.json"
-            target="_blank"
-            rel="noopener noreferrer"
-        >
-            Original measurements
-            <span class="sr-only">(opens in new tab)</span>
-        </a>
-        <a
-            class="link touch-target"
-            href="https://space.thomasbreindl.me/dashboard"
-            target="_blank"
-            rel="noopener noreferrer"
-        >
-            Interactive mission dashboard
-            <span class="sr-only">(opens in new tab)</span>
-        </a>
+        >Original measurements</Link>
+        <Link class="link touch-target" href="https://space.thomasbreindl.me/dashboard">Interactive mission dashboard</Link>
     </div>
 </EvidenceSection>

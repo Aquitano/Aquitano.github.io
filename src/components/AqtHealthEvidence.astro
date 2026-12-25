@@ -1,4 +1,5 @@
 ---
+import Link from './Link.astro';
 import EvidenceSection from './EvidenceSection.astro';
 ---
 
@@ -6,14 +7,10 @@ import EvidenceSection from './EvidenceSection.astro';
     <Fragment slot="lead">
         The integration suite runs the application’s Flyway migrations against temporary PostgreSQL databases. Each test
         is isolated. The{' '}
-        <a
+        <Link
             class="link"
             href="https://github.com/Aquitano/aqt-health/blob/6e4f4ea48a3b7616042a1f8e16c80abc2b5838e7/README.md#tests"
-            target="_blank"
-            rel="noopener noreferrer"
-        >
-            test setup<span class="sr-only"> (opens in new tab)</span>
-        </a>{' '}
+        >test setup</Link>{' '}
         is in the repository.
     </Fragment>
 </EvidenceSection>
