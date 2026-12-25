@@ -4,24 +4,10 @@ export function getGriffinAsset(path: string) {
     return `${griffinAssetBase}/${path}`;
 }
 
-export const griffinStylesheets = [
-    'css/preloader.css',
-    'css/slider-pro.css',
-    'css/slick.css',
-    'css/style.css',
-    'css/magnific-popup.css',
-].map((path) => getGriffinAsset(path));
+/** The shared stylesheets, with the page's own slider plugin ahead of the theme that overrides it. */
+export const griffinStylesheets = (...plugins: string[]) =>
+    ['css/preloader.css', ...plugins, 'css/style.css'].map((path) => getGriffinAsset(path));
 
-export const griffinPageScripts = [
-    'js/jquery.min.js',
-    'js/bootstrap.min.js',
-    'js/slick.min.js',
-    'js/jquery-ui.min.js',
-    'js/jquery.sliderPro.min.js',
-    'js/fastclick.min.js',
-    'js/timber.js',
-    'js/jquery.magnific-popup.min.js',
-    'js/jquery.waypoints.js',
-    'js/jquery.counterup.min.js',
-    'js/custom.js',
-].map((path) => getGriffinAsset(path));
+/** The shared scripts, with the page's own slider plugin ahead of the script that starts it. */
+export const griffinPageScripts = (...plugins: string[]) =>
+    ['js/jquery.min.js', 'js/bootstrap.min.js', ...plugins, 'js/custom.js'].map((path) => getGriffinAsset(path));

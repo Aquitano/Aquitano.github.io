@@ -14,8 +14,9 @@ tasks:
     - Frontend
     - 3D Modeling
 links:
-    - label: Archived demo
+    - label: Demo
       href: /showcase/griffin/
+      external: true
 accent: '#ff7a5c'
 image: ../../assets/work/griffin-hand.webp
 imagePosition: right center

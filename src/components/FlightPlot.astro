@@ -52,7 +52,7 @@ const x = (time: number) => ((time - axisStart) / (axisEnd - axisStart)) * 1000;
 const y = (value: number) => 1000 - ((value / scale.divisor - scale.min) / (scale.max - scale.min)) * 1000;
 
 const path = measurements
-    .map((point, i) => `${i === 0 ? 'M' : 'L'}${x(point.time).toFixed(2)},${y(point[metric]).toFixed(2)}`)
+    .map((point, i) => `${i === 0 ? 'M' : 'L'}${Math.round(x(point.time))},${Math.round(y(point[metric]))}`)
     .join(' ');
 
 const ticks = Array.from(
