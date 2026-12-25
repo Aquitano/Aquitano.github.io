@@ -58,7 +58,8 @@ import { demos, headings, jobs } from '../lib/data';
     /* The dates and what the number counts take 302 dots with all gaps, and the name with its number takes the rest, in as
        large a type as that allows. The longest of them are 113 of its pixels long. */
     .job {
-        --big: min(3 * var(--dot), round(down, (100vw - 2 * var(--gutter) - 302 * var(--dot)) / 113, 1px));
+        --fits: min(3 * var(--dot), round(down, (100vw - 2 * var(--gutter) - 302 * var(--dot)) / 113, 1px));
+        --big: var(--fits);
         position: relative;
         scroll-margin-top: calc(var(--header) + 10 * var(--dot));
     }
@@ -307,6 +308,25 @@ import { demos, headings, jobs } from '../lib/data';
                     height 320ms steps(14),
                     content-visibility 320ms allow-discrete;
             }
+        }
+    }
+
+    /* On a low screen the rows close up, so that all four can be seen at once below the heading. */
+    @media (orientation: landscape) and (min-width: 68.01rem) and (max-height: 50rem) {
+        .jobs {
+            --row: calc((100svh - var(--header) - 90 * var(--dot)) / 4);
+        }
+
+        .job {
+            --big: min(
+                var(--fits),
+                max(2 * var(--dot), round(down, (var(--row) - 27 * var(--dot)) / 12, var(--device)))
+            );
+        }
+
+        .row {
+            /* The edge of the hole hangs down to where the letters begin. */
+            padding-block: calc(7.5 * var(--dot)) calc(0.5 * var(--dot));
         }
     }
 
