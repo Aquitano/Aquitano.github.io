@@ -1148,8 +1148,9 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                     x * TILE < Math.min(columns, sun.x + glints);
                     x++
                 ) {
-                    // A little more than the shader takes, which counts less precisely.
-                    if (hash(x, y) < GLINTS.below + 0.01) tiles.take(x * TILE, y * TILE, x * TILE, y * TILE);
+                    // The shader counts less precisely, and just below 1 it can come out just above 0.
+                    if (fract(hash(x, y) + 0.05) < GLINTS.below + 0.1)
+                        tiles.take(x * TILE, y * TILE, x * TILE, y * TILE);
                 }
             }
         }
