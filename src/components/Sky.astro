@@ -346,6 +346,7 @@
         }
 
         gsap.ticker.add(paint);
+        whenCalm(() => gsap.delayedCall(OPENS_IN, () => !lost.signal.aborted && sky.prepare()));
 
         // The clouds come back with the next page, not with the context.
         canvas.addEventListener('webglcontextlost', () => {
