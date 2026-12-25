@@ -258,6 +258,7 @@ import { demos, headings, jobs } from '../lib/data';
     .inside {
         /* The row, the picture and its keys fit on one screen, except on a phone held sideways. */
         --most-tall: max(40svh, 15rem);
+        scroll-margin-top: var(--header);
         background: url('../assets/cloud/hole-clouds.png') 100% calc(100% - 7 * var(--cell)) / calc(480 * var(--cell))
             calc(20 * var(--cell)) repeat-x;
         image-rendering: pixelated;
@@ -392,6 +393,8 @@ import { demos, headings, jobs } from '../lib/data';
             grid-template-columns: minmax(0, 1fr);
             row-gap: calc(20 * var(--dot));
             padding-top: calc(8 * var(--dot));
+            /* The row above it gets higher by this while it opens. */
+            scroll-margin-bottom: calc(6 * var(--cell));
         }
 
         /* It comes right below the number that it changes. */
@@ -424,10 +427,10 @@ import { demos, headings, jobs } from '../lib/data';
 
     window.addEventListener('hashchange', openRow);
 
-    // Whoever opens a row at the lower edge of the screen would not see that anything has happened.
+    // Whoever opens a row sees all of it, down to its end.
     for (const row of document.querySelectorAll<HTMLDetailsElement>('[data-job]')) {
         row.querySelector('summary')?.addEventListener('click', () => {
-            const inside = row.querySelector<HTMLElement>('[data-demo]');
+            const inside = row.querySelector<HTMLElement>('.inside');
 
             if (inside && !row.open) requestAnimationFrame(() => bringIntoView(inside));
         });

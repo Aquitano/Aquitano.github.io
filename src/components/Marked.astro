@@ -16,7 +16,7 @@ const parts = Astro.props.text.split(new RegExp(`(${marked.join('|')})`));
         color: inherit;
     }
 
-    /* The sky has a plane that paints them golden. Without it the browser underlines them. */
+    /* The sky has a plane that underlines them. Without it the browser does. */
     :global(html[data-sky='off']) mark {
         text-decoration: underline;
         text-decoration-color: var(--accent);

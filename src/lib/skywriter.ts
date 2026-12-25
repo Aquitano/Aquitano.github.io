@@ -1,25 +1,23 @@
 import { bayer } from './balloon';
 import { gsap } from './gsap';
-import { whenCalm } from './opening';
-import type { Box } from './places';
 
 type Paint = (x: number, y: number, color: string) => void;
 
-/** One line of marked words. `front` is how far across the screen it is golden, in cells, from the side the plane comes from. */
-type Line = { y: number; way: 1 | -1; front: number };
+/** One stretch below a marked word, in cells, and what of it a letter that reaches below the line keeps free. */
+type Stroke = { from: number; to: number; y: number; gaps: { from: number; to: number }[] };
 
-/** Seconds after the page has opened, when the clouds have formed the words. */
-const COMES_AFTER = 1.1;
+/** Seconds after the first frame, when the clouds have formed the words. */
+const COMES_AFTER = 2.4;
 
-const SECONDS_PER_PASS = 1.15;
+const SECONDS_PER_PASS = 1.5;
 
-const BETWEEN_PASSES = 0.15;
+const BETWEEN_PASSES = 0.25;
 
-/** From the upper edge of a line down to the middle of its letters, in font sizes. */
-const MIDDLE = 0.68;
+/** From the corner of a word down to its line, in font sizes. */
+const BELOW = 1.085;
 
-/** How many cells behind the plane what it sprays hangs in the air. */
-const SPRAY = { long: 52, colors: ['#fff3c4', '#ffe27a', '#ffc35c'] };
+/** Letters that reach below the line they stand on. */
+const REACHES_BELOW = /[gjpqy]/;
 
 const PLANE = [
     '....wwwwww.......',
@@ -43,24 +41,34 @@ const COLORS = new Map([
 
 const PLANE_LENGTH = PLANE[0].length;
 
-/** Further than any screen is wide, in cells. */
-const FAR = 9999;
-
 const clamp01 = gsap.utils.clamp(0, 1);
 
-/** The lines that the plane has been to, or nothing once all of them are golden. */
-let painted: Line[] | undefined = [];
+const strokesOf = (marks: HTMLElement[], cell: number): Stroke[] =>
+    marks.flatMap((mark) => {
+        const text = mark.firstChild;
+        const range = document.createRange();
+        const size = parseFloat(getComputedStyle(mark).fontSize);
 
-/** From where to where a marked word is golden by now, in cells from its corner. */
-export const goldenPart = ({ x, y, height }: Box): [number, number] => {
-    if (!painted) return [-FAR, FAR];
+        const low = !(text instanceof Text)
+            ? []
+            : Array.from(text.data).flatMap((char, i) => {
+                  if (!REACHES_BELOW.test(char)) return [];
 
-    const line = painted.find((other) => other.y > y && other.y < y + height);
+                  range.setStart(text, i);
+                  range.setEnd(text, i + 1);
 
-    if (!line) return [FAR, FAR];
+                  return [range.getBoundingClientRect()];
+              });
 
-    return line.way > 0 ? [-FAR, line.front - x] : [line.front - x, FAR];
-};
+        return [...mark.getClientRects()].map(({ left, right, top }) => ({
+            from: Math.round(left / cell),
+            to: Math.round(right / cell),
+            y: Math.round((top + size * BELOW) / cell),
+            gaps: low
+                .filter((box) => Math.abs(box.top - top) < size / 2)
+                .map((box) => ({ from: box.left / cell - 1, to: box.right / cell })),
+        }));
+    });
 
 const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: number) => {
     const blurred = Math.floor(seconds * 24) % 2 === 0;
@@ -74,69 +82,55 @@ const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: 
     }
 };
 
-/** A cloud of gold behind the plane that gets wider and thinner. */
-const drawSpray = (paint: Paint, { y, way, front }: Line) => {
-    for (let i = 0; i < SPRAY.long; i++) {
-        const age = i / SPRAY.long;
-        const half = Math.round(1 + age * 7);
+/** A trail with a full core and a lumpy edge. `left` of it hangs in the air, and the wind has taken the rest. */
+const drawTrail = (paint: Paint, { y, gaps }: Stroke, from: number, to: number, left: number) => {
+    for (let x = from; x <= to; x++) {
+        if (gaps.some((gap) => x >= gap.from && x <= gap.to)) continue;
 
-        for (let row = -half; row <= half; row++) {
-            const x = front - way * i;
-            const cover = (1 - age) ** 1.6 * (1 - (Math.abs(row) / (half + 1)) * 0.7);
+        const lump = Math.sin(x * 0.7) * 0.25 + Math.sin(x * 0.23 + y) * 0.35;
 
-            if (bayer(x, y + row) < cover) paint(x, y + row, SPRAY.colors[Math.min(2, Math.floor(age * 4))]);
+        for (const [row, cover] of [0.35 + lump, 1.1, 1.1, 0.5 + lump].entries()) {
+            if (bayer(x, y + row) < cover * left) paint(x, y - 1 + row, row > 1 ? '#c9d9ff' : '#ffffff');
         }
     }
 };
 
-/** A small plane that flies through the marked words once and paints them golden, there and back again, line after line. */
+/**
+ * A small plane that underlines the marked words once, there and back again for one line after the other. The trails stay
+ * until the page leaves.
+ */
 export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
-    let began: number | undefined;
+    let began: number | undefined = isWritten ? -Infinity : undefined;
     let passes = marks.length;
 
-    if (isWritten) painted = undefined;
-    else whenCalm(() => (began = gsap.ticker.time + COMES_AFTER));
-
-    const passed = (seconds: number) =>
-        began === undefined ? 0 : (seconds - began) / (SECONDS_PER_PASS + BETWEEN_PASSES);
+    const passed = (seconds: number) => (seconds - (began ?? seconds)) / (SECONDS_PER_PASS + BETWEEN_PASSES);
 
     return {
-        isFlying: (seconds: number) => painted !== undefined && passed(seconds) > 0 && passed(seconds) < passes,
+        isFlying: (seconds: number) => began !== undefined && passed(seconds) > 0 && passed(seconds) < passes,
 
-        draw(paint: Paint, cell: number, columns: number, seconds: number) {
-            if (!painted || passed(seconds) <= 0) return;
+        /** `left` goes from 1 to 0 as the page leaves. */
+        draw(paint: Paint, cell: number, columns: number, seconds: number, left: number) {
+            began ??= seconds + COMES_AFTER;
 
-            const tops = marks.flatMap((mark) => {
-                const size = parseFloat(getComputedStyle(mark).fontSize);
+            const strokes = strokesOf(marks, cell);
+            passes = strokes.length;
 
-                return [...mark.getClientRects()].map(({ top }) => Math.round((top + size * MIDDLE) / cell));
-            });
-
-            passes = tops.length;
-
-            if (passed(seconds) >= passes) {
-                painted = undefined;
-
-                return;
-            }
-
-            painted = tops.flatMap((y, i) => {
+            for (const [i, stroke] of strokes.entries()) {
                 const share = clamp01((passed(seconds) - i) * (1 + BETWEEN_PASSES / SECONDS_PER_PASS));
 
-                if (!share) return [];
+                if (share === 0) return;
 
                 const way = i % 2 ? -1 : 1;
-                const flown = share * (columns + PLANE_LENGTH + SPRAY.long) - PLANE_LENGTH;
-                const front = Math.round(way > 0 ? flown : columns - flown);
-                const line: Line = { y, way, front };
+                const flown = share * (columns + PLANE_LENGTH * 2);
+                const nose = Math.round(way > 0 ? flown : columns - flown);
+                const tail = nose - way * PLANE_LENGTH;
 
-                if (share < 1) {
-                    drawSpray(paint, line);
-                    drawPlane(paint, front + way * PLANE_LENGTH, y, way, seconds);
-                }
+                if (share === 1) drawTrail(paint, stroke, stroke.from, stroke.to, left);
+                else if (way > 0) drawTrail(paint, stroke, stroke.from, Math.min(stroke.to, tail), left);
+                else drawTrail(paint, stroke, Math.max(stroke.from, tail), stroke.to, left);
 
-                return [line];
-            });
+                if (share < 1) drawPlane(paint, nose, stroke.y, way, seconds);
+            }
         },
     };
 }

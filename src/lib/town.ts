@@ -34,20 +34,15 @@ const pixelsOf = (image: HTMLImageElement) => {
     return ctx?.getImageData(0, 0, width, height);
 };
 
-/** The same drawing at night. What the page opens with comes with it, and Night.astro has painted that. */
-const nightOf = (image: HTMLImageElement, pixels: ImageData) => {
-    const ready = image.parentElement?.querySelector<HTMLImageElement>('[data-at-night]');
+/** The same drawing in the evening. What the page opens with comes with it, and Evening.astro has painted that. */
+const eveningOf = (image: HTMLImageElement, pixels: ImageData) => {
+    const ready = image.parentElement?.querySelector<HTMLImageElement>('[data-evening]');
 
-    if (ready) {
-        // It has to lie over the evening.
-        image.parentElement?.append(ready);
-
-        return ready;
-    }
+    if (ready) return ready;
 
     const sheet = sheetOver(image);
 
-    if (sheet) repaint(sheet, pixels, TINTS.night);
+    if (sheet) repaint(sheet, pixels, TINTS.dusk);
 
     return sheet?.canvas;
 };
@@ -128,16 +123,14 @@ const awayFrom = ({ x, y }: Point, { cells }: Pane) =>
 export async function createLand(image: HTMLImageElement) {
     await image.decode();
     const pixels = pixelsOf(image);
-    const dusk = sheetOver(image);
-    const night = pixels && nightOf(image, pixels);
+    const dusk = pixels && eveningOf(image, pixels);
+    const night = sheetOver(image);
     const windows = sheetOver(image);
 
     if (!dusk || !night || !windows) return undefined;
 
-    dusk.canvas.style.opacity = '0';
-    repaint(dusk, pixels, TINTS.dusk);
-    // The lamps go on softly over the picture that the page came with.
-    gsap.from(windows.canvas, { opacity: 0, duration: 0.6, ease: 'none' });
+    night.canvas.style.opacity = '0';
+    repaint(night, pixels, TINTS.night);
     const panes = findPanes(pixels);
     let evening = 0;
     let lit = '';
@@ -184,8 +177,8 @@ export async function createLand(image: HTMLImageElement) {
 
     return {
         show: (light: { dusk: number; night: number }) => {
-            dusk.canvas.style.opacity = light.dusk.toFixed(3);
-            night.style.opacity = light.night.toFixed(3);
+            dusk.style.opacity = light.dusk.toFixed(3);
+            night.canvas.style.opacity = light.night.toFixed(3);
             evening = Math.max(light.dusk * 0.8, light.night * 1.1);
             showLamps();
         },
