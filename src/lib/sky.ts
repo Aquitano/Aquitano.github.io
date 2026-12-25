@@ -791,7 +791,7 @@ export type Sky = {
     /** Hands over all words there are, in place of the ones before. None is uploaded in the middle of a movement. */
     take: (words: Word[]) => void;
     render: (state: SkyState) => void;
-    /** Has the browser compile on the side what only a gust, the night or the way up needs. */
+    /** Has the browser compile on the side what only a gust, the night or the way up needs. It is ready in a few frames. */
     prepare: () => void;
 };
 
@@ -858,7 +858,7 @@ const createTiles = (gl: Renderer['gl'], columns: number, rows: number) => {
 };
 
 /** Paints the sky, one canvas pixel per cell. Returns undefined without WebGL 2, where the page keeps its CSS gradient. */
-export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
+export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | undefined {
     const context = canvas.getContext('webgl2', { alpha: false, antialias: false, depth: false });
 
     if (!context) return undefined;
@@ -978,7 +978,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         const now = () => (mesh ??= make([vertexShader, fragment]));
 
         const isCompiled = () =>
-            ahead && (!parallel || gl.getProgramParameter(ahead, parallel.COMPLETION_STATUS_KHR) === true);
+            ahead !== undefined &&
+            (!parallel || gl.getProgramParameter(ahead, parallel.COMPLETION_STATUS_KHR) === true);
 
         return {
             now,
@@ -1002,6 +1003,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
                 gl.linkProgram(ahead);
             },
+            /** Whether it has been compiled on the side and not been drawn with. */
+            isDue: () => !mesh && isCompiled(),
             /** The browser finds a program that it has compiled before again, so that this takes no time. */
             ifReady: () => mesh ?? (isCompiled() ? now() : undefined),
         };
@@ -1103,6 +1106,21 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         );
     };
 
+    /**
+     * A driver finishes a program only when something is drawn with it, which must not happen in the middle of a movement.
+     * The picture that follows covers it.
+     */
+    const finishOne = (rests: boolean) => {
+        const words = [calm, blown].find(({ isDue }, i) => isDue() && (rests || i === 0));
+
+        if (words) {
+            renderer.render({ scene: words.now(), target: letters });
+            written = '';
+        } else if (rests && high.isDue()) {
+            renderer.render({ scene: high.now() });
+        }
+    };
+
     /** Draws the day in two shaders: one for the open sky, and one that knows whatever else there can be. */
     const paintDay = (quick: Mesh, sun: SkyState['sun'], veils: Box[]) => {
         const [columns, rows] = shared.uCells.value;
@@ -1151,6 +1169,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         render({ seconds, km, rise, horizon, earth, headings, gusts, dusk, night, sun, moon }) {
             const air = airAt(km);
             const words = headings.flat();
+            finishOne(rise === uniforms.uRise.value && !gusts.length);
 
             if (seconds !== shared.uTime.value) {
                 shared.uTime.value = seconds;
@@ -1200,9 +1219,11 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             else renderer.render({ scene: low.now() });
 
             open.prepare();
+
+            if (hasWords) calm.prepare();
         },
         prepare() {
-            if (textures.size) blown.prepare();
+            if (hasWords) blown.prepare();
 
             high.prepare();
         },
