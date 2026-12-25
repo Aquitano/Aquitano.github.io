@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from '../gsap';
+import { prefersReducedMotion } from '../media';
 import { EASE_OUT_STRONG, fadeOutOnAbort } from './stage';
 
 /** The hero intro has brought the name and role line in by about here. */

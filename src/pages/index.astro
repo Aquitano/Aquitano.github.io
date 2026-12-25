@@ -25,3 +25,9 @@ const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.d
     <Minimap />
     <KeyboardNav />
 </Layout>
+
+<script>
+    import { initHome } from '../lib/initHome';
+
+    initHome();
+</script>
