@@ -225,10 +225,10 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     }
 }
 
-/* The night sky that the home page opens with, until Sky.astro has drawn the same one. */
+/* The evening sky that the home page opens with, until Sky.astro has drawn the same one. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     html:not([data-sky]) body:has([data-hero]) {
-        background: linear-gradient(#080b24 18svh, #0a0e2c 30svh, #0d1238 42svh, #101747 54svh, #131e59 66svh);
+        background: linear-gradient(#582276, #642679 20svh, #702a7c 31svh, #8f347c 41svh, #b24374 52svh, #d65b68 62svh);
     }
 }
 

@@ -1,23 +1,22 @@
 import { bayer } from './balloon';
 import { gsap } from './gsap';
+import { isBehindLetter } from './letters';
+import { OPENS_IN, whenCalm } from './opening';
 
 type Paint = (x: number, y: number, color: string) => void;
 
-/** One stretch below a marked word, in cells, and what of it a letter that reaches below the line keeps free. */
-type Stroke = { from: number; to: number; y: number; gaps: { from: number; to: number }[] };
+/** One stretch below a marked word, in cells. */
+type Stroke = { from: number; to: number; y: number };
 
-/** Seconds after the first frame, when the clouds have formed the words. */
-const COMES_AFTER = 2.4;
+const SECONDS_PER_PASS = 1.15;
 
-const SECONDS_PER_PASS = 1.5;
-
-const BETWEEN_PASSES = 0.25;
+const BETWEEN_PASSES = 0.15;
 
 /** From the corner of a word down to its line, in font sizes. */
 const BELOW = 1.085;
 
-/** Letters that reach below the line they stand on. */
-const REACHES_BELOW = /[gjpqy]/;
+/** How many cells the line keeps away from the foot of a letter, on both sides of it. */
+const KEEPS_OFF = 3;
 
 const PLANE = [
     '....wwwwww.......',
@@ -45,30 +44,17 @@ const clamp01 = gsap.utils.clamp(0, 1);
 
 const strokesOf = (marks: HTMLElement[], cell: number): Stroke[] =>
     marks.flatMap((mark) => {
-        const text = mark.firstChild;
-        const range = document.createRange();
         const size = parseFloat(getComputedStyle(mark).fontSize);
-
-        const low = !(text instanceof Text)
-            ? []
-            : Array.from(text.data).flatMap((char, i) => {
-                  if (!REACHES_BELOW.test(char)) return [];
-
-                  range.setStart(text, i);
-                  range.setEnd(text, i + 1);
-
-                  return [range.getBoundingClientRect()];
-              });
 
         return [...mark.getClientRects()].map(({ left, right, top }) => ({
             from: Math.round(left / cell),
             to: Math.round(right / cell),
             y: Math.round((top + size * BELOW) / cell),
-            gaps: low
-                .filter((box) => Math.abs(box.top - top) < size / 2)
-                .map((box) => ({ from: box.left / cell - 1, to: box.right / cell })),
         }));
     });
+
+/** Row by row, so that the gap follows a slanted foot and is as wide on its left as on its right. */
+const isAtFoot = (x: number, y: number) => [-KEEPS_OFF, 0, KEEPS_OFF].some((away) => isBehindLetter(x + away, y));
 
 const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: number) => {
     const blurred = Math.floor(seconds * 24) % 2 === 0;
@@ -83,14 +69,13 @@ const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: 
 };
 
 /** A trail with a full core and a lumpy edge. `left` of it hangs in the air, and the wind has taken the rest. */
-const drawTrail = (paint: Paint, { y, gaps }: Stroke, from: number, to: number, left: number) => {
+const drawTrail = (paint: Paint, { y }: Stroke, from: number, to: number, left: number) => {
     for (let x = from; x <= to; x++) {
-        if (gaps.some((gap) => x >= gap.from && x <= gap.to)) continue;
-
         const lump = Math.sin(x * 0.7) * 0.25 + Math.sin(x * 0.23 + y) * 0.35;
 
         for (const [row, cover] of [0.35 + lump, 1.1, 1.1, 0.5 + lump].entries()) {
-            if (bayer(x, y + row) < cover * left) paint(x, y - 1 + row, row > 1 ? '#c9d9ff' : '#ffffff');
+            if (bayer(x, y + row) < cover * left && !isAtFoot(x, y - 1 + row))
+                paint(x, y - 1 + row, row > 1 ? '#c9d9ff' : '#ffffff');
         }
     }
 };
@@ -103,6 +88,8 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
     let began: number | undefined = isWritten ? -Infinity : undefined;
     let passes = marks.length;
 
+    if (!isWritten) whenCalm(() => (began = gsap.ticker.time + OPENS_IN));
+
     const passed = (seconds: number) => (seconds - (began ?? seconds)) / (SECONDS_PER_PASS + BETWEEN_PASSES);
 
     return {
@@ -110,7 +97,7 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
 
         /** `left` goes from 1 to 0 as the page leaves. */
         draw(paint: Paint, cell: number, columns: number, seconds: number, left: number) {
-            began ??= seconds + COMES_AFTER;
+            if (began === undefined) return;
 
             const strokes = strokesOf(marks, cell);
             passes = strokes.length;

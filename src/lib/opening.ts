@@ -1,5 +1,8 @@
 import { gsap } from './gsap';
 
+/** Seconds in which the words of the first screen come in. */
+export const OPENS_IN = 1.2;
+
 /** A frame that took longer than this, in milliseconds, is a break, and after so many without one the page is calm. */
 const CALM = { frame: 34, after: 120 };
 

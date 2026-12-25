@@ -1,5 +1,5 @@
 import { prefersReducedMotion } from '../gsap';
-import { whenCalm } from '../opening';
+import { OPENS_IN, whenCalm } from '../opening';
 import type { EffectRun } from '../seasons';
 import { captionName } from './caption';
 import { pixelIcon } from './sprite';
@@ -25,9 +25,6 @@ const FRAME_MS = 55;
 const BINARY_MS = 350;
 
 const LOCK_STAGGER_MS = 70;
-
-/** The clouds have formed the name by here, counted from when the page begins to move. */
-const WORDS_FORM_MS = 1000;
 
 const HOVER_COOLDOWN_MS = 3000;
 
@@ -142,7 +139,7 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
     whenCalm(() => {
         if (signal.aborted) return;
 
-        const first = setTimeout(decode, onLoad ? WORDS_FORM_MS : 0);
+        const first = setTimeout(decode, onLoad ? OPENS_IN * 1000 : 0);
         signal.addEventListener('abort', () => clearTimeout(first));
     });
 

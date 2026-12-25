@@ -26,21 +26,23 @@
     import { spellOut } from '../lib/letters';
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
-    import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
+    import { clearFor, createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { drawWords, type Word } from '../lib/skyWords';
     import { hangBefore, sunlight } from '../lib/sun';
     import { readView, view } from '../lib/view';
     import { gustsNow, isGusty } from '../lib/wind';
-    import { goldenPart } from '../lib/skywriter';
-    import { whenCalm } from '../lib/opening';
+    import { OPENS_IN, whenCalm } from '../lib/opening';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
     /** How often the clouds change by themselves. Whatever moves them does so in every frame. */
     const FRAMES_PER_SECOND = 12;
 
-    /** The page opens with scraps of cloud that close up to its words, all of them together, in so many seconds. */
-    const FORMS = { from: 0.9, takes: 0.9 };
+    /**
+     * The page opens with everything in its place but the words. The wind carries them in line by line, each in so many
+     * seconds from so many cells further left, and they close up on the way.
+     */
+    const ARRIVES = { takes: 0.5, from: 44, scatter: 0.8 };
 
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
@@ -129,7 +131,22 @@
             words: [],
         }));
 
-        const intro = { scatter: still || !headings.length || view.y > view.height ? 0 : FORMS.from };
+        const intro = { seconds: still || !headings.length || view.y > view.height ? OPENS_IN : 0 };
+
+        /** How far a line still has to go, from 1 to 0. They set off from top to bottom, one after the other. */
+        const leftFor = (el: HTMLElement, y: number) => {
+            if (intro.seconds >= OPENS_IN) return 0;
+
+            const lines = headings
+                .filter((heading) => boxOf(heading.el).y < view.height)
+                .flatMap((heading) => [...new Set(heading.words.map((word) => word.y))].map((at) => ({ heading, at })));
+
+            const place = lines.findIndex(({ heading, at }) => heading.el === el && at === y);
+            const begins = (place / Math.max(1, lines.length - 1)) * (OPENS_IN - ARRIVES.takes);
+
+            return (1 - clamp01((intro.seconds - begins) / ARRIVES.takes)) ** 2;
+        };
+
         let cell = 3;
         let rows = 1;
         let header = 64;
@@ -162,18 +179,17 @@
             return words.map((word) => {
                 const fallen = word.loose ? fallenBy(word.loose.letter) : { x: 0, y: 0, turn: 0 };
 
-                const at = {
-                    x: x / cell + word.x + Math.round(fallen.x * word.size),
-                    y: y / cell + word.y + Math.round(fallen.y * word.size),
-                };
+                const left = leftFor(el, word.y);
+                const taken = scatterOf(word);
 
                 return {
                     word,
-                    ...at,
+                    x: x / cell + word.x + Math.round(fallen.x * word.size - left * ARRIVES.from),
+                    y: y / cell + word.y + Math.round(fallen.y * word.size),
                     turn: fallen.turn,
                     scale: 1,
-                    scatter: Math.max(intro.scatter, scatterOf(word)),
-                    golden: word.marked ? goldenPart({ ...at, width: word.width, height: word.height }) : undefined,
+                    scatter: Math.max(left === 1 ? 1 : left * ARRIVES.scatter, taken),
+                    clear: 1 - taken,
                 };
             });
         };
@@ -192,7 +208,7 @@
 
                     const spellings = spell(heading, drowned);
 
-                    return spellings.some(({ scatter }) => scatter < 1) ? [spellings] : [];
+                    return spellings.some((word) => clearFor(word) > 0) ? [spellings] : [];
                 }
 
                 // Where the page scrolls it, its words blow apart one by one as they reach the header.
@@ -231,7 +247,7 @@
             isHidden = false;
 
             const words = spellings.flat().map((spelling) => {
-                const { word, x: left, y: top, scale, scatter } = spelling;
+                const { word, x: left, y: top, scale } = spelling;
                 const ink = inkOf(spelling);
 
                 return {
@@ -240,14 +256,14 @@
                     width: word.width * scale * cell,
                     height: word.height * scale * cell,
                     ink: { y: ink.y * cell, height: ink.height * cell },
-                    holds: 1 - scatter,
+                    holds: clearFor(spelling),
                 };
             });
 
             hangBefore(words, delta);
 
             const gusts = gustsNow();
-            const perSecond = isGusty() || intro.scatter ? 60 : FRAMES_PER_SECOND;
+            const perSecond = isGusty() || intro.seconds < OPENS_IN ? 60 : FRAMES_PER_SECOND;
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
             const state = {
@@ -315,8 +331,8 @@
             observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
             lost.signal.addEventListener('abort', () => observer.disconnect());
 
-            if (intro.scatter) {
-                whenCalm(() => gsap.to(intro, { scatter: 0, duration: FORMS.takes, ease: 'power1.out' }));
+            if (!intro.seconds) {
+                whenCalm(() => gsap.to(intro, { seconds: OPENS_IN, duration: OPENS_IN, ease: 'none' }));
             }
         }
 

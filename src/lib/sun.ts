@@ -2,7 +2,7 @@ import { UPPER_RIGHT } from './balloon';
 import { courseAt } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
-import { whenCalm } from './opening';
+import { OPENS_IN, whenCalm } from './opening';
 import { boxOf, type Box } from './places';
 import { view } from './view';
 
@@ -69,7 +69,7 @@ const REDDENS_IN = 0.12;
 /** Seconds that the page has to stand still until that counts. Words fly past the sun, and its colour must not flicker. */
 const STANDS = 0.12;
 
-let behind = 0;
+let behind = NaN;
 
 let reddened = 0;
 
@@ -198,7 +198,7 @@ const readLight = () => {
         radius,
         shown: shownAt(sun),
         strength: hero ? seen * (1 - season.night) : 0,
-        behind,
+        behind: behind || 0,
         reddened,
         dusk: eased(between(SETS, low)) * (1 - Math.max(night, season.night) * 0.85) * held,
         night: Math.max(night, season.night),
@@ -267,7 +267,12 @@ export function hangBefore(words: Veil[], seconds: number) {
     const light = sunlight();
     page.stands = page.y === view.y ? page.stands + seconds : 0;
     page.y = view.y;
-    const stands = still || page.stands > STANDS;
+    const isFirst = Number.isNaN(behind);
+
+    // The words are not there yet, because their font is late.
+    if (isFirst && !words.length) return;
+
+    const stands = still || isFirst || page.stands > STANDS;
     const falls = currentReading().time >= flight.burst;
     // At the end the sun rests right below the closing words. It makes an evening of them only for whoever holds it there.
     const counts = falls ? hold.share : 1;
@@ -286,13 +291,11 @@ export function hangBefore(words: Veil[], seconds: number) {
     // The evening that the sun has made behind the words lasts for as long as somebody can see the town.
     if (falls || view.y < 1) evening = near;
 
-    behind = comeTo(behind, Math.max(near, evening), WARMS_IN, seconds);
+    // The page opens in the light that it stays in.
+    behind = isFirst ? near : comeTo(behind, Math.max(near, evening), WARMS_IN, seconds);
 
     known = undefined;
 }
-
-/** Seconds in which the sun comes up from behind the hills when the page opens. */
-const OPENS_IN = 2;
 
 /** How far somebody has to move the pointer until it takes the sun, in CSS pixels. Where it lies when the page opens says nothing. */
 const TAKES_AFTER = 24;
@@ -311,14 +314,6 @@ const rise = (seconds: number) =>
         .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
         .to(at, { y: () => overTheTown().y }, 0);
 
-/** The first one of the page. It loses no time behind the hills, where nobody sees it. */
-const comeOut = () =>
-    gsap.fromTo(
-        at,
-        { x: overTheTown().x - radius * 1.5, y: view.height },
-        { x: () => overTheTown().x, y: () => overTheTown().y, duration: OPENS_IN, ease: 'power1.out' },
-    );
-
 /** A whole day in under a minute, for as long as nobody takes the sun. */
 const passDays = () =>
     gsap
@@ -328,41 +323,22 @@ const passDays = () =>
         .add(rise(14), 22)
         .to({}, { duration: 6 });
 
-/** Goes to the end of the opening, and says whether it was still under way. */
-let skipOpening = () => false;
-
 if (hero && !still) {
     const pulls = {
         x: gsap.quickTo(at, 'x', { duration: FOLLOWS, ease: 'power2.out' }),
         y: gsap.quickTo(at, 'y', { duration: FOLLOWS, ease: 'power2.out' }),
     };
 
-    const alone = gsap
-        .timeline({ paused: true })
-        .add(comeOut())
-        .call(() => wait())
-        .add(passDays());
+    let alone = passDays().pause();
 
-    const isOpening = () => alone.time() < OPENS_IN;
+    /** Everything but the words stays where it is until they are there. */
+    let isOpening = true;
 
     /** The day stands still while the visitor is on the way. */
-    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1 && !isOpening());
-
-    skipOpening = () => {
-        const isUnderWay = isOpening();
-
-        if (isUnderWay) alone.time(OPENS_IN);
-
-        return isUnderWay;
-    };
-
-    if (window.scrollY > window.innerHeight * 0.5) skipOpening();
-
-    Object.assign(trail, at);
+    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1);
 
     whenCalm(() => {
-        if (isTaken) return;
-
+        gsap.delayedCall(OPENS_IN, () => (isOpening = false));
         wait();
         window.addEventListener('scroll', wait, { passive: true });
     });
@@ -403,7 +379,7 @@ if (hero && !still) {
 
             if (isTaken) return moveTo({ x, y });
 
-            if (!lay || isOpening()) lay = { x, y };
+            if (!lay || isOpening) lay = { x, y };
             else if (Math.hypot(x - lay.x, y - lay.y) > TAKES_AFTER) moveTo({ x, y });
         },
         { passive: true },
@@ -420,15 +396,15 @@ if (hero && !still) {
         if (view.width === width && Math.abs(view.height - height) < height * TOOLBAR) return;
 
         screen = { ...view };
-        alone.invalidate().time(OPENS_IN);
         settle();
+        // A day that has begun again would go back through places on the old screen.
+        alone.kill();
+        alone = passDays();
+        wait();
     });
 } else onceResized(settle);
 
 // Some seasons need a dark sky, wherever the sun is.
 new MutationObserver(() => {
-    const night = root.hasAttribute('data-night') ? 1 : 0;
-    // The page opens at night, and then it stays like that.
-    const isSkipped = night === 1 && skipOpening();
-    gsap.to(season, { night, duration: still || isSkipped ? 0 : 1.2 });
+    gsap.to(season, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 1.2 });
 }).observe(root, { attributeFilter: ['data-night'] });

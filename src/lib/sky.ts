@@ -282,8 +282,8 @@ void main() {
 /**
  * The first of two passes writes the words into a picture of their own: how much cloud there is (red), how thick it is
  * (green), the threshold for its dithering (blue), and whether it has to be read, in the lower half of alpha, or in the
- * upper half where it is a marked word. All of it is counted from the word's own corner, so that a word that moves takes its edges, bumps and dither pattern along, and the second pass only
- * has to light it.
+ * upper half where it is a marked word. All of it is counted from the word's own corner, so that a word that moves takes
+ * its edges, bumps and dither pattern along, and the second pass only has to light it.
  */
 const wordFragment = (isWindy: boolean) => /* glsl */ `${common}
 ${windy(isWindy)}
@@ -295,8 +295,7 @@ uniform vec2 uSize;
 // The cosine and the sine of how far the word has tipped over
 uniform vec2 uTurn;
 uniform float uScatter;
-// From where to where the word is golden, in cells from its corner
-uniform vec2 uGolden;
+uniform float uMarked;
 // Where the wind pushes the clouds apart, in cells, and how strong it is there
 uniform vec3 uGusts[${GUSTS}];
 
@@ -361,11 +360,7 @@ void main() {
     float height = (ink.g * 0.85 + puff * 0.55) * thick;
     // The last of a word is only cloud again.
     float reads = 1.0 - smoothstep(0.2, 0.6, scatter) * 0.5;
-    // The gold ends in spray.
-    float across = cell.x - uPlace.x;
-    float golden = min(across - uGolden.x, uGolden.y - across) / 12.0;
-    float marked = step(bayer(cell) * 0.98 + 0.01, golden);
-    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + marked) * 0.5);
+    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + uMarked) * 0.5);
 }`;
 
 /**
@@ -668,20 +663,18 @@ export type Spelling = {
     y: number;
     scale: number;
     scatter: number;
-    /** From where to where a marked word is golden, in cells from its corner. */
-    golden?: [number, number];
+    /** How much of its place in the sky is clear, from 0 to 1, when that is more than there is of the word. */
+    clear?: number;
     /** How far it has tipped over, in degrees. */
     turn?: number;
 };
 
-const UNMARKED: [number, number] = [0, 0];
+/** How much of the sky a word has to itself. */
+export const clearFor = ({ scatter, clear = 1 - scatter }: Spelling) => clear;
 
-/** How much of a word the wind has left standing. */
-const standing = ({ scatter }: Spelling) => 1 - scatter;
-
-/** How much of a whole heading stands. */
-const standingOf = (heading: Spelling[]) =>
-    heading.reduce((sum, word) => sum + standing(word), 0) / Math.max(1, heading.length);
+/** The same for a whole heading. */
+const clearAround = (heading: Spelling[]) =>
+    heading.reduce((sum, word) => sum + clearFor(word), 0) / Math.max(1, heading.length);
 
 /** The box around the letters of a word. */
 export const inkOf = ({ word, x, y, scale }: Spelling): Box => ({
@@ -698,9 +691,9 @@ const closestTo = (sun: { x: number; y: number }, boxes: Box[]) => {
     return boxes.toSorted((a, b) => away(a) - away(b));
 };
 
-/** The box around all words of a heading that the wind has not taken. */
+/** The box around all words of a heading, without those that the wind has taken. */
 const blockAround = (heading: Spelling[]): Box => {
-    const words = heading.filter(({ scatter }) => scatter < 1);
+    const words = heading.filter((word) => clearFor(word) > 0);
 
     if (!words.length) return NOWHERE;
 
@@ -828,7 +821,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uShows: { value: [0, 0, 1, 1] },
         uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
-        uGolden: { value: UNMARKED },
+        uMarked: { value: 0 },
         uGusts: { value: [[0, 0, 0]] },
     };
 
@@ -915,7 +908,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             if (!texture || !isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, golden = UNMARKED, turn = 0 } = spelling;
+            const { word, x, y, scale, scatter, turn = 0 } = spelling;
             const angle = (turn / 180) * Math.PI;
             wordUniforms.uWord.value = texture;
             wordUniforms.uPlace.value = [x, y, scale, word.size];
@@ -923,7 +916,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uShows.value = word.shows;
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
-            wordUniforms.uGolden.value = golden;
+            wordUniforms.uMarked.value = word.marked ? 1 : 0;
             renderer.render({ scene: isWindy ? blown : calm, target: letters, sort: false, frustumCull: false });
         }
     };
@@ -947,13 +940,12 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             });
 
             // Words that hang still while the sky moves past them are the same picture until the next step of time.
-            const places = words.map(({ word, x, y, scale, scatter, golden, turn }) => [
+            const places = words.map(({ word, x, y, scale, scatter, turn }) => [
                 word.width,
                 x,
                 y,
                 scale,
                 scatter,
-                golden,
                 turn,
             ]);
 
@@ -977,7 +969,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uDisk.value = [sun.radius, sun.shown, sun.reddened];
             uniforms.uMoon.value = [moon.x, moon.y, moon.strength];
             uniforms.uBlocks.value = Array.from({ length: BLOCKS }, (_, i) => centred(blockAround(headings[i] ?? [])));
-            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) => standingOf(headings[i] ?? []));
+            uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) => clearAround(headings[i] ?? []));
             const veils = closestTo(sun, headings.flat().map(inkOf));
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
             renderer.render({ scene: farClouds, target: clouds });
