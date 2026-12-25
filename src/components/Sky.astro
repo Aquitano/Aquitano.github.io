@@ -31,17 +31,16 @@
     import { hangBefore, sunlight } from '../lib/sun';
     import { readView, view } from '../lib/view';
     import { gustsNow, isGusty } from '../lib/wind';
+    import { goldenPart } from '../lib/skywriter';
+    import { whenCalm } from '../lib/opening';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
     /** How often the clouds change by themselves. Whatever moves them does so in every frame. */
     const FRAMES_PER_SECOND = 12;
 
-    /**
-     * The page opens with the wind carrying its words in, one after the other. Each comes from so many cells further left
-     * and closes up on the way, in so many seconds.
-     */
-    const ARRIVES = { each: 0.075, takes: 1.1, from: 16, scatter: 0.42 };
+    /** The page opens with scraps of cloud that close up to its words, all of them together, in so many seconds. */
+    const FORMS = { from: 0.9, takes: 1.2 };
 
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
@@ -114,7 +113,7 @@
         root.dataset.sky = 'off';
         bar?.style.removeProperty('--sky');
         tinted = '';
-        gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, { dusk: 0, night: 0 }, 0), root));
+        gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, sunlight(), 0), root));
     };
 
     if (!canvas || !sky) goWithoutClouds();
@@ -130,12 +129,7 @@
             words: [],
         }));
 
-        const intro = { seconds: 0, isOver: still || !headings.length || view.y > view.height };
-
-        /** How far a word has come, counted from the first one of the page. */
-        const arrivedAt = (order: number) =>
-            intro.isOver ? 1 : clamp01((intro.seconds - order * ARRIVES.each) / ARRIVES.takes);
-
+        const intro = { scatter: still || !headings.length || view.y > view.height ? 0 : FORMS.from };
         let cell = 3;
         let rows = 1;
         let header = 64;
@@ -165,26 +159,21 @@
         const spell = ({ el, words }: Heading, scatterOf: (word: Word) => number): Spelling[] => {
             const { x, y } = boxOf(el);
 
-            const before = headings.slice(
-                0,
-                headings.findIndex((heading) => heading.el === el),
-            );
-
-            const first = before.reduce((count, heading) => count + heading.words.length, 0);
-
-            return words.map((word, i) => {
-                const arrived = arrivedAt(first + i);
-                const comes = (1 - arrived) ** 3;
+            return words.map((word) => {
                 const fallen = word.loose ? fallenBy(word.loose.letter) : { x: 0, y: 0, turn: 0 };
+
+                const at = {
+                    x: x / cell + word.x + Math.round(fallen.x * word.size),
+                    y: y / cell + word.y + Math.round(fallen.y * word.size),
+                };
 
                 return {
                     word,
-                    x: x / cell + word.x + Math.round(fallen.x * word.size - comes * ARRIVES.from),
-                    y: y / cell + word.y + Math.round(fallen.y * word.size),
+                    ...at,
                     turn: fallen.turn,
                     scale: 1,
-                    scatter: Math.max(comes * ARRIVES.scatter, scatterOf(word)),
-                    shown: clamp01(arrived * 2.5),
+                    scatter: Math.max(intro.scatter, scatterOf(word)),
+                    golden: word.marked ? goldenPart({ ...at, width: word.width, height: word.height }) : undefined,
                 };
             });
         };
@@ -242,7 +231,7 @@
             isHidden = false;
 
             const words = spellings.flat().map((spelling) => {
-                const { word, x: left, y: top, scale, scatter, shown: there = 1 } = spelling;
+                const { word, x: left, y: top, scale, scatter } = spelling;
                 const ink = inkOf(spelling);
 
                 return {
@@ -251,14 +240,14 @@
                     width: word.width * scale * cell,
                     height: word.height * scale * cell,
                     ink: { y: ink.y * cell, height: ink.height * cell },
-                    holds: (1 - scatter) * there,
+                    holds: 1 - scatter,
                 };
             });
 
             hangBefore(words, delta);
 
             const gusts = gustsNow();
-            const perSecond = isGusty() || !intro.isOver ? 60 : FRAMES_PER_SECOND;
+            const perSecond = isGusty() || intro.scatter ? 60 : FRAMES_PER_SECOND;
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
             const state = {
@@ -297,7 +286,11 @@
         };
 
         resize();
-        write();
+        // Drawing the words takes longer than anything else here, so that it happens once and not again for the same font.
+        const isTooEarly = document.fonts.status === 'loading';
+
+        if (!isTooEarly) write();
+
         paint(0);
         root.dataset.sky = 'on';
 
@@ -310,7 +303,11 @@
             { signal: lost.signal },
         );
 
-        document.fonts.ready.then(write, () => {});
+        if (isTooEarly) {
+            document.fonts.ready.then(write, write);
+            // Without its font the headline is still better than none.
+            whenCalm(() => document.fonts.status === 'loading' && write());
+        }
 
         if (headings.length) {
             // Programmers' Day rewrites the name while it plays.
@@ -318,10 +315,8 @@
             observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
             lost.signal.addEventListener('abort', () => observer.disconnect());
 
-            if (!intro.isOver) {
-                const count = headings.reduce((sum, { words }) => sum + words.length, 0);
-                const seconds = ARRIVES.takes + ARRIVES.each * count;
-                gsap.to(intro, { seconds, duration: seconds, ease: 'none', onComplete: () => (intro.isOver = true) });
+            if (intro.scatter) {
+                whenCalm(() => gsap.to(intro, { scatter: 0, duration: FORMS.takes, ease: 'sine.inOut' }));
             }
         }
 

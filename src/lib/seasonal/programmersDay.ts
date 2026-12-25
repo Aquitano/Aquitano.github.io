@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from '../gsap';
+import { whenCalm } from '../opening';
 import type { EffectRun } from '../seasons';
 import { captionName } from './caption';
 import { pixelIcon } from './sprite';
@@ -25,8 +26,8 @@ const BINARY_MS = 350;
 
 const LOCK_STAGGER_MS = 70;
 
-/** The wind has carried in every word of the first screen by here. */
-const WORDS_STAND_MS = 2500;
+/** The clouds have formed the name by here, counted from when the page begins to move. */
+const WORDS_FORM_MS = 1300;
 
 const HOVER_COOLDOWN_MS = 3000;
 
@@ -137,8 +138,13 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
     if (prefersReducedMotion()) return;
 
     const decode = decoder(name, signal);
-    const first = setTimeout(decode, onLoad ? WORDS_STAND_MS : 0);
-    signal.addEventListener('abort', () => clearTimeout(first));
+
+    whenCalm(() => {
+        if (signal.aborted) return;
+
+        const first = setTimeout(decode, onLoad ? WORDS_FORM_MS : 0);
+        signal.addEventListener('abort', () => clearTimeout(first));
+    });
 
     // Swapping the letters under a resting cursor fires pointerenter again, so a hover replays only after the cursor
     // leaves. The name is large, so a cooldown keeps a cursor passing over it from replaying every time.

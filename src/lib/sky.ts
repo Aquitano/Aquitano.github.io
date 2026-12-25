@@ -295,8 +295,8 @@ uniform vec2 uSize;
 // The cosine and the sine of how far the word has tipped over
 uniform vec2 uTurn;
 uniform float uScatter;
-uniform float uShown;
-uniform float uMarked;
+// From where to where the word is golden, in cells from its corner
+uniform vec2 uGolden;
 // Where the wind pushes the clouds apart, in cells, and how strong it is there
 uniform vec3 uGusts[${GUSTS}];
 
@@ -353,8 +353,6 @@ void main() {
     float cover = clamp((body - 0.3) / 0.1, 0.0, 1.0);
     if (cover == 0.0) discard;
 
-    if (bayer(cell) >= uShown) discard;
-
     // What the wind has taken thins out before it gets behind the header.
     if (bayer(cell) > mix(1.0, belowHeader(cell), smoothstep(0.0, 0.05, scatter))) discard;
 
@@ -363,7 +361,11 @@ void main() {
     float height = (ink.g * 0.85 + puff * 0.55) * thick;
     // The last of a word is only cloud again.
     float reads = 1.0 - smoothstep(0.2, 0.6, scatter) * 0.5;
-    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + uMarked) * 0.5);
+    // The gold ends in spray.
+    float across = cell.x - uPlace.x;
+    float golden = min(across - uGolden.x, uGolden.y - across) / 12.0;
+    float marked = step(bayer(cell) * 0.98 + 0.01, golden);
+    color = vec4(cover, clamp(height, 0.0, 1.0), bayer(floor(cell - uPlace.xy) + 800.0), (reads + marked) * 0.5);
 }`;
 
 /**
@@ -666,14 +668,16 @@ export type Spelling = {
     y: number;
     scale: number;
     scatter: number;
-    /** How much of it there is yet, from 0 to 1. */
-    shown?: number;
+    /** From where to where a marked word is golden, in cells from its corner. */
+    golden?: [number, number];
     /** How far it has tipped over, in degrees. */
     turn?: number;
 };
 
+const UNMARKED: [number, number] = [0, 0];
+
 /** How much of a word the wind has left standing. */
-const standing = ({ scatter, shown = 1 }: Spelling) => (1 - scatter) * shown;
+const standing = ({ scatter }: Spelling) => 1 - scatter;
 
 /** How much of a whole heading stands. */
 const standingOf = (heading: Spelling[]) =>
@@ -694,7 +698,7 @@ const closestTo = (sun: { x: number; y: number }, boxes: Box[]) => {
     return boxes.toSorted((a, b) => away(a) - away(b));
 };
 
-/** The box around all words of a heading that the wind has not taken, and those that are still on their way. */
+/** The box around all words of a heading that the wind has not taken. */
 const blockAround = (heading: Spelling[]): Box => {
     const words = heading.filter(({ scatter }) => scatter < 1);
 
@@ -824,8 +828,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uShows: { value: [0, 0, 1, 1] },
         uTurn: { value: [1, 0] },
         uScatter: { value: 0 },
-        uShown: { value: 1 },
-        uMarked: { value: 0 },
+        uGolden: { value: UNMARKED },
         uGusts: { value: [[0, 0, 0]] },
     };
 
@@ -912,7 +915,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             if (!texture || !isSeen(spelling)) continue;
 
-            const { word, x, y, scale, scatter, shown = 1, turn = 0 } = spelling;
+            const { word, x, y, scale, scatter, golden = UNMARKED, turn = 0 } = spelling;
             const angle = (turn / 180) * Math.PI;
             wordUniforms.uWord.value = texture;
             wordUniforms.uPlace.value = [x, y, scale, word.size];
@@ -920,8 +923,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uShows.value = word.shows;
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
-            wordUniforms.uShown.value = shown;
-            wordUniforms.uMarked.value = word.marked ? 1 : 0;
+            wordUniforms.uGolden.value = golden;
             renderer.render({ scene: isWindy ? blown : calm, target: letters, sort: false, frustumCull: false });
         }
     };
@@ -945,13 +947,13 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             });
 
             // Words that hang still while the sky moves past them are the same picture until the next step of time.
-            const places = words.map(({ word, x, y, scale, scatter, shown, turn }) => [
+            const places = words.map(({ word, x, y, scale, scatter, golden, turn }) => [
                 word.width,
                 x,
                 y,
                 scale,
                 scatter,
-                shown,
+                golden,
                 turn,
             ]);
 

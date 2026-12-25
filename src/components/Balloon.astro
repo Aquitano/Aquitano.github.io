@@ -120,9 +120,10 @@
     /** The share of a screen that somebody scrolls until the balloon has left the picture. */
     const CLIMBS = 0.82;
 
-    /** In screens: when the launch startles the pigeons, when their roof is in the fog, and when the wind takes the lines. */
+    /** In screens: when the launch startles the pigeons, and when their roof is in the fog. */
     const PIGEONS = { flyAt: 0.03, until: 0.7 };
 
+    /** The share of a screen that somebody scrolls until the last word is no longer where it could break. */
     const BLOWS_AWAY = 0.2;
 
     /** Milliseconds that somebody has to be in another tab before the pigeons use it. */
@@ -494,7 +495,6 @@
 
         /** Without motion the balloon stands on the meadow and scrolls along with it, and the probe has landed. */
         const stand = () => {
-            skywriter?.draw(paint, cell, columns, 0, 1);
             const launch = Math.round(bottomOf(meadow) / cell) - 15;
 
             if (launch > -20) {
@@ -580,7 +580,7 @@
                 isBelow = !edges || edges.top <= 0;
 
                 if (!isBelow) {
-                    if (away < BLOWS_AWAY) skywriter?.draw(paint, cell, columns, seconds, 1 - away / BLOWS_AWAY);
+                    skywriter?.draw(paint, cell, columns, seconds);
 
                     const isWriting = skywriter?.isFlying(seconds) ?? false;
 

@@ -2,6 +2,7 @@ import { UPPER_RIGHT } from './balloon';
 import { courseAt } from './course';
 import { currentReading, flight } from './flight';
 import { gsap, prefersReducedMotion } from './gsap';
+import { whenCalm } from './opening';
 import { boxOf, type Box } from './places';
 import { view } from './view';
 
@@ -18,8 +19,11 @@ const between = ({ from, to }: { from: number; to: number }, at: number) => clam
 /** Seconds the sun takes to catch up with the pointer. */
 const FOLLOWS = 0.5;
 
-/** Seconds that the light of the sky and the moon are behind the sun, so that a quick move does not turn day into night. */
-const TRAILS = 1.3;
+/**
+ * The light of the sky and the moon follow the sun at an even speed, in heights of the screen per second, so that a quick
+ * move does not turn day into night. An even speed also arrives, where slowing down all the way would look like a lag.
+ */
+const TRAILS = 0.6;
 
 /** How far down the screen the sun is when dusk begins and when it is complete, and the same for the night. */
 const SETS = { from: 0.34, to: 0.6 };
@@ -208,11 +212,17 @@ const readLight = () => {
 };
 
 /** Goes the rest of the way in about so many seconds. It arrives at last, so that a sky at rest has nothing to draw. */
-const comeTo = (value: number, goal: number, within: number, seconds: number, near = 0.002) => {
+const comeTo = (value: number, goal: number, within: number, seconds: number) => {
     const rest = still ? 0 : (value - goal) * Math.exp(-seconds / within);
 
-    return Math.abs(rest) < near ? goal : goal + rest;
+    return Math.abs(rest) < 0.002 ? goal : goal + rest;
 };
+
+/** Whether the visitor has taken the sun. Until then the light is never behind it. */
+let isTaken = false;
+
+const follow = (value: number, goal: number, most: number) =>
+    isTaken ? value + clamp(-most, most, goal - value) : goal;
 
 let known: { frame: number; light: ReturnType<typeof readLight> } | undefined;
 
@@ -224,8 +234,9 @@ export function sunlight() {
         const { time } = gsap.ticker;
         const seconds = time - trail.time;
         trail.time = time;
-        trail.x = comeTo(trail.x, at.x, TRAILS, seconds, 0.5);
-        trail.y = comeTo(trail.y, at.y, TRAILS, seconds, 0.5);
+        const most = view.height * TRAILS * seconds;
+        trail.x = follow(trail.x, at.x, most);
+        trail.y = follow(trail.y, at.y, most);
         known = { frame, light: readLight() };
     }
 
@@ -280,8 +291,8 @@ export function hangBefore(words: Veil[], seconds: number) {
     known = undefined;
 }
 
-/** Seconds in which the sun comes out from behind the hills when the page opens. */
-const OPENS_IN = 3;
+/** Seconds in which the sun comes up from behind the hills when the page opens. */
+const OPENS_IN = 2.6;
 
 /** How far somebody has to move the pointer until it takes the sun, in CSS pixels. Where it lies when the page opens says nothing. */
 const TAKES_AFTER = 24;
@@ -300,16 +311,13 @@ const rise = (seconds: number) =>
         .to(at, { x: () => overTheTown().x, ease: 'sine.inOut' }, 0)
         .to(at, { y: () => overTheTown().y }, 0);
 
-/** The same without the night before it, so that the page opens in the light that it stays in. */
-const comeOut = () => {
-    const rest = overTheTown();
-
-    return gsap.fromTo(
+/** The first one of the page. It is as quick at its end as at its beginning. */
+const comeOut = () =>
+    gsap.fromTo(
         at,
-        { x: rest.x - radius, y: Math.max(rest.y, view.height * DARKENS.from) },
-        { x: () => overTheTown().x, y: () => overTheTown().y, duration: OPENS_IN, ease: 'sine.out' },
+        { x: overTheTown().x - radius * 1.5, y: view.height },
+        { x: () => overTheTown().x, y: () => overTheTown().y, duration: OPENS_IN, ease: 'sine.inOut' },
     );
-};
 
 /** A whole day in under a minute, for as long as nobody takes the sun. */
 const passDays = () =>
@@ -320,24 +328,44 @@ const passDays = () =>
         .add(rise(14), 22)
         .to({}, { duration: 6 });
 
+/** Goes to the end of the opening, and says whether it was still under way. */
+let skipOpening = () => false;
+
 if (hero && !still) {
-    const follow = {
+    const pulls = {
         x: gsap.quickTo(at, 'x', { duration: FOLLOWS, ease: 'power3.out' }),
         y: gsap.quickTo(at, 'y', { duration: FOLLOWS, ease: 'power3.out' }),
     };
 
-    const alone = gsap.timeline().add(comeOut()).add(passDays());
+    const alone = gsap
+        .timeline({ paused: true })
+        .add(comeOut())
+        .call(() => wait())
+        .add(passDays());
 
-    if (window.scrollY > window.innerHeight * 0.5) alone.time(OPENS_IN);
+    const isOpening = () => alone.time() < OPENS_IN;
+
+    /** The day stands still while the visitor is on the way. */
+    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1 && !isOpening());
+
+    skipOpening = () => {
+        const isUnderWay = isOpening();
+
+        if (isUnderWay) alone.time(OPENS_IN);
+
+        return isUnderWay;
+    };
+
+    if (window.scrollY > window.innerHeight * 0.5) skipOpening();
 
     Object.assign(trail, at);
 
-    const isOpening = () => alone.time() < OPENS_IN && alone.isActive();
+    whenCalm(() => {
+        if (isTaken) return;
 
-    /** The day stands still while the visitor is on the way. */
-    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1);
-
-    window.addEventListener('scroll', wait, { passive: true });
+        wait();
+        window.addEventListener('scroll', wait, { passive: true });
+    });
 
     const holdOn = gsap.quickTo(hold, 'share', { duration: FOLLOWS, ease: 'power2.out' });
 
@@ -346,15 +374,13 @@ if (hero && !still) {
         holdOn(0);
     };
 
-    let isTaken = false;
-
     const take = () => {
         isTaken = true;
         alone.kill();
         // Once it is paused and runs again, even a killed timeline would take the sun back.
         window.removeEventListener('scroll', wait);
         gsap.fromTo(
-            [follow.x.tween, follow.y.tween, holdOn.tween],
+            [pulls.x.tween, pulls.y.tween, holdOn.tween],
             { timeScale: FIRST_TAKE.speed },
             { timeScale: 1, duration: FIRST_TAKE.lasts, ease: 'power1.in' },
         );
@@ -364,8 +390,8 @@ if (hero && !still) {
         if (!isTaken) take();
 
         holdOn(1);
-        follow.x(x, at.x);
-        follow.y(Math.max(y, view.height * HIGHEST, headerHeight() + radius), at.y);
+        pulls.x(x, at.x);
+        pulls.y(Math.max(y, view.height * HIGHEST, headerHeight() + radius), at.y);
     };
 
     let lay: Point | undefined;
@@ -401,5 +427,8 @@ if (hero && !still) {
 
 // Some seasons need a dark sky, wherever the sun is.
 new MutationObserver(() => {
-    gsap.to(season, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 1.2 });
+    const night = root.hasAttribute('data-night') ? 1 : 0;
+    // The page opens at night, and then it stays like that.
+    const isSkipped = night === 1 && skipOpening();
+    gsap.to(season, { night, duration: still || isSkipped ? 0 : 1.2 });
 }).observe(root, { attributeFilter: ['data-night'] });

@@ -2,7 +2,7 @@ import { prefersReducedMotion } from '../gsap';
 import { EASE_OUT_STRONG, fadeOutOnAbort } from './stage';
 
 /** The clouds have formed the name by about here. */
-export const INTRO_MS = 1400;
+const INTRO_MS = 2000;
 
 /** Puts a line under the name. Returns false when the page has no place for one. */
 export function captionName(signal: AbortSignal, text: string, onLoad: boolean) {

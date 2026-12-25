@@ -17,28 +17,28 @@ const { data, info } = await sharp(fileURLToPath(new URL(`src/assets/land/${name
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-for (let i = 0; i < data.length; i += 4) data.set(tinted([data[i], data[i + 1], data[i + 2]], TINTS.dusk), i);
+for (let i = 0; i < data.length; i += 4) data.set(tinted([data[i], data[i + 1], data[i + 2]], TINTS.night), i);
 
 const png = await sharp(data, { raw: info }).png({ palette: true, quality: 100, dither: 0, effort: 10 }).toBuffer();
 ---
 
-{/* Lies over a drawing and is part of the page, so that the first thing anybody sees is already in the evening light. */}
+{/* Lies over a drawing and is part of the page, so that the first thing anybody sees is already the night that the page opens with. */}
 <img
-    data-evening
+    data-at-night
     src={`data:image/png;base64,${png.toString('base64')}`}
     width={image.width}
     height={image.height}
     alt=""
-    class="land-sheet pixels evening"
+    class="land-sheet pixels night"
 />
 
 <style>
-    .evening {
+    .night {
         opacity: 0;
     }
 
     @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        .evening {
+        .night {
             opacity: 1;
         }
     }

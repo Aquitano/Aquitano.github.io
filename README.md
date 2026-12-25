@@ -2,7 +2,7 @@
 
 <p align="center">
   <h3 align="center">Readme of Portfolio</h3>
-  <p align="center">✨My <a href="https://thomasbreindl.me/?utm_source=github&utm_medium=readme">portfolio website</a>. Built with Astro, TailwindCSS &amp; TypeScript. The home page begins above Passau in the evening and goes on inside a cloud, drawn in pixels. Hosted on Vercel. ✨</p>
+  <p align="center">✨My <a href="https://thomasbreindl.me/?utm_source=github&utm_medium=readme">portfolio website</a>. Built with Astro, TailwindCSS &amp; TypeScript. The home page begins above Passau at night, watches the sun come up and goes on inside a cloud, drawn in pixels. Hosted on Vercel. ✨</p>
 </p>
 
 <p>
