@@ -162,7 +162,10 @@ import { demos, headings, jobs } from '../lib/data';
     .row {
         position: relative;
         display: grid;
-        grid-template-columns: calc(70 * var(--big)) calc(43 * var(--big)) minmax(0, 1fr) calc(140 * var(--dot)) auto;
+        /* The longest role reaches below the number, and the two together leave it 184 dots at least. */
+        grid-template-columns:
+            calc(70 * var(--big)) max(43 * var(--big), 184 * var(--dot) - 70 * var(--big)) minmax(0, 1fr)
+            calc(140 * var(--dot)) auto;
         align-content: center;
         align-items: center;
         column-gap: calc(10 * var(--dot));
