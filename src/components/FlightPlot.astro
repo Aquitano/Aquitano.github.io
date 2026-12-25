@@ -24,7 +24,7 @@ const scales = {
         min: -60,
         max: 50,
         ticks: [-60, 0, 50],
-        color: '#f3bc8a',
+        color: '#ffd166',
     },
     pressure: {
         title: 'Air pressure',
@@ -33,7 +33,7 @@ const scales = {
         min: 0,
         max: 1000,
         ticks: [0, 500, 1000],
-        color: '#8bc9dd',
+        color: '#6a9ff6',
     },
 };
 
@@ -69,15 +69,12 @@ const values = measurements.map((point) => point[metric] / scale.divisor);
 const extreme = metric === 'altitude' ? Math.max(...values) : Math.min(...values);
 ---
 
-<figure data-detail-reveal class:list={['flight-plot', metric === 'altitude' && 'plot-overview']}>
+<figure class:list={[metric === 'altitude' && 'plot-overview']}>
     <figcaption class="plot-caption">
-        <h3 class="meta text-fg/85">{scale.title}</h3>
-        <p class="text-right">
-            <span class="display block text-[clamp(1.75rem,4.2vw,3rem)] tabular-nums">
-                {extreme.toFixed(metric === 'altitude' ? 2 : 1)}
-                <span class="meta normal-case">{scale.unit}</span>
-            </span>
-            <span class="meta mt-2 block">{metric === 'altitude' ? 'highest recorded' : 'lowest recorded'}</span>
+        <h3 class="text-xl font-bold md:text-2xl">{scale.title}</h3>
+        <p class="text-muted">
+            {metric === 'altitude' ? 'Highest' : 'Lowest'} recorded: {extreme.toFixed(metric === 'altitude' ? 2 : 1)}{' '}
+            {scale.unit}
         </p>
     </figcaption>
     <div class="plot-area">
@@ -102,9 +99,8 @@ const extreme = metric === 'altitude' ? Math.max(...values) : Math.min(...values
                 d={path}
                 fill="none"
                 stroke={scale.color}
-                stroke-width="2"
-                stroke-linejoin="round"
-                stroke-linecap="round"
+                stroke-width="3"
+                shape-rendering="crispEdges"
                 vector-effect="non-scaling-stroke"
             />
         </svg>
@@ -139,25 +135,17 @@ const extreme = metric === 'altitude' ? Math.max(...values) : Math.min(...values
     </div>
 </figure>
 <style>
-    .flight-plot {
-        border: 1px solid var(--line);
-        border-radius: 1rem;
-        padding: clamp(1.25rem, 3vw, 2.5rem);
-        background: var(--bg-raise);
-    }
     .plot-caption {
         display: flex;
         justify-content: space-between;
-        align-items: start;
-        gap: 1rem;
-    }
-    .plot-caption > p {
-        flex-shrink: 0;
+        align-items: baseline;
+        flex-wrap: wrap;
+        gap: 0.25rem 1rem;
     }
     .plot-area {
         position: relative;
         height: 14rem;
-        margin: 2rem 0.25rem 3rem 4rem;
+        margin: 3rem 0 2.5rem 3.5rem;
     }
     .plot-overview .plot-area {
         height: clamp(14rem, 28vw, 24rem);
@@ -172,8 +160,7 @@ const extreme = metric === 'altitude' ? Math.max(...values) : Math.min(...values
     .x-label,
     .y-label {
         position: absolute;
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
+        font-size: 1rem;
         color: var(--muted);
         white-space: nowrap;
     }

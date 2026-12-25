@@ -1,262 +1,589 @@
 ---
-import { site } from '../lib/data';
-import Magnetic from './Magnetic.astro';
-import { opticalIndent } from '../lib/displayTitle';
+import bankBack from '../assets/cloud/bank-back.png';
+import bankMiddle from '../assets/cloud/bank-middle.png';
+import boat from '../assets/land/boat.png';
+import far from '../assets/land/land-far.png';
+import near from '../assets/land/land-near.png';
+import town from '../assets/land/land-town.png';
+import Evening from './Evening.astro';
+import LandImage from './LandImage.astro';
+import Marked from './Marked.astro';
+import { breaks, cue, greeting, taglineHalves } from '../lib/data';
+
+/** What is on the bank of the river sinks together, or it would slide over the meadow. */
+const BANK_SINKS = 0.2;
+
+/**
+ * From far to near. While the page scrolls, each strip of land sinks by `sinks` of the way, and behind the town and
+ * behind the river a bank of fog comes up by `rises` of it.
+ */
+const LAYERS = [
+    { image: far, evening: 'land-far', bottom: 40, sinks: 0.04 },
+    { image: bankBack, rises: 1.24 },
+    { image: town, evening: 'land-town', bottom: 30, sinks: 0.09 },
+    { image: bankMiddle, rises: 1.08 },
+    { image: near, evening: 'land-near', bottom: -8, sinks: BANK_SINKS },
+];
+
+const works = taglineHalves.proof.slice(0, -breaks.length);
 ---
 
-<section
-    id="top"
-    data-hero
-    data-minimap="Intro"
-    class="relative flex min-h-svh flex-col justify-end overflow-hidden pt-20 short:pt-18"
->
-    <div class="hero-bg pointer-events-none absolute inset-0 z-0" aria-hidden="true">
-        <span class="hero-glow"></span>
-    </div>
-
-    <div class="pointer-events-none absolute inset-x-0 bottom-0 z-1 h-40 bg-linear-to-b from-transparent to-bg"></div>
-
-    <div data-hero-parallax class="section-x relative z-10 pb-10 md:pb-14 short:pb-6">
-        <div data-hero-dim>
-            <p
-                data-hero-status
-                class="intro-fade meta mb-5 flex flex-wrap items-center gap-x-3 gap-y-1 text-fg/70 short:mb-3"
-                style="--intro-delay: 740ms"
-            >
-                <span class="text-balance">
-                    {site.role} · {site.status}
-                </span>
-            </p>
-            <h1 class="display text-[clamp(2.75rem,min(15.2vw,26svh),16rem)] short:text-[clamp(2.75rem,min(15.2vw,21svh),16rem)]">
-                <span class="block overflow-y-clip pb-[0.06em]">
-                    <span class="intro-rise block" style={`--intro-delay: 150ms; ${opticalIndent('Thomas')}`}>
-                        Thomas
-                    </span>
+<section id="top" data-hero data-section="Launch" data-stop="Launch" data-utc="08:54" class="hero">
+    <div data-hero-stage class="hero-stage">
+        <div class="hero-words relative z-10">
+            <h1 class="display statement">
+                <span data-sky-words="greeting" class="statement-part">
+                    <Marked text={greeting} />
                 </span>{' '}
-                <span class="block overflow-y-clip pb-[0.06em]">
-                    <span
-                        class="intro-rise display-outline block"
-                        style={`--intro-delay: 240ms; ${opticalIndent('Breindl')}`}
-                    >
-                        Breindl
+                <span data-sky-words="tagline" class="statement-part">
+                    <span class="hero-half">
+                        <Marked text={taglineHalves.claim} />
+                    </span>{' '}
+                    <span class="hero-half">
+                        {works}
+                        <span data-breaks>{breaks}</span>
                     </span>
                 </span>
             </h1>
+            <i data-sun-rests class="sun-rests" />
+            {/* Where a season can put a line of its own */}
+            <p data-hero-status class="hero-status"></p>
         </div>
-
-        <div
-            data-hero-ledge
-            class="mt-8 flex flex-col gap-8 border-t border-line pt-6 md:mt-12 md:flex-row md:items-end md:justify-between short:mt-5 short:flex-row short:items-end short:justify-between short:pt-4"
-        >
-            <p
-                class="intro-fade max-w-md text-base leading-relaxed text-muted md:max-w-sm md:text-lg lg:max-w-md short:max-w-md short:text-base"
-                style="--intro-delay: 810ms"
-            >
-                Building robust backend systems, event pipelines, and interfaces people enjoy using. Currently studying
-                CS in <span class="whitespace-nowrap text-fg">Passau, Germany</span>.
-            </p>
-            <div
-                class="intro-fade flex flex-wrap items-center gap-3 md:shrink-0 md:flex-nowrap short:flex-nowrap"
-                style="--intro-delay: 880ms"
-            >
-                <Magnetic class="inline-flex" strength={0.2}>
-                    <a
-                        href="#work"
-                        class="cta-glide pressable flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 font-mono text-xs font-medium tracking-[0.14em] text-black uppercase"
+        <div aria-hidden="true">
+            {LAYERS.map(({ image, evening, bottom, sinks, rises }) =>
+                rises ? (
+                    <div data-fog={rises} class="land fog" style={`--w: ${image.width}; --h: ${image.height}`}>
+                        <LandImage image={image} />
+                    </div>
+                ) : (
+                    <div
+                        data-land={sinks}
+                        data-meadow={image === near ? '' : undefined}
+                        class="land"
+                        style={`--w: ${image.width}; --h: ${image.height}; bottom: calc(${bottom} * var(--cell))`}
                     >
-                        <span class="cta-glide-label">
-                            <span class="cta-glide-label-in">View Work</span>
-                            <span class="cta-glide-label-out" aria-hidden="true">
-                                View Work
-                            </span>
-                        </span>
-                        <span class="cta-glide-arrow" aria-hidden="true">
-                            →
-                        </span>
-                    </a>
-                </Magnetic>
-                <a
-                    href="#about"
-                    aria-label="Scroll to about section"
-                    class="group ml-1 flex items-center gap-2.5 rounded-full"
-                >
-                    <span class="meta transition-colors duration-300 group-hover:text-accent">Scroll</span>
-                    <span class="grid size-11 place-items-center overflow-hidden rounded-full border border-fg/20 text-accent transition-colors duration-300 group-hover:border-accent">
-                        <svg
-                            class="scroll-cue-arrow"
-                            width="11"
-                            height="13"
-                            viewBox="0 0 10 12"
-                            fill="none"
-                            aria-hidden="true"
-                        >
-                            <path d="M5 1v10m0 0L1 7m4 4 4-4" stroke="currentColor" stroke-width="1.2"></path>
-                        </svg>
-                    </span>
-                </a>
+                        <LandImage image={image} data-town={image === town ? '' : undefined} />
+                        {evening && <Evening image={image} name={evening} />}
+                    </div>
+                ),
+            )}
+            <div data-land={BANK_SINKS} class="river">
+                <div data-boat class="boat" style={`--w: ${boat.width}; --h: ${boat.height}`}>
+                    <LandImage image={boat} />
+                </div>
             </div>
         </div>
+        {/* Where a season can stand something on the meadow */}
+        <div
+            data-hero-ledge
+            data-land={BANK_SINKS}
+            class="absolute bottom-[calc(6*var(--cell))] left-[12%] lg:left-[32%]"
+        ></div>
+        <a href="#experience" data-land={BANK_SINKS} class="cue signpost">
+            <span data-cue-sign class="sign pixel">
+                {cue}
+            </span>
+        </a>
     </div>
 </section>
-
 <style>
-    .hero-bg {
-        --mx: 70%;
-        --my: 30%;
-        background-image: radial-gradient(
-            circle,
-            color-mix(in oklch, var(--muted) 38%, transparent) 1px,
-            transparent 1.5px
-        );
-        background-size: 26px 26px;
-        background-position: center;
-        -webkit-mask-image: radial-gradient(120% 100% at 70% 24%, #000 28%, transparent 78%);
-        mask-image: radial-gradient(120% 100% at 70% 24%, #000 28%, transparent 78%);
-        opacity: 0.55;
-    }
-
-    .hero-glow {
-        position: absolute;
-        inset: 0;
-        background: radial-gradient(
-            420px 420px at var(--mx) var(--my),
-            oklch(0.7165 0.1409 50.91 / 0.1),
-            transparent 68%
-        );
-    }
-
-    .scroll-cue-arrow {
-        animation: cue-drop 2.2s linear infinite;
-    }
-
-    @keyframes cue-drop {
-        0% {
-            transform: translateY(-190%);
-            opacity: 0;
-            animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
-        }
-        30% {
-            transform: none;
-            opacity: 1;
-        }
-        70% {
-            transform: none;
-            opacity: 1;
-            animation-timing-function: cubic-bezier(0.7, 0, 0.84, 0);
-        }
-        100% {
-            transform: translateY(190%);
-            opacity: 0;
-        }
-    }
-
-    .cta-glide-label {
+    /* The page's cloud begins below the first screen, with room for the heads of its bank. */
+    .hero {
+        --bank: calc(40 * var(--cell));
         position: relative;
-        display: inline-block;
-        overflow: hidden;
-        height: 1rem;
-        line-height: 1rem;
+        height: calc(100svh + var(--bank));
+        scroll-margin-top: 0;
+        background: linear-gradient(transparent 100svh, #1c4a26 0);
     }
 
-    .cta-glide-label-in,
-    .cta-glide-label-out {
-        display: block;
-        transition: transform 420ms var(--ease-out-strong);
-    }
-
-    .cta-glide-label-out {
+    .hero-stage {
         position: absolute;
         inset: 0;
-        transform: translateY(110%);
+        height: 100svh;
+        overflow: clip;
     }
 
-    .cta-glide-arrow {
-        display: inline-block;
-        transition: transform 420ms var(--ease-out-strong);
+    /* One statement in one size, from edge to edge between the header and the hills. On a phone it breaks at the same
+       words as it does further up, so that there it only has to move. */
+    .hero-words {
+        --wide: calc(100vw - 2 * var(--gutter));
+        --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
+        --leading: 1.13;
+        --lines: 6;
+        --type: min(var(--wide) / 7.15, var(--sky-height) / 7.6);
+        padding: calc(var(--header) + 1svh) var(--gutter) 0;
+        font-size: var(--type);
     }
 
-    .cta-glide:focus-visible .cta-glide-label-in {
-        transform: translateY(-110%);
+    .statement {
+        width: 7.2em;
+        letter-spacing: -0.02em;
+        line-height: var(--leading);
+        text-wrap: wrap;
     }
 
-    .cta-glide:focus-visible .cta-glide-label-out {
-        transform: translateY(0);
+    .statement-part {
+        display: block;
     }
 
-    .cta-glide:focus-visible .cta-glide-arrow {
-        transform: translateX(5px);
+    /* The sun rests below the last line, halfway down to the hills or half behind them, and never behind a word. */
+    .sun-rests {
+        --below: calc(var(--sky-height) - (var(--lines) * var(--leading) + 0.4) * 1em);
+        position: absolute;
+        top: calc(100% + max(var(--sun) * 1.25, var(--below) / 2));
+        left: 78vw;
     }
 
-    @media (hover: hover) and (pointer: fine) {
-        .cta-glide:hover .cta-glide-label-in {
-            transform: translateY(-110%);
+    .river {
+        position: absolute;
+        bottom: calc(20 * var(--cell));
+        left: 0;
+    }
+
+    /* Out of sight until nobody has done anything for a while */
+    .boat {
+        position: relative;
+        width: calc(var(--w) * var(--cell));
+        height: calc(var(--h) * var(--cell));
+        visibility: hidden;
+    }
+
+    .hero-status {
+        margin-top: 0.75rem;
+        font-size: 1.25rem;
+    }
+
+    .hero-status:empty {
+        display: none;
+    }
+
+    /* It waits below the screen. What is under its heads is as good as one colour. */
+    .fog {
+        top: 100svh;
+        visibility: hidden;
+    }
+
+    .fog::after {
+        content: '';
+        position: absolute;
+        inset: 100% 0 auto;
+        height: 100svh;
+        background: var(--fog, #d9e1fa);
+    }
+
+    @media (orientation: landscape) {
+        .hero-words {
+            --leading: 1.19;
+            --lines: 3;
+            --type: min(var(--wide) / 15.36, var(--sky-height) / 3.8);
         }
-        .cta-glide:hover .cta-glide-label-out {
-            transform: translateY(0);
+
+        .statement {
+            width: auto;
+            white-space: nowrap;
         }
-        .cta-glide:hover .cta-glide-arrow {
-            transform: translateX(5px);
+
+        .hero-half {
+            display: block;
+        }
+
+        .sun-rests {
+            left: 84vw;
         }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .scroll-cue-arrow {
-            animation: none;
+    /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .hero-stage :is(.land, .river) {
+            margin-bottom: -4.75rem;
         }
-        .cta-glide-label-in,
-        .cta-glide-label-out,
-        .cta-glide-arrow {
-            transition: none;
+
+        .hero-words {
+            --sky-height: calc(100svh - var(--header) - 118 * var(--cell) + 4.75rem);
         }
-        .cta-glide-label-out {
-            display: none;
+
+        /* The meadow is out of the picture, and the post comes up from there. */
+        .cue.signpost {
+            --stands-in: none;
+            bottom: calc(-2 * var(--cell));
         }
-        .cta-glide:hover .cta-glide-label-in,
-        .cta-glide:focus-visible .cta-glide-label-in {
-            transform: none;
+    }
+
+    /* It stands where the signs to the next stops will hang, further up. */
+    .cue {
+        --stands-in: url('../assets/pixel/grass.svg');
+        --stand-width: 22;
+        --stand-height: 5;
+        position: absolute;
+        bottom: calc(5 * var(--cell));
+        left: var(--gutter);
+    }
+
+    @media (orientation: portrait) {
+        .cue {
+            right: var(--gutter);
+            left: auto;
+        }
+
+        /* Short enough to end beside the balloon's string */
+        .cue .sign {
+            --size: min(var(--dot), (50vw - var(--gutter) - 18 * var(--cell)) / 104);
+        }
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        /* The town keeps its place until the fog has covered it. */
+        .hero-stage {
+            position: fixed;
+            z-index: 0;
+        }
+
+        .hero {
+            --bank: calc(20svh + 96 * var(--cell));
+            background: none;
+        }
+    }
+
+    /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
+       flashes first. If the script fails, they come back by themselves. */
+    @media (scripting: enabled) {
+        :global(html:not([data-sky])) .statement {
+            animation: wait-for-sky 3s step-end;
+        }
+    }
+
+    @keyframes wait-for-sky {
+        from {
+            color: transparent;
         }
     }
 </style>
 
 <script>
+    import { awayFromTown, hidesSky } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { createGround, placeIn, placeOf, type Ground } from '../lib/grounds';
+    import { letBreak } from '../lib/loose';
+    import { boxOf, isInside } from '../lib/places';
+    import { waitFor } from '../lib/opening';
+    import { sunlight } from '../lib/sun';
+    import { landColor } from '../lib/tint';
+    import { createLand, createShine, type Land } from '../lib/town';
+    import { view } from '../lib/view';
+    import { answerTo, hear, tell, type Point } from '../lib/world';
 
-    const bg = document.querySelector<HTMLElement>('[data-hero] .hero-bg');
+    /** How much of the dusk the town takes on when the sun goes behind the words. */
+    const WARMS = 0.5;
 
-    const heroEl = document.querySelector<HTMLElement>('[data-hero]');
+    /** The river glitters in the colours of the light on it, from the middle of its path to the edge. */
+    const SHINES = {
+        day: ['#ffffff', '#fff3c4', '#ffe48f'],
+        dusk: ['#fff7d8', '#ffc76a', '#ff8f5c'],
+        night: ['#ffffff', '#bbd6fe', '#6a9ff6'],
+    };
 
-    if (bg && heroEl && !prefersReducedMotion() && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
-        let mx = 50;
-        let my = 32;
-        let queued = false;
+    const SHINES_PER_SECOND = 12;
 
-        const apply = () => {
-            queued = false;
-            bg.style.setProperty('--mx', `${mx}%`);
-            bg.style.setProperty('--my', `${my}%`);
+    /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
+    const BOAT = { waits: 25, speed: 14, rocks: 1.1, funnel: { x: 0.6 } };
+
+    /** The share of a screen after which the line of a season is out of sight. */
+    const STATUS_GONE = 0.06;
+
+    const stage = document.querySelector<HTMLElement>('[data-hero-stage]');
+
+    /** The colours of what stands in the landscape at the end of the page without being part of its drawing. */
+    const STANDS = {
+        '--chalk': '#ffffff',
+        '--chalk-shade': '#9db4e6',
+        '--stone': '#b9c3d6',
+        '--stone-lit': '#e4eaf6',
+        '--stone-shade': '#7d88a8',
+    };
+
+    /** What a click finds in the drawings, in their own pixels: the towers with a bell, and the one that fires rockets. */
+    const TOWERS = {
+        town: [
+            { from: 441, to: 460, top: 28, bell: { x: 449, y: 58 } },
+            { from: 460, to: 480, top: 28, bell: { x: 470, y: 58 } },
+            { from: 480, to: 538, top: 32, bell: { x: 504, y: 52 } },
+            { from: 582, to: 611, top: 56, bell: { x: 596, y: 74 } },
+            { from: 641, to: 652, top: 48, bell: { x: 646, y: 72 } },
+        ],
+        field: [{ from: 379, to: 390, top: 72, bell: { x: 384, y: 82 } }],
+    };
+
+    const HOUSES_BEGIN = { town: 98, field: 106 };
+
+    const CASTLE = { from: 366, to: 381, top: 32, bottom: 74 };
+
+    /** The end of the forest on the hill behind the village. */
+    const FOREST_ENDS = 82;
+
+    /** From here on it is dark enough for lamps. */
+    const LAMPS_ON = 0.45;
+
+    if (stage) {
+        // The town here and the field at the end of the page are under the same sky.
+        const drawings = [...document.querySelectorAll<HTMLImageElement>('[data-lit]')];
+        const ground = document.querySelector<HTMLElement>('[data-ground]');
+        let bank: Ground | undefined;
+
+        /** Whoever touches the fog does not reach what is behind it, and neither landscape answers for the other. */
+        const isTouched = (target: Element, isAbove: boolean) =>
+            stage.contains(target) === isAbove && !target.closest('[data-fog]');
+
+        /** The town here and the village at the end hear each other's bells. */
+        const villages: { land: Land; bell: Point }[] = [];
+
+        /** What a click does to a drawing with houses. */
+        const answerIn = async (image: HTMLImageElement, land: Land, isTown: boolean) => {
+            const towers = isTown ? TOWERS.town : TOWERS.field;
+            const housesBegin = isTown ? HOUSES_BEGIN.town : HOUSES_BEGIN.field;
+            const grown = await createGround(image);
+
+            if (!grown) return undefined;
+
+            villages.push({ land, bell: towers[0].bell });
+
+            const answer = (at: Point, { x, y }: Point): boolean => {
+                const tower = towers.find(({ from, to, top }) => x >= from && x < to && y >= top && y < housesBegin);
+
+                if (tower) {
+                    const wakes = land.ring(tower.bell);
+
+                    for (const other of villages) if (other.land !== land) other.land.ring(other.bell, wakes);
+
+                    tell('bell', placeOf(image, tower.bell));
+
+                    return true;
+                }
+
+                if (isTown && x >= CASTLE.from && x < CASTLE.to && y >= CASTLE.top && y < CASTLE.bottom) {
+                    tell('rocket', placeOf(image, { x: (CASTLE.from + CASTLE.to) / 2, y: CASTLE.top }));
+
+                    return true;
+                }
+
+                if (land.knock({ x, y })) return true;
+
+                if (grown.isWheat({ x, y })) grown.ripple({ x, y });
+                else if (grown.isMeadow({ x, y }) && (isTown || y < FOREST_ENDS)) tell('birds', at);
+                else if (grown.isMeadow({ x, y }) && y > housesBegin) {
+                    grown.sow({ x, y });
+                    grown.grow({ x, y });
+                    tell('seeds', at);
+                } else return false;
+
+                return true;
+            };
+
+            answerTo('land', (at, target) => {
+                const place = placeIn(image, at);
+
+                return isTouched(target, isTown) && grown.isSolid(place) && answer(at, place);
+            });
+
+            return grown;
         };
 
-        heroEl.addEventListener(
-            'pointermove',
-            (e) => {
-                const r = heroEl.getBoundingClientRect();
-                mx = ((e.clientX - r.left) / r.width) * 100;
-                my = ((e.clientY - r.top) / r.height) * 100;
+        const light = async () => {
+            const lands = await Promise.all(
+                drawings.map(async (image) => {
+                    const land = await createLand(image).catch(() => undefined);
+                    const isTown = image.hasAttribute('data-town');
 
-                if (!queued) {
-                    queued = true;
-                    requestAnimationFrame(apply);
+                    const hasHouses = isTown || image.hasAttribute('data-field');
+                    const grown = land && hasHouses ? await answerIn(image, land, isTown) : undefined;
+
+                    return { isAbove: stage.contains(image), show: land?.show, shade: grown?.shade };
+                }),
+            );
+
+            /** What stands in one landscape takes on the light only while somebody can see it. */
+            const lightUp = (isAbove: boolean, isSeen: () => boolean) => {
+                const shows = lands.flatMap((land) => (land.isAbove === isAbove && land.show ? [land.show] : []));
+                let shown = '';
+
+                return () => {
+                    if (!isSeen()) return;
+
+                    const { behind, night, ...sun } = sunlight();
+                    const dusk = Math.max(sun.dusk, behind * WARMS);
+                    const key = `${dusk.toFixed(2)} ${night.toFixed(2)}`;
+
+                    if (key === shown) return;
+
+                    shown = key;
+
+                    for (const show of shows) show({ dusk, night });
+
+                    const daylight = 1 - dusk * 0.3 - night * 0.55;
+
+                    for (const land of lands) if (land.isAbove === isAbove) land.shade?.(daylight);
+
+                    if (isAbove) {
+                        bank?.shade(daylight);
+                        stage.style.setProperty('--fog', landColor('#d9e1fa', { dusk, night }));
+
+                        return;
+                    }
+
+                    ground?.toggleAttribute('data-dark', night > LAMPS_ON);
+                    ground?.style.setProperty('--daylight', daylight.toFixed(2));
+
+                    for (const [name, color] of Object.entries(STANDS)) {
+                        ground?.style.setProperty(name, landColor(color, { dusk, night }));
+                    }
+                };
+            };
+
+            gsap.ticker.add(lightUp(true, () => !stage.style.visibility));
+            gsap.ticker.add(lightUp(false, () => ground !== null && boxOf(ground).y < view.height));
+        };
+
+        const lit = light();
+        waitFor(lit);
+        lit.catch(() => {});
+
+        const river = stage.querySelector<HTMLImageElement>('[data-meadow] img');
+
+        const touchTheBank = async () => {
+            bank = river ? await createGround(river) : undefined;
+
+            answerTo('land', (at, target) => {
+                const place = river && isTouched(target, true) && placeIn(river, at);
+
+                if (!place || !bank?.isSolid(place)) return false;
+
+                if (bank.isWet(place)) {
+                    bank.throwPebble(place);
+                    tell('splash', at);
+                } else {
+                    bank.sow(place);
+                    bank.grow(place);
+                    tell('seeds', at);
                 }
-            },
-            { passive: true },
-        );
-    }
 
-    const root = document.querySelector<HTMLElement>('[data-hero]');
+                return true;
+            });
+        };
 
-    if (root && !prefersReducedMotion()) {
-        const scrub = { trigger: root, start: 'top top', end: 'bottom top', scrub: true };
-        gsap.to('[data-hero-parallax]', { y: 28, ease: 'none', scrollTrigger: scrub });
-        gsap.to('[data-hero-dim]', { autoAlpha: 0.4, ease: 'none', scrollTrigger: scrub });
+        touchTheBank().catch(() => {});
+
+        const glitter = async () => {
+            const shine = river && (await createShine(river));
+            let drawn = '';
+
+            gsap.ticker.add((time) => {
+                const { x, strength, dusk, behind, night, moon } = sunlight();
+                const seconds = prefersReducedMotion() ? 0 : Math.floor(time * SHINES_PER_SECOND) / SHINES_PER_SECOND;
+                const evening = Math.max(dusk, behind * WARMS);
+                const byMoon = night > 0.5;
+                const key = `${seconds} ${x.toFixed()} ${stage.style.visibility}`;
+
+                if (key === drawn || stage.style.visibility) return;
+
+                drawn = key;
+                shine?.({
+                    x: byMoon ? moon.x : x,
+                    // Between the two there is a moment without a light on the water.
+                    strength: byMoon ? (night - 0.5) * 1.5 : strength * (0.4 + evening * 0.45) * (1 - night * 2),
+                    colors: byMoon ? SHINES.night : evening > 0.35 ? SHINES.dusk : SHINES.day,
+                    seconds,
+                });
+            });
+        };
+
+        glitter().catch(() => {});
+
+        if (!prefersReducedMotion()) {
+            for (const word of document.querySelectorAll('[data-breaks]')) {
+                word.addEventListener('pointerenter', letBreak);
+            }
+
+            const boat = stage.querySelector<HTMLElement>('[data-boat]');
+
+            const sail = () => {
+                if (!boat || stage.style.visibility || gsap.isTweening(boat)) return;
+
+                const cell = boat.offsetWidth / Number(boat.style.getPropertyValue('--w'));
+                const way = stage.clientWidth + boat.offsetWidth;
+                const seconds = way / (BOAT.speed * cell);
+
+                gsap.fromTo(
+                    boat,
+                    { autoAlpha: 1, x: -boat.offsetWidth },
+                    {
+                        x: stage.clientWidth,
+                        duration: seconds,
+                        ease: 'none',
+                        modifiers: { x: gsap.utils.unitize(gsap.utils.snap(cell)) },
+                        onUpdate() {
+                            boat.style.top = `${Math.floor(this.time() / BOAT.rocks) % 2 ? cell : 0}px`;
+                        },
+                        onComplete: () => gsap.set(boat, { autoAlpha: 0 }),
+                    },
+                );
+            };
+
+            const idle = gsap.delayedCall(BOAT.waits, sail);
+
+            answerTo('front', ({ x, y }) => {
+                const box = boat?.style.visibility === 'inherit' ? boat.getBoundingClientRect() : undefined;
+
+                if (!box || !isInside(box, x, y)) return false;
+
+                tell('hoot', { x: box.left + box.width * BOAT.funnel.x, y: box.top });
+
+                return true;
+            });
+
+            hear('splash', ({ x }) => {
+                const box = boat?.getBoundingClientRect();
+
+                if (box && x > box.left - box.width / 2 && x < box.right + box.width / 2)
+                    gsap.fromTo(
+                        '[data-boat] img',
+                        { rotation: 0 },
+                        { keyframes: { rotation: [0, 4, -3, 2, -1, 0] }, duration: 1.6, transformOrigin: '50% 100%' },
+                    );
+            });
+
+            for (const type of ['pointermove', 'pointerdown', 'keydown', 'scroll', 'touchmove']) {
+                window.addEventListener(type, () => idle.restart(true), { passive: true });
+            }
+
+            const layers = [...stage.querySelectorAll<HTMLElement>('[data-land], [data-fog]')];
+            const status = stage.querySelector<HTMLElement>('[data-hero-status]');
+            let gone = NaN;
+
+            window.addEventListener('resize', () => (gone = NaN));
+
+            // Fog comes up from the river, behind the houses first, and the page's own cloud comes last.
+            gsap.ticker.add(() => {
+                const away = awayFromTown();
+
+                if (away === gone) return;
+
+                gone = away;
+                const isHidden = hidesSky() || away > 2;
+
+                if (isHidden && stage.style.visibility) return;
+
+                stage.style.visibility = isHidden ? 'hidden' : '';
+
+                if (status) status.style.opacity = String(Math.max(0, 1 - away / STATUS_GONE));
+
+                for (const layer of layers) {
+                    const { land, fog } = layer.dataset;
+                    const moved = (fog ? -Number(fog) : Number(land)) * away * view.height;
+
+                    if (fog) layer.style.visibility = away > 0 && !isHidden ? 'visible' : '';
+
+                    layer.style.transform = `translateY(${Math.round(moved / view.cell) * view.cell}px)`;
+                }
+            });
+        }
     }
 </script>

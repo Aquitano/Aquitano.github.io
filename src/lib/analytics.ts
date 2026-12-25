@@ -67,13 +67,13 @@ export function trackSectionViews() {
             for (const entry of entries) {
                 if (!entry.isIntersecting || !(entry.target instanceof HTMLElement)) continue;
                 observer.unobserve(entry.target);
-                track('section_viewed', { section: entry.target.dataset.minimap ?? 'unknown' });
+                track('section_viewed', { section: entry.target.dataset.section ?? 'unknown' });
             }
         },
         { rootMargin: '0px 0px -50% 0px' },
     );
 
-    for (const section of document.querySelectorAll('[data-minimap]')) observer.observe(section);
+    for (const section of document.querySelectorAll('[data-section]')) observer.observe(section);
 }
 
 // Autocapture misses the click that triggers the SDK load. track() waits for the SDK, and these

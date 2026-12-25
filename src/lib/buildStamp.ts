@@ -22,6 +22,6 @@ export const buildSha = sha;
 export const commitUrl = remoteMatch && shaFull ? `https://github.com/${remoteMatch[1]}/commit/${shaFull}` : '';
 
 const formatStampDate = (date: Date) =>
-    `${String(date.getDate()).padStart(2, '0')} ${date.toLocaleString('en-US', { month: 'short' })} ${date.getFullYear()}`.toUpperCase();
+    `${date.getDate()} ${date.toLocaleString('en-US', { month: 'short' })} ${date.getFullYear()}`;
 
 export const buildDate = iso ? formatStampDate(new Date(iso)) : '';

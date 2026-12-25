@@ -1,0 +1,88 @@
+---
+import { agents, headings } from '../lib/data';
+import Link from './Link.astro';
+---
+
+<section id="agents" data-section="Agents" data-stop="Agents" class="agents">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.agents}
+    </h2>
+    <div class="built section-x pixel">
+        <p class="text">{agents.text}</p>
+        <ul>
+            {agents.tools.map(({ name, language, does, href }) => (
+                <li class="tool">
+                    <div>
+                        <Link href={href} class="name link touch-target">
+                            {name}
+                        </Link>
+                        <p class="language">{language}</p>
+                    </div>
+                    <p class="does">{does}</p>
+                </li>
+            ))}
+        </ul>
+    </div>
+</section>
+
+<style>
+    .agents {
+        color: var(--ink);
+        scroll-margin-top: calc(var(--header) - 6 * var(--dot));
+    }
+
+    .part-name {
+        --wide: 132;
+    }
+
+    .text {
+        padding-bottom: calc(12 * var(--dot));
+    }
+
+    .built {
+        padding-bottom: calc(40 * var(--dot));
+    }
+
+    .name {
+        --size: calc(2 * var(--dot));
+        font-size: calc(var(--size) * 56 / 3);
+        line-height: calc(12 * var(--size));
+        text-decoration-color: var(--cloud-shade);
+    }
+
+    .tool {
+        display: grid;
+        grid-template-columns: minmax(0, 30fr) minmax(0, 70fr);
+        align-items: first baseline;
+        column-gap: calc(10 * var(--dot));
+        padding-block: calc(13 * var(--dot)) calc(11 * var(--dot));
+        background: repeating-linear-gradient(
+                90deg,
+                var(--cloud-shade) 0 var(--cell),
+                transparent 0 calc(3 * var(--cell))
+            )
+            0 0 / 100% var(--cell) no-repeat;
+    }
+
+    .language {
+        padding-top: calc(3 * var(--dot));
+        color: var(--ink-soft);
+    }
+
+    .does {
+        text-wrap-style: pretty;
+    }
+
+    @media (orientation: portrait) {
+        .tool {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: calc(3 * var(--dot));
+        }
+
+        .tool > div {
+            display: flex;
+            align-items: baseline;
+            gap: calc(8 * var(--dot));
+        }
+    }
+</style>

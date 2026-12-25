@@ -1,27 +1,84 @@
 ---
 import { getCollection } from 'astro:content';
-import Layout from '../layouts/Layout.astro';
+import bankFront from '../assets/cloud/bank-front.png';
+import bankUnder from '../assets/cloud/bank-under.png';
+import Agents from '../components/Agents.astro';
+import Balloon from '../components/Balloon.astro';
 import Hero from '../components/Hero.astro';
-import FocusAreas from '../components/FocusAreas.astro';
-import Manifesto from '../components/Manifesto.astro';
-import Experience from '../components/Experience.astro';
+import Jobs from '../components/Jobs.astro';
+import KeyboardNav from '../components/KeyboardNav.astro';
+import Menu from '../components/Menu.astro';
 import Projects from '../components/Projects.astro';
 import Stack from '../components/Stack.astro';
-import Minimap from '../components/Minimap.astro';
-import KeyboardNav from '../components/KeyboardNav.astro';
+import Layout from '../layouts/Layout.astro';
 
 const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.data.order);
+
+const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${height}; --bank: url(${src})`;
 ---
 
 <Layout>
+    <Balloon />
     <main id="main-content" tabindex="-1">
         <Hero />
-        <FocusAreas />
-        <Manifesto />
-        <Experience />
-        <Projects work={work} />
-        <Stack />
+        {/* The page is written on a cloud, which the visitor goes up into and comes out of at its lower end. */}
+        <div data-cloud data-answers="puff" class="cloud">
+            <div class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
+            <Jobs />
+            <Agents />
+            <Projects work={work} />
+            <Stack />
+            <div class="bank under" style={bank(bankUnder)} aria-hidden="true"></div>
+        </div>
+        <p data-operate-status role="status" class="sr-only"></p>
     </main>
-    <Minimap />
+    <Menu work={work} />
     <KeyboardNav />
 </Layout>
+
+<style>
+    .cloud {
+        position: relative;
+        z-index: 2;
+        margin-bottom: 62svh;
+        overflow-x: clip;
+        background: var(--cloud);
+    }
+
+    .bank {
+        position: absolute;
+        inset-inline: 0;
+        height: calc(var(--h) * var(--cell));
+        background: var(--bank) 50% 0 / calc(var(--w) * var(--cell)) 100% repeat-x;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+
+    .heads {
+        bottom: 100%;
+    }
+
+    .under {
+        top: 100%;
+    }
+
+    /* The town scrolls out of the picture here, and only the heads of the bank lie over its meadow. */
+    @media (scripting: none), (prefers-reduced-motion: reduce) {
+        .heads {
+            height: calc(56 * var(--cell));
+            background-size: calc(var(--w) * var(--cell)) calc(var(--h) * var(--cell));
+        }
+    }
+</style>
+
+<script>
+    import { letHeadingsAnswer } from '../lib/headings';
+    import { letSceneryPlayAlong } from '../lib/scenery';
+    import { setUpToys } from '../lib/toys';
+
+    setUpToys();
+
+    letHeadingsAnswer();
+
+    letSceneryPlayAlong();
+</script>

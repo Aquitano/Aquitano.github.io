@@ -1,70 +1,376 @@
 ---
+import Link from './Link.astro';
+import { bayer } from '../lib/pixels';
+import { site, socials } from '../lib/data';
+import { pixelPath } from '../lib/pixelPath';
+
+const ICONS = new Map([
+    [
+        'GitHub',
+        pixelPath([
+            '..#........#..',
+            '..##......##..',
+            '..##########..',
+            '.############.',
+            '.############.',
+            '##..######..##',
+            '##..######..##',
+            '##############',
+            '.############.',
+            '..##########..',
+            '#...######....',
+            '##.########...',
+            '.##########...',
+            '...########...',
+        ]),
+    ],
+    [
+        'LinkedIn',
+        pixelPath([
+            '.##...........',
+            '####..........',
+            '####..........',
+            '.##...........',
+            '..............',
+            '####.####.###.',
+            '####.#########',
+            '####.#########',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+            '####.####.####',
+        ]),
+    ],
+]);
+
+const profiles = socials.flatMap(({ label, href }) => {
+    const icon = ICONS.get(label);
+
+    return icon ? [{ label, href, icon }] : [];
+});
+
+const onHome = Astro.url.pathname === '/';
+
+/** A phone has room for three. The home page shows what the next screen is about, and the others lead back to the projects. */
 const NAV = [
-    { label: 'Work', href: '/#work' },
-    { label: 'About', href: '/#about' },
-    { label: 'Stack', href: '/#stack' },
+    { label: 'Jobs', href: '/#experience' },
+    { label: 'Agents', href: '/#agents', isWide: !onHome },
+    { label: 'Projects', href: '/#work', isWide: onHome },
+    { label: 'Stack', href: '/#stack', isWide: true },
     { label: 'Contact', href: '/#contact' },
 ];
+
+/** Eight rows of the page's dithering, from nothing at the top to everything at the bottom. */
+const fade = pixelPath(
+    Array.from({ length: 8 }, (_, y) =>
+        Array.from({ length: 4 }, (__, x) => (bayer(x, y) < (y + 0.5) / 8 ? '#' : '.')).join(''),
+    ),
+);
+
+const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape-rendering='crispEdges'><path d='${fade}'/></svg>`;
 ---
 
-<header
-    data-header
-    class="fixed inset-x-0 top-0 z-50 border-b border-transparent bg-transparent mix-blend-difference transition-[background-color,border-color] duration-300"
->
-    <div
-        data-header-inner
-        class="section-x flex items-center justify-between py-4 transition-[padding] duration-300 md:py-5"
-    >
-        <a
-            href="/#top"
-            class="touch-target min-w-11 font-mono text-xs font-medium tracking-[0.14em] text-white uppercase"
-        >
-            TB
-            <span aria-hidden="true" class="text-white/50 max-[359px]:hidden">
-                ©2026
-            </span>
-            <span class="sr-only">home</span>
+<style is:inline set:html={`:root{--fades:url("data:image/svg+xml,${encodeURIComponent(fadeSvg)}")}`}></style>
+
+<header data-header class="fixed inset-x-0 top-0 z-50">
+    <div class="bar section-x pixel shaded">
+        <a href="/#top" data-waits={onHome ? '' : undefined} class="name touch-target">
+            {site.name}
         </a>
-        <div class="flex items-center gap-6 md:gap-10">
-            <nav aria-label="Main navigation" class="flex items-center gap-3 min-[360px]:gap-4 md:gap-6">
-                {NAV.map((item) => (
-                    <a
-                        href={item.href}
-                        data-nav-link
-                        class="link-line touch-target font-mono text-xs tracking-[0.14em] text-white uppercase"
-                    >
-                        {item.label}
-                    </a>
-                ))}
-            </nav>
+        <nav aria-label="Main navigation" class="group">
+            {NAV.map(({ label, href, isWide }) => (
+                <a href={href} data-nav-link class:list={['nav-link link touch-target', isWide && 'wide']}>
+                    {label}
+                </a>
+            ))}
+        </nav>
+        {/* There is room for one more short link here. */}
+        <div data-header-links class="group links">
+            {profiles.map(({ label, href, icon }) => (
+                <Link href={href} rel="me noopener noreferrer" class="profile link touch-target">
+                    <svg viewBox="0 0 14 14" class="mark" aria-hidden="true">
+                        <path d={icon} />
+                    </svg>
+                    <span class="profile-name">{label}</span>
+                </Link>
+            ))}
+            {onHome && (
+                <button type="button" popovertarget="menu" class="touch-target cursor-pointer">
+                    <span class="menu-sign sign sign-plain">Menu</span>
+                </button>
+            )}
         </div>
     </div>
 </header>
 
+<style>
+    /* It is as large as the small type of the page, unless what is in it then takes more than the width of the screen.
+       `--takes` is that width in pixels of the type, with the least that has to be free between the words. */
+    .bar {
+        --takes: 262;
+        --fits: calc((100vw - 2 * var(--gutter)) / var(--takes));
+        --size: min(var(--dot), max(round(down, var(--fits), 1px), min(2px, round(down, var(--fits), 1px / 12))));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: var(--header);
+    }
+
+    .group {
+        display: flex;
+        align-items: center;
+        gap: calc(8 * var(--size));
+    }
+
+    .profile {
+        display: none;
+        text-decoration-line: none;
+    }
+
+    .profile-name {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+
+    .name {
+        width: fit-content;
+        white-space: nowrap;
+        clip-path: inset(-0.5rem);
+    }
+
+    /* On the home page the greeting says the name first. This one keeps its place and comes in once that is gone. */
+    @media (scripting: enabled) {
+        .name[data-waits] {
+            visibility: hidden;
+            clip-path: inset(100% -0.5rem -0.5rem);
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .name {
+            /* It waits until the greeting stays away, or it would flicker when somebody goes back and forth. */
+            transition: clip-path 360ms steps(9) 500ms;
+        }
+
+        .name[data-waits] {
+            transition:
+                clip-path 240ms steps(6),
+                visibility 0s 240ms;
+        }
+    }
+
+    /* The name in two lines is less than half as wide. */
+    @media (width < 40rem) {
+        .name {
+            width: min-content;
+            line-height: calc(12 * var(--size));
+            white-space: normal;
+        }
+    }
+
+    .mark {
+        display: block;
+        height: calc(14 * round(down, var(--size), 0.5px));
+        fill: currentColor;
+        shape-rendering: crispEdges;
+    }
+
+    /* The menu has them as well, but only opens with a script. */
+    @media (width < 40rem) and (scripting: enabled) {
+        .wide {
+            display: none;
+        }
+    }
+
+    @media (width < 40rem) and (scripting: none) {
+        .bar {
+            --takes: 310;
+        }
+    }
+
+    @media (width >= 40rem) {
+        .bar {
+            --takes: 462;
+        }
+
+        .group {
+            gap: calc(10 * var(--size));
+        }
+
+        .profile {
+            display: block;
+        }
+    }
+
+    @media (width >= 70rem) {
+        .bar {
+            --takes: 592;
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+        }
+
+        .links {
+            justify-self: end;
+        }
+
+        .profile {
+            text-decoration-line: underline;
+        }
+
+        .profile-name {
+            position: static;
+            width: auto;
+            height: auto;
+            overflow: visible;
+            clip-path: none;
+        }
+
+        .mark {
+            display: none;
+        }
+    }
+
+    .nav-link:not([aria-current], :hover, :focus-visible) {
+        text-decoration-line: none;
+    }
+
+    .nav-link[aria-current] {
+        color: #ffcf40;
+    }
+
+    /* It hangs from the top of the screen in the pixels of the letters, so that the header stays as low as it is. */
+    .menu-sign {
+        --board: var(--size);
+        display: block;
+        text-shadow: none;
+    }
+
+    /* It stays pressed for as long as the menu is open. */
+    :global(body:has(#menu:popover-open)) .menu-sign {
+        --off: 0;
+        translate: calc(-1 * var(--board)) var(--board);
+    }
+
+    /* Once the page scrolls up under it the header wears the colour of the sky behind it, or that of the cloud, down to an
+       edge that lets the first pixels through. */
+    [data-header]::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 calc(-8 * var(--cell));
+        z-index: -1;
+        pointer-events: none;
+        background: var(--sky);
+        mask:
+            var(--fades) 0 100% / calc(4 * var(--cell)) calc(8 * var(--cell)) repeat-x,
+            linear-gradient(#000 0 0);
+        mask-composite: exclude;
+        opacity: 0;
+        transition: opacity 300ms;
+    }
+
+    /* It comes at once, or what scrolls below shows through the links. */
+    [data-header][data-covered]::before {
+        opacity: 1;
+        transition-duration: 0s;
+    }
+
+    [data-header][data-on-cloud]::before {
+        background: var(--cloud);
+    }
+
+    [data-header][data-on-cloud] {
+        color: var(--ink);
+        --shade: transparent;
+    }
+
+    [data-header][data-on-cloud] .link {
+        text-decoration-color: var(--cloud-shade);
+    }
+
+    [data-header][data-on-cloud] .nav-link[aria-current] {
+        color: var(--ember);
+        text-decoration-color: currentColor;
+    }
+
+    /* Nothing sets that colour without a script, so the header scrolls away instead. */
+    @media (scripting: none) {
+        [data-header] {
+            position: absolute;
+        }
+
+        /* Nothing would close the menu again over the place that somebody has chosen in it. */
+        [popovertarget] {
+            display: none;
+        }
+    }
+</style>
+
 <script>
+    import { cloudEdges, fogTop } from '../lib/cloud';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { bottomOf, boxOf, maxScroll } from '../lib/places';
+    import { sunlight } from '../lib/sun';
+    import { view } from '../lib/view';
+
     const header = document.querySelector<HTMLElement>('[data-header]');
 
-    const inner = document.querySelector<HTMLElement>('[data-header-inner]');
+    /** From the top of the first fog down to where all of its heads have closed, in cells. */
+    const HEADS = 54;
 
-    if (header && inner) {
-        const apply = (scrolled: boolean) => {
-            header.classList.toggle('border-line/70', scrolled);
-            header.classList.toggle('bg-bg', scrolled);
-            header.classList.toggle('border-transparent', !scrolled);
-            header.classList.toggle('bg-transparent', !scrolled);
-            header.classList.toggle('mix-blend-difference', !scrolled);
-            inner.classList.toggle('py-3', scrolled);
-            inner.classList.toggle('md:py-3.5', scrolled);
-            inner.classList.toggle('py-4', !scrolled);
-            inner.classList.toggle('md:py-5', !scrolled);
-        };
+    /** From where the lower end of the cloud is no longer closed down to the last of it, in cells. */
+    const BUMPS = 20;
 
-        const sentinel = document.createElement('div');
-        sentinel.setAttribute('aria-hidden', 'true');
-        sentinel.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:32px;pointer-events:none;';
-        document.body.prepend(sentinel);
+    /** From where the page's own cloud has closed up to where its highest heads come close to the letters, in cells. */
+    const CRESTS = 50;
 
-        new IntersectionObserver(([entry]) => apply(!entry.isIntersecting)).observe(sentinel);
+    const DARK = 0.3;
+
+    const isHome = document.querySelector('[data-cloud]') !== null;
+
+    if (header && isHome) {
+        const still = prefersReducedMotion();
+
+        gsap.ticker.add(() => {
+            const { cell } = view;
+            const edges = cloudEdges();
+            const { height } = boxOf(header);
+            const isAbove = edges === undefined || edges.bottom + BUMPS * cell <= height * 0.6;
+            const isNight = sunlight().night > DARK;
+            // The heads of this cloud stay white at night, and so would the letters in front of them.
+            const isInside = !isAbove && edges.top - (isNight ? CRESTS * cell : 0) < height * 0.4;
+
+            // Without motion there is no fog, and at night it is as dark as the letters would be.
+            const isOnCloud = still || isNight ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
+
+            const isCovered = isInside || (still && view.y >= 24);
+
+            header.toggleAttribute('data-on-cloud', isOnCloud);
+            header.toggleAttribute('data-covered', isCovered);
+        });
+    } else if (header) {
+        const cover = () => header.toggleAttribute('data-covered', window.scrollY >= 24);
+
+        cover();
+        window.addEventListener('scroll', cover, { passive: true });
+    }
+
+    const name = header?.querySelector<HTMLElement>('[data-waits]');
+
+    const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
+
+    if (header && name && greeting) {
+        // The greeting says it first. This one comes in with the cloud that has covered it.
+        gsap.ticker.add(() => {
+            name.toggleAttribute(
+                'data-waits',
+                !header.hasAttribute('data-on-cloud') && view.y < view.height && bottomOf(greeting) > 0,
+            );
+        });
     }
 
     const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
@@ -73,65 +379,22 @@ const NAV = [
 
     // An unmatched id clears every link.
     const setActive = (id: string) => {
-        for (const [linkId, link] of byId) {
-            const on = linkId === id;
-            link.classList.toggle('nav-active', on);
-
-            if (on) link.setAttribute('aria-current', 'true');
-            else link.removeAttribute('aria-current');
-        }
+        for (const [linkId, link] of byId) link.ariaCurrent = linkId === id ? 'true' : null;
     };
 
-    // Jumps land a section's content, not its top padding, under the header, so measure from there.
-    const contentTop = (el: HTMLElement) =>
-        el.getBoundingClientRect().top + parseFloat(getComputedStyle(el).paddingTop);
-
     if (location.pathname === '/') {
-        const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-minimap]')).map((el) => ({
-            el,
-            navId: el.dataset.nav ?? el.id,
-        }));
-
+        const sections = Array.from(document.querySelectorAll<HTMLElement>('[data-section]'));
         let current: string | undefined;
-        let queued = false;
 
-        const update = () => {
-            queued = false;
-            // Section jumps land content at scroll-margin-top (5.5rem in global.css); 4px absorbs subpixel rounding.
-            const line = window.scrollY + parseFloat(getComputedStyle(document.documentElement).fontSize) * 5.5 + 4;
-            const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-            let id = '';
-
-            for (const { el, navId } of sections) {
-                if (contentTop(el) + window.scrollY <= line) id = navId;
-            }
-
-            // The last sections can't reach the reading line. At the end, honour a jump to one still on screen, else the last.
-            if (atEnd) {
-                const jumpedTo = sections.find(
-                    ({ el }) => el.id && `#${el.id}` === location.hash && contentTop(el) >= 0,
-                );
-
-                id = (jumpedTo ?? sections.at(-1))?.navId ?? id;
-            }
+        gsap.ticker.add(() => {
+            const reached = sections.findLast((el) => boxOf(el).y <= view.height * 0.4);
+            const id = (view.y >= maxScroll() - 2 ? sections.at(-1) : reached)?.id ?? '';
 
             if (id === current) return;
+
             current = id;
             setActive(id);
-        };
-
-        window.addEventListener(
-            'scroll',
-            () => {
-                if (queued) return;
-                queued = true;
-                requestAnimationFrame(update);
-            },
-            { passive: true },
-        );
-        window.addEventListener('hashchange', update);
-        window.addEventListener('resize', update);
-        update();
+        });
     } else if (location.pathname.startsWith('/work')) {
         setActive('work');
     }

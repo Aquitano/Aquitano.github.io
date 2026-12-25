@@ -1,0 +1,130 @@
+---
+import type { ImageMetadata } from 'astro';
+import { isOperable, operations } from '../lib/data';
+
+interface Props {
+    id: string;
+    art: ImageMetadata;
+}
+
+const { id, art } = Astro.props;
+
+const operable = isOperable(id) ? id : undefined;
+---
+
+{/* A picture made of blocks, and the key below it that says what a visitor can do with it. The key and the picture are
+    one button. A flight has a place that somebody chooses, and everything else only happens. */}
+<div data-toy={id} class="toy" style={`--w: ${art.width}; --h: ${art.height}`}>
+    <div data-toy-stand class="stand">
+        <img data-toy-art src={art.src} width={art.width} height={art.height} alt="" class="pixels art" />
+        <canvas aria-hidden="true"></canvas>
+    </div>
+    {operable === 'frontiers-to-space' && (
+        <div
+            data-operate={id}
+            role="slider"
+            tabindex="0"
+            aria-label={operations[operable].does}
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="74"
+            class="operate slides"
+        >
+            <span data-operate-key class="key pixel">
+                <span class="does">{operations[operable].does}</span>
+                <span data-says class="says" />
+            </span>
+        </div>
+    )}
+    {operable && operable !== 'frontiers-to-space' && (
+        <button data-operate={id} data-ends={operations[operable].ends} type="button" class="operate">
+            <span data-operate-key class="key pixel">
+                <span class="does">{operations[operable].does}</span>
+                <span aria-hidden="true" class="says">
+                    {operations[operable].says}
+                </span>
+            </span>
+        </button>
+    )}
+</div>
+
+<style>
+    /* `--most` is the room there is for the picture, as wide and as tall as it may be. */
+    .toy {
+        --block: min(var(--most-wide) / var(--w), var(--most-tall) / var(--h));
+        --key-tall: calc(17 * var(--dot));
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        justify-items: center;
+        width: fit-content;
+        padding-bottom: calc(var(--key-tall) + 8 * var(--dot));
+    }
+
+    .stand {
+        position: relative;
+        width: calc(var(--w) * var(--block));
+        height: calc(var(--h) * var(--block));
+    }
+
+    .art {
+        width: 100%;
+        height: 100%;
+    }
+
+    /* src/lib/toys.ts counts with the same share. */
+    canvas {
+        position: absolute;
+        inset: -30%;
+        width: 160%;
+        height: 160%;
+        max-width: none;
+        pointer-events: none;
+    }
+
+    .toy[data-ready] .art {
+        visibility: hidden;
+    }
+
+    .operate {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: none;
+        width: 100%;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    @media (scripting: enabled) {
+        .operate {
+            display: block;
+        }
+    }
+
+    /* A swipe up or down still scrolls the page. */
+    .slides {
+        scroll-margin-top: var(--header);
+        cursor: ew-resize;
+        touch-action: pan-y pinch-zoom;
+    }
+
+    .key {
+        position: absolute;
+        bottom: 0;
+        left: 50%;
+        display: grid;
+        text-align: center;
+        translate: -50% 0;
+    }
+
+    .key > span {
+        grid-area: 1 / 1;
+    }
+
+    .operate:not([data-busy]) .says,
+    .operate[data-busy] .does {
+        visibility: hidden;
+    }
+</style>

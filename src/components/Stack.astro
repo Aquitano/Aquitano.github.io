@@ -1,55 +1,178 @@
 ---
-import { languages, stack } from '../lib/data';
-import SectionHeading from './SectionHeading.astro';
+import { headings, stack, type Tool } from '../lib/data';
+
+/** The ones that say where I used them come first. */
+const placedFirst = (tools: Tool[]) => tools.toSorted((a, b) => Number(!a.at) - Number(!b.at));
 ---
 
-<section id="stack" data-stack-section data-minimap="Stack" class="section-x section-y">
-    <SectionHeading index="04" title="Stack" />
-    <div class="grid grid-cols-1 gap-px overflow-hidden border border-line bg-line min-[360px]:grid-cols-2 lg:grid-cols-4">
-        {stack.map((group) => (
-            <div data-stack-col class="min-w-0 bg-bg px-5 py-6 md:p-8">
-                <h3 class="meta mb-5 wrap-break-word text-accent">{group.label}</h3>
-                <ul class="space-y-2">
-                    {group.items.map((item) => (
-                        <li class="group/item flex items-center text-sm text-fg/85 transition-colors duration-200 hover:text-fg md:text-base">
-                            <span
-                                aria-hidden="true"
-                                class="inline-block w-0 overflow-hidden text-accent opacity-0 transition-all duration-300 ease-out-strong group-hover/item:w-5 group-hover/item:opacity-100"
-                            >
-                                ✦
-                            </span>
-                            {item}
-                        </li>
-                    ))}
-                </ul>
+<section id="stack" data-section="Stack" data-stop="Stack" data-utc="12:58" class="stack">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.stack}
+    </h2>
+    <dl class="section-x">
+        {stack.map(({ label, text, tools }) => (
+            <div class="group">
+                <dt class="label pixel">{label}</dt>
+                <dd class="tools">
+                    <ul class="tiles pixel">
+                        {placedFirst(tools).map(({ name, at }) => (
+                            <li class="tool">
+                                {at ? (
+                                    <>
+                                        <button data-tile type="button" aria-expanded="false" class="tile key">
+                                            {name}
+                                        </button>
+                                        <span data-place class="place">
+                                            {at}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span class="tile plain">{name}</span>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                    {text && <p class="text pixel">{text}</p>}
+                </dd>
             </div>
         ))}
-    </div>
-    <div data-stack-col class="flex items-baseline gap-x-8 border border-t-0 border-line px-5 py-5 md:px-8">
-        <span class="meta">Spoken</span>
-        <div class="flex flex-col gap-x-8 gap-y-2 sm:flex-row sm:flex-wrap">
-            {languages.map((lang) => (
-                <span class="font-mono text-xs text-fg/85">
-                    {lang.label} <span class="text-muted">· {lang.level}</span>
-                </span>
-            ))}
-        </div>
-    </div>
+    </dl>
 </section>
 
+<style>
+    .stack {
+        padding-block: calc(70 * var(--dot)) calc(60 * var(--dot));
+        color: var(--ink);
+        scroll-margin-top: calc(var(--header) - 60 * var(--dot));
+    }
+
+    /* All groups share the two columns, and the first one has room for the longest heading. */
+    dl {
+        display: grid;
+        grid-template-columns: minmax(max-content, 30fr) minmax(0, 70fr);
+        column-gap: calc(10 * var(--dot));
+    }
+
+    .group {
+        display: grid;
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+        align-items: start;
+        padding-block: calc(13 * var(--dot)) calc(4 * var(--dot));
+        background: repeating-linear-gradient(
+                90deg,
+                var(--cloud-shade) 0 var(--cell),
+                transparent 0 calc(3 * var(--cell))
+            )
+            0 0 / 100% var(--cell) no-repeat;
+    }
+
+    .label {
+        --size: calc(2 * var(--dot));
+        line-height: calc(12 * var(--size));
+    }
+
+    /* Every row has room below it for the board that says where I used something. */
+    .tiles {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 calc(6 * var(--dot));
+    }
+
+    .tool {
+        position: relative;
+        padding-bottom: calc(20 * var(--dot));
+    }
+
+    .tile {
+        display: block;
+        --key-foot: var(--cloud-shade);
+        line-height: calc(19 * var(--size));
+    }
+
+    .plain {
+        padding: 0 calc(5 * var(--size)) calc(2 * var(--size));
+    }
+
+    /* A wooden board that hangs from its tile on two strings */
+    .place {
+        position: absolute;
+        top: calc(21 * var(--size));
+        left: calc(4 * var(--size) + var(--aside, 0px));
+        z-index: 1;
+        padding: 0 calc(5 * var(--size));
+        border-top: calc(2 * var(--size)) solid transparent;
+        background: #ffcf40 padding-box;
+        color: #2c1c08;
+        line-height: calc(15 * var(--size));
+        white-space: nowrap;
+        scroll-margin: var(--header) 0 calc(8 * var(--size));
+    }
+
+    .place::before {
+        content: '';
+        position: absolute;
+        inset: calc(-2 * var(--size)) auto 100% calc(4 * var(--size) - var(--aside, 0px));
+        width: calc(13 * var(--size));
+        border: solid #6d4422;
+        border-width: 0 var(--size);
+    }
+
+    @media (scripting: enabled) {
+        .tile:not([aria-expanded='true']) + .place {
+            display: none;
+        }
+    }
+
+    @media (scripting: none) {
+        .place {
+            position: relative;
+            inset: 0;
+            display: block;
+        }
+    }
+
+    .text {
+        max-width: calc(330 * var(--dot));
+        margin-bottom: calc(10 * var(--dot));
+        color: var(--ink-soft);
+        line-height: calc(17 * var(--dot));
+    }
+
+    @media (orientation: portrait) {
+        dl {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .group {
+            row-gap: calc(8 * var(--dot));
+        }
+    }
+</style>
+
 <script>
-    import { gsap, offscreen, prefersReducedMotion } from '../lib/gsap';
+    import { bringIntoView } from '../lib/lenis';
 
-    const root = document.querySelector<HTMLElement>('[data-stack-section]');
+    /** One board hangs at a time, so that none of them covers another one. */
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('[data-tile]')];
 
-    const items = offscreen(gsap.utils.toArray<HTMLElement>('[data-stack-col] > *'));
+    for (const tile of tiles) {
+        const place = tile.nextElementSibling;
+        const list = tile.closest('ul');
 
-    if (root && items.length && !prefersReducedMotion()) {
-        gsap.from(items, {
-            opacity: 0,
-            y: 32,
-            stagger: 0.07,
-            scrollTrigger: { trigger: root, start: 'top 80%', once: true },
+        tile.addEventListener('click', () => {
+            const isOpen = tile.ariaExpanded === 'true';
+
+            for (const other of tiles) other.ariaExpanded = String(other === tile && !isOpen);
+
+            if (isOpen || !(place instanceof HTMLElement) || !list) return;
+
+            place.style.removeProperty('--aside');
+            const over = place.getBoundingClientRect().right - list.getBoundingClientRect().right;
+
+            if (over > 0) place.style.setProperty('--aside', `${-Math.ceil(over)}px`);
+
+            bringIntoView(place);
         });
     }
 </script>

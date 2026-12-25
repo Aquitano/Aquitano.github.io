@@ -1,265 +1,797 @@
 ---
-import { site, socials } from '../lib/data';
+import far from '../assets/land/land-far.png';
+import field from '../assets/land/land-field.png';
+import hutShut from '../assets/land/hut-shut.png';
+import hut from '../assets/land/hut.png';
+import balloon from '../assets/pixel/balloon-large.png';
+import { contact, facts, site, socials } from '../lib/data';
 import { buildSha, commitUrl, buildDate } from '../lib/buildStamp';
-import { opticalIndent } from '../lib/displayTitle';
+import { pixelPath } from '../lib/pixelPath';
+import LandImage from './LandImage.astro';
+import Link from './Link.astro';
 
-const isHome = Astro.url.pathname === '/';
+/** Only the home page has a crew that could say something. */
+const onHome = Astro.url.pathname === '/';
+
+const copyIcon = pixelPath([
+    '###########..',
+    '#.........#..',
+    '#.........#..',
+    '#.........###',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '#.........#.#',
+    '###########.#',
+    '..#.........#',
+    '..###########',
+]);
+
+const doneIcon = pixelPath([
+    '.............',
+    '...........##',
+    '..........###',
+    '.........###.',
+    '........###..',
+    '##.....###...',
+    '###...###....',
+    '.###.###.....',
+    '..#####......',
+    '...###.......',
+    '....#........',
+    '.............',
+    '.............',
+]);
 ---
 
 <footer
     id="contact"
-    data-footer
-    data-minimap="Contact"
-    class:list={[
-        'section-x relative overflow-hidden pb-8',
-        isHome ? 'section-y--major pointer-fine:pb-20' : 'section-y--lead border-t border-line',
-    ]}
+    data-section="Contact"
+    data-stop="Contact"
+    data-utc="13:05"
+    data-ground
+    class="ending relative overflow-clip"
 >
-    <div class="mb-16 md:mb-24">
-        <p data-footer-reveal class="meta mb-6">
-            {isHome && <span class="text-accent">/05 </span>}Got an interesting problem?
-        </p>
-        <a href={`mailto:${site.email}`} class="group block w-fit">
-            <span class="block overflow-y-clip pb-[0.06em]">
-                <span
-                    data-footer-headline
-                    class="display block text-[clamp(2.8rem,11.5vw,11rem)] transition-colors duration-300 group-hover:text-accent group-focus-visible:text-accent"
-                >
-                    <span style={opticalIndent('Let’s')}>Let’s</span>{' '}
-                    <span class="whitespace-nowrap">
-                        Talk
-                        <span
-                            aria-hidden="true"
-                            class="ml-[0.1em] inline-block align-baseline text-[0.55em] transition-transform duration-300 ease-out-strong group-hover:translate-x-[0.1em] group-hover:-translate-y-[0.1em]"
-                        >
-                            ↗
-                        </span>
-                    </span>
+    <div class="section-x relative z-10">
+        <h2 data-sky-words class="heading display">
+            {contact.heading}
+        </h2>
+        <i data-sun-ends class="sun-ends" />
+    </div>
+    <div aria-hidden="true">
+        <div class="land far" style={`--w: ${far.width}; --h: ${far.height}`}>
+            <LandImage image={far} />
+        </div>
+        <div class="land field" style={`--w: ${field.width}; --h: ${field.height}`}>
+            <LandImage image={field} data-field />
+        </div>
+    </div>
+    {/* The address stands on the hill in letters as tall as trees. */}
+    <div class="hillside z-10">
+        <button data-copy-email={site.email} type="button" class="address pixel cursor-pointer">
+            <span class="sr-only">{contact.copies}:</span>
+            <span data-email-text data-glows={site.email} class="address-text">
+                {site.email}
+            </span>
+            <svg viewBox="0 0 13 13" class="address-icon" aria-hidden="true">
+                <path class="when-idle" d={copyIcon} />
+                <path class="when-copied" d={doneIcon} />
+            </svg>
+        </button>
+        <noscript>
+            <a href={`mailto:${site.email}`} class="address pixel">
+                <span class="address-text">{site.email}</span>
+            </a>
+        </noscript>
+    </div>
+    <p data-copy-status role="status" class="bubble pixel z-10 noscript:hidden"></p>
+    {onHome && (
+        <div class="tells pixel z-10">
+            <p>{facts.student}</p>
+            <p class="languages">{facts.languages}</p>
+        </div>
+    )}
+    <div class="meadow section-x pixel z-10">
+        <ul class="guide">
+            {socials.map((social) => (
+                <li>
+                    <Link href={social.href} rel="me noopener noreferrer" class="guide-link">
+                        <span class="sign pixel">{social.label}</span>
+                    </Link>
+                </li>
+            ))}
+        </ul>
+        <div class="stone pixel">
+            <p>
+                ©{new Date().getFullYear()} {site.name}
+            </p>
+            {buildSha && (
+                <p>
+                    Build{' '}
+                    {commitUrl ? (
+                        <Link href={commitUrl} class="link touch-target">
+                            {buildSha}
+                        </Link>
+                    ) : (
+                        buildSha
+                    )}
+                    {buildDate && `, ${buildDate}`}
+                </p>
+            )}
+        </div>
+        <a href="/privacy" class="hut">
+            <span class="picture" style={`--w: ${hut.width}; --h: ${hut.height}`}>
+                <LandImage image={hut} />
+                <span class="shutters">
+                    <LandImage image={hutShut} />
                 </span>
             </span>
+            <span class="board pixel">Privacy</span>
         </a>
-        <div data-footer-reveal>
-            <button
-                data-copy-email
-                data-email={site.email}
-                type="button"
-                aria-label={`Copy email address: ${site.email}`}
-                class="pressable group/copy mt-3 flex min-h-11 cursor-pointer flex-wrap items-center gap-x-3 gap-y-2 py-3 font-mono text-xs text-muted transition-[color,transform] duration-200 hover:text-fg noscript:hidden"
-            >
-                <span data-copy-text>{site.email}</span>
-                <span data-copy-status role="status" aria-live="polite" class="inline-flex items-center">
-                    <span
-                        data-copy-default
-                        aria-hidden="true"
-                        class="rounded-full border border-line px-2.5 py-0.5 text-[0.625rem] tracking-[0.14em] uppercase transition-colors duration-200 group-hover/copy:border-accent/60 group-hover/copy:text-accent"
-                    >
-                        Copy
-                    </span>
-                    <span
-                        data-copy-done
-                        class="pop-in hidden rounded-full border border-transparent bg-accent px-2.5 py-0.5 text-[0.625rem] font-medium tracking-[0.14em] text-black uppercase"
-                    >
-                        Copied <span aria-hidden="true">✓</span>
-                    </span>
-                    <span
-                        data-copy-fail
-                        class="hidden rounded-full border border-line px-2.5 py-0.5 text-[0.625rem] tracking-[0.14em] text-muted uppercase"
-                    >
-                        Select and copy
-                    </span>
-                </span>
-            </button>
-        </div>
-    </div>
-
-    <div
-        data-footer-reveal
-        class="grid divide-y divide-line border-y border-line sm:grid-cols-3 sm:divide-y-0 sm:border-x"
-    >
-        {socials.map((social) => (
-            <a
-                href={social.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="group flex items-center justify-between border-line py-5 transition-colors duration-300 hover:bg-bg-raise active:bg-bg-raise sm:border-r sm:px-5 sm:last:border-r-0"
-            >
-                <div>
-                    <p class="text-sm font-medium">{social.label}</p>
-                    <p class="font-mono text-[0.6875rem] text-muted">{social.handle}</p>
-                </div>
-                <span class="sr-only">(opens in new tab)</span>
-                <span
-                    aria-hidden="true"
-                    class="text-muted transition-[color,transform] duration-300 ease-out-strong group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-accent group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5 group-focus-visible:text-accent"
-                >
-                    ↗
-                </span>
-            </a>
-        ))}
-    </div>
-
-    <div class="mt-8 flex flex-col gap-3 sm:border-x sm:border-transparent sm:px-5 md:flex-row md:items-center md:justify-between lg:grid lg:grid-cols-3 lg:gap-0 lg:px-0 *:lg:px-5">
-        {/* Each dot is bound to the item after it, so a wrapped line never ends on a separator. */}
-        <p class="meta">
-            ©2026 {site.name}{' '}
-            <span class="whitespace-nowrap max-[359px]:hidden md:max-xl:hidden">· {site.location}</span>{' '}
-            <span aria-hidden="true">·</span>&nbsp;
-            <a href="/privacy" class="link-line touch-target text-fg transition-colors duration-200 hover:text-accent">
-                Privacy
-            </a>
-        </p>
-        {buildSha && (
-            <p class="meta flex items-center gap-1.5">
-                <span>Build</span>
-                {commitUrl ? (
-                    <a
-                        href={commitUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        class="link-line touch-target text-fg transition-colors duration-200 hover:text-accent"
-                    >
-                        {buildSha}
-                        <span class="sr-only">(opens in new tab)</span>
-                    </a>
-                ) : (
-                    <span class="text-fg">{buildSha}</span>
-                )}
-                {buildDate && (
-                    <>
-                        <span aria-hidden="true">·</span>
-                        <span>{buildDate}</span>
-                    </>
-                )}
-            </p>
-        )}
-        <div class="flex items-center lg:col-start-3 lg:justify-end">
-            <a href="#main-content" class="link-line touch-target meta inline-block text-fg">
-                Back to top <span aria-hidden="true">↑</span>
-            </a>
-        </div>
+        <a href="#main-content" data-tethered class="tethered">
+            <span class="picture" style={`--w: ${balloon.width}; --h: ${balloon.height}`}>
+                <LandImage image={balloon} />
+            </span>
+            <span class="sign sign-plain pixel">Back to top</span>
+        </a>
     </div>
 </footer>
 
 <style>
-    /* Pop for state-change feedback (the "Copied" pill) */
-    .pop-in {
-        animation: pop-in 320ms var(--ease-out-strong) both;
+    /* One picture from the sky down to the visitor's feet, and every word in it is part of something that stands there.
+       `--meadow` is how much shows of the 150 rows that a tall screen can add to the foreground of the drawing, and
+       everything else is counted up from there. */
+    .ending {
+        --meadow: clamp(48 * var(--cell), 17svh, 150 * var(--cell));
+        --ridge: calc(var(--meadow) + 150 * var(--cell));
+        --room: calc(100svh - var(--header) - var(--ridge) - 14 * var(--cell));
+        --above: calc(10 * var(--cell));
+        min-height: 100svh;
+        padding-top: calc(var(--header) + var(--above));
+        padding-bottom: var(--ridge);
+        scroll-margin-top: 0;
     }
 
-    @keyframes pop-in {
-        0% {
-            transform: scale(0.5);
-            opacity: 0;
+    .heading {
+        width: 7.4em;
+        margin-left: -0.03em;
+        font-size: max(2.25rem, min((100vw - 2 * var(--gutter)) / 7.3, var(--room) / 2));
+        letter-spacing: -0.015em;
+        line-height: 0.98;
+    }
+
+    /* Below the words, and only as low as the hill leaves it in sight. Where that is no room it sets behind the hill, or
+       it stands beside words that leave some there. */
+    .sun-ends {
+        --dips: calc(8 * var(--cell));
+        --hill: calc(100svh - var(--header) - var(--above) - var(--ridge) + var(--dips) - 0.9 * var(--sun));
+        position: absolute;
+        top: min(100% + 1.3 * var(--sun), max(var(--highest, 100% + 0.9 * var(--sun)), var(--hill)));
+        left: 82vw;
+    }
+
+    .far {
+        bottom: calc(var(--meadow) + 72 * var(--cell));
+    }
+
+    .field {
+        bottom: calc(var(--meadow) - 150 * var(--cell));
+    }
+
+    .hillside,
+    .bubble,
+    .meadow {
+        position: absolute;
+    }
+
+    /* The letters keep their place on the slope of the drawing, whose middle is the middle of the screen. */
+    .hillside {
+        bottom: calc(var(--meadow) + 100 * var(--cell));
+        left: var(--gutter);
+    }
+
+    .address {
+        /* The address and the icon behind it take 197 of these. */
+        --size: min(2 * var(--cell), (100vw - 2 * var(--gutter)) / 197);
+        --side: var(--chalk-shade, #9db4e6);
+        position: relative;
+        display: block;
+        color: var(--chalk, #fff);
+        white-space: nowrap;
+        text-shadow:
+            calc(var(--shade-x) * var(--size) / 2) 0 var(--side),
+            calc(var(--shade-x) * var(--size)) calc(var(--size) / 2) var(--side),
+            calc(var(--shade-x) * var(--size) * 2) calc(var(--size) * 1.5) rgb(6 24 40 / 0.55);
+    }
+
+    /* What they stand on */
+    .address::before {
+        content: '';
+        position: absolute;
+        inset: calc(14 * var(--size)) calc(3 * var(--size)) auto;
+        z-index: -1;
+        height: calc(3 * var(--size));
+        background: repeating-linear-gradient(90deg, #6d4422 0 var(--size), transparent 0 calc(8 * var(--size)));
+    }
+
+    /* Lamps in the wood shine up at them when it gets dark. */
+    .address::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 calc(1 * var(--size));
+        z-index: -1;
+        height: calc(17 * var(--size));
+        background: url('../assets/land/lamp.png') 0 0 / calc(12 * var(--size)) 100%;
+        image-rendering: pixelated;
+    }
+
+    .address-text {
+        display: block;
+    }
+
+    /* The same letters once more, in the light of the lamps */
+    .address-text::after {
+        --side: #c98f3a;
+        content: attr(data-glows) / '';
+        position: absolute;
+        inset: 0;
+        color: #fff6cf;
+        text-shadow:
+            calc(var(--shade-x) * var(--size) / 2) 0 var(--side),
+            calc(var(--shade-x) * var(--size)) calc(var(--size) / 2) var(--side);
+    }
+
+    /* The lamps go on one after the other, and all go out together. There are 15 of them. */
+    .address::after,
+    .address-text::after {
+        clip-path: inset(
+            calc(-4 * var(--size)) calc(100% + 4 * var(--size)) calc(-4 * var(--size)) calc(-4 * var(--size))
+        );
+    }
+
+    .ending[data-dark] .address::after,
+    .ending[data-dark] .address-text::after {
+        clip-path: inset(calc(-4 * var(--size)) calc(-4 * var(--size)));
+    }
+
+    .ending[data-dark] .address-icon {
+        background: #fff6cf;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .ending[data-dark] .address::after,
+        .ending[data-dark] .address-text::after {
+            transition: clip-path 1.2s steps(15);
         }
-        70% {
-            transform: scale(1.12);
-        }
-        100% {
-            transform: scale(1);
-            opacity: 1;
+
+        .ending[data-dark] .address-icon {
+            transition: background-color 0s 1.2s;
         }
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .pop-in {
-            animation: none;
+    /* Once the address is copied they run along it, by day as well, and stay on while the crew says so. */
+    .address[data-copied]::after,
+    .address[data-copied] .address-text::after {
+        clip-path: inset(calc(-4 * var(--size)) calc(-4 * var(--size)));
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .address[data-copied]::after,
+        .address[data-copied] .address-text::after {
+            animation: lamps-run 450ms steps(15);
+        }
+    }
+
+    @keyframes lamps-run {
+        from {
+            clip-path: inset(
+                calc(-4 * var(--size)) calc(100% + 4 * var(--size)) calc(-4 * var(--size)) calc(-4 * var(--size))
+            );
+        }
+    }
+
+    /* The letters go down between the posts they stand on. */
+    .address:active .address-text {
+        translate: 0 calc(var(--size) / 2);
+    }
+
+    .address-icon {
+        position: absolute;
+        top: calc(5 * var(--size));
+        left: calc(100% + 5 * var(--size));
+        height: calc(13 * var(--size) / 2);
+        padding: calc(var(--size) / 2);
+        background: var(--chalk, #fff);
+        fill: #174a5c;
+        box-sizing: content-box;
+        shape-rendering: crispEdges;
+    }
+
+    .address:not([data-copied]) .when-copied,
+    .address[data-copied] .when-idle {
+        display: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .address:hover,
+        .address:hover .address-text::after {
+            color: #ffd75e;
+        }
+    }
+
+    @media (scripting: none) {
+        button.address {
+            display: none;
+        }
+    }
+
+    .bubble,
+    .tells {
+        background: #fff;
+        color: #1b2140;
+        box-shadow:
+            var(--size) 0 #fff,
+            calc(-1 * var(--size)) 0 #fff;
+    }
+
+    .bubble::after,
+    .tells::after {
+        content: '';
+        position: absolute;
+        top: 100%;
+        width: calc(9 * var(--size));
+        background: #fff;
+    }
+
+    /* The crew says it, because it is the crew that cheers. */
+    .bubble {
+        right: max(1rem, 20% - 48 * var(--cell));
+        bottom: calc(var(--meadow) + 66 * var(--cell));
+        padding: calc(3 * var(--size)) calc(6 * var(--size));
+        line-height: calc(14 * var(--size));
+    }
+
+    .bubble:empty {
+        visibility: hidden;
+    }
+
+    .bubble::after {
+        left: 50%;
+        height: calc(6 * var(--size));
+        clip-path: polygon(0 0, 100% 0, 100% 33%, 67% 33%, 67% 67%, 33% 67%, 33% 100%, 0 100%);
+    }
+
+    /* One of them is him. He says this left of where the parachute comes down, and only one of them speaks at a time.
+       Between their heads and the address on the hill are 41 rows of the drawing, and it takes 50 pixels of the type.
+       The longest line makes it 186 pixels of the type wide, and it keeps to the margin on a narrow phone. */
+    .tells {
+        --size: min(var(--dot), 41 * var(--cell) / 50);
+        --tail: calc(5 * var(--size));
+        position: absolute;
+        right: min(27.5vw, 100vw - var(--gutter) - 186 * var(--size));
+        width: min-content;
+        bottom: calc(var(--meadow) + 56 * var(--cell) + var(--tail));
+        padding: calc(2 * var(--size)) calc(6 * var(--size)) calc(3 * var(--size));
+        line-height: calc(13 * var(--size));
+    }
+
+    .tells::after {
+        right: calc(3 * var(--size));
+        height: var(--tail);
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 67% 100%, 67% 67%, 33% 67%, 33% 33%, 0 33%);
+    }
+
+    .tells .languages {
+        color: #56618c;
+        white-space: nowrap;
+    }
+
+    .bubble:not(:empty) + .tells {
+        visibility: hidden;
+    }
+
+    /* Nobody stands there without a script. */
+    @media (scripting: none) {
+        .tells::after {
+            display: none;
+        }
+    }
+
+    /* Only the home page has a crew that could say it. */
+    :global(body:not(:has([data-hero]))) .bubble::after {
+        display: none;
+    }
+
+    .meadow {
+        inset: auto 0 0;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: calc(4 * var(--cell));
+        height: calc(var(--meadow) + 27 * var(--cell));
+        padding-bottom: calc(6 * var(--cell));
+        pointer-events: none;
+    }
+
+    .meadow > * {
+        flex: none;
+        pointer-events: auto;
+        white-space: nowrap;
+    }
+
+    .guide {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        gap: calc(2 * var(--cell));
+        padding-bottom: calc(10 * var(--cell));
+    }
+
+    .guide::before {
+        content: '';
+        position: absolute;
+        inset: calc(-3 * var(--cell)) auto 0 calc(20 * var(--cell));
+        z-index: -1;
+        width: calc(4 * var(--cell));
+        background: linear-gradient(90deg, #a8703c 75%, #6d4422 0);
+    }
+
+    .guide::after {
+        content: '';
+        position: absolute;
+        bottom: calc(-1 * var(--cell));
+        left: calc(11 * var(--cell));
+        z-index: -1;
+        width: calc(22 * var(--cell));
+        height: calc(5 * var(--cell));
+        background: url('../assets/pixel/grass.svg') 0 0 / 100% 100%;
+        filter: brightness(var(--daylight, 1));
+    }
+
+    .guide-link,
+    .hut {
+        display: block;
+        width: fit-content;
+    }
+
+    /* The boards point both ways, like on every signpost. */
+    .guide li:nth-child(2) {
+        margin-left: calc(6 * var(--cell));
+    }
+
+    .guide li:nth-child(3) {
+        margin-left: calc(14 * var(--cell));
+    }
+
+    .stone {
+        position: relative;
+        padding: calc(4 * var(--cell)) calc(7 * var(--cell)) calc(6 * var(--cell));
+        background: var(--stone, #b9c3d6);
+        color: var(--carved, #1b2546);
+        box-shadow:
+            inset 0 var(--cell) var(--stone-lit, #e4eaf6),
+            inset calc(-1 * var(--cell)) 0 var(--stone-shade, #7d88a8);
+        clip-path: polygon(
+            0 calc(3 * var(--cell)),
+            var(--cell) calc(3 * var(--cell)),
+            var(--cell) var(--cell),
+            calc(3 * var(--cell)) var(--cell),
+            calc(3 * var(--cell)) 0,
+            calc(100% - 3 * var(--cell)) 0,
+            calc(100% - 3 * var(--cell)) var(--cell),
+            calc(100% - var(--cell)) var(--cell),
+            calc(100% - var(--cell)) calc(3 * var(--cell)),
+            100% calc(3 * var(--cell)),
+            100% 100%,
+            0 100%
+        );
+    }
+
+    .stone::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: calc(5 * var(--cell));
+        background: url('../assets/pixel/grass.svg') 0 0 / calc(22 * var(--cell)) 100% repeat-x;
+        filter: brightness(var(--daylight, 1));
+    }
+
+    .ending[data-dark] .stone {
+        --carved: #dfe8fb;
+    }
+
+    .picture {
+        position: relative;
+        display: block;
+        width: calc(var(--w) * var(--cell));
+        height: calc(var(--h) * var(--cell));
+    }
+
+    .hut {
+        position: relative;
+    }
+
+    /* Whoever asks for privacy gets it. */
+    .shutters {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        visibility: hidden;
+    }
+
+    .hut:is(:focus-visible, :active) .shutters {
+        visibility: visible;
+    }
+
+    .hut:active .board {
+        translate: -50% var(--cell);
+    }
+
+    .board {
+        position: absolute;
+        z-index: 1;
+        top: calc(17 * var(--cell));
+        left: 50%;
+        padding-inline: calc(2 * var(--size));
+        border: solid transparent;
+        border-width: 0 calc(3 * var(--size));
+        border-image: url('../assets/pixel/board.svg') 0 3 fill / 0 calc(3 * var(--size));
+        color: #2c1c08;
+        line-height: calc(15 * var(--size));
+        translate: -50% 0;
+    }
+
+    .tethered {
+        position: relative;
+        isolation: isolate;
+        display: grid;
+        justify-items: center;
+        width: fit-content;
+        padding-bottom: calc(6 * var(--cell));
+    }
+
+    .tethered .sign {
+        margin-top: calc(7 * var(--cell));
+    }
+
+    /* The line that holds it, down to its peg */
+    .tethered::before {
+        content: '';
+        position: absolute;
+        inset: calc(32 * var(--cell)) auto 0 calc(50% - var(--cell) / 2);
+        z-index: -1;
+        width: var(--cell);
+        background: linear-gradient(0deg, #6d4422 calc(3 * var(--cell)), #e8eeff 0);
+    }
+
+    /* Without its balloon the board falls to the ground. */
+    .tethered[data-loose] .sign {
+        translate: 0 calc(4 * var(--cell));
+    }
+
+    .tethered[data-loose]::before {
+        display: none;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .hut:hover .board {
+            filter: brightness(1.12);
+        }
+
+        .hut:hover .shutters {
+            visibility: visible;
+        }
+    }
+
+    /* On a phone the things in the meadow stand in two rows. */
+    @media (orientation: portrait) {
+        .ending {
+            --meadow: calc(94 * var(--cell));
+        }
+
+        .sun-ends {
+            --dips: 0px;
+            --highest: 0px;
+        }
+
+        .meadow {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            align-content: end;
+            align-items: end;
+            gap: calc(5 * var(--cell)) 0;
+            padding-bottom: calc(4 * var(--cell));
+        }
+
+        .stone {
+            order: 1;
+            justify-self: start;
+            padding-inline: calc(4 * var(--cell));
+        }
+
+        .hut {
+            order: 1;
+            justify-self: end;
+        }
+
+        .tethered {
+            justify-self: end;
+        }
+    }
+
+    @media (max-width: 40rem) {
+        .meadow,
+        .tells {
+            --dot: 1.3333px;
+        }
+
+        /* The build is one line of at most 176 dots, next to the hut. */
+        .stone {
+            --size: clamp(1px, (100vw - 2 * var(--gutter) - 70 * var(--cell)) / 176, 1.2px);
+        }
+    }
+
+    @media (max-width: 24rem) {
+        .meadow {
+            --dot: 1.2px;
+        }
+    }
+
+    @media (orientation: portrait) and (min-height: 44rem) {
+        .heading {
+            width: 5.95em;
+            font-size: min((100vw - 2 * var(--gutter)) / 5.9, var(--room) / 2.95);
+        }
+    }
+
+    /* Two lines, and the sun right of them */
+    @media (orientation: portrait) and (max-height: 43.99rem) {
+        .heading {
+            font-size: min(
+                max(2.25rem, min((100vw - 2 * var(--gutter)) / 7.3, var(--room) / 2)),
+                (100vw - 2.75rem - 28 * var(--cell)) / 6.75
+            );
+        }
+
+        .sun-ends {
+            left: calc(100vw - var(--gutter) - var(--sun));
+        }
+    }
+
+    /* The smallest phones: the foreground is lower and what stands in it smaller, until the sky has room for the words. */
+    @media (orientation: portrait) and (max-height: 38rem) {
+        .ending {
+            --above: calc(3 * var(--cell));
+            --meadow: clamp(66 * var(--cell), 100svh - var(--header) - 4.5rem - 153 * var(--cell), 94 * var(--cell));
+        }
+
+        .meadow {
+            --cell: 1.5px;
+        }
+    }
+
+    @media (orientation: landscape) {
+        .heading {
+            width: auto;
+            font-size: min((100vw - 2 * var(--gutter)) / 13.9, max(2.75rem, var(--room)));
+            white-space: nowrap;
+        }
+    }
+
+    /* A phone held sideways: the foreground sinks until the sky has room for the words with the sun right of them. What
+       stands in the meadow leaves a gap for the crew. */
+    @media (orientation: landscape) and (max-height: 30rem) {
+        .ending {
+            --above: var(--cell);
+            --meadow: clamp(-24 * var(--cell), 100svh - var(--header) - 2.5rem - 150 * var(--cell), 26 * var(--cell));
+        }
+
+        .heading {
+            font-size: min((74vw - 3rem) / 13.9, 2.1rem);
+        }
+
+        .sun-ends {
+            --highest: var(--sun);
+        }
+
+        .meadow {
+            --cell: 1.5px;
+            --dot: 1.2px;
+            justify-content: flex-start;
+            gap: 0.75rem;
+            padding-bottom: calc(3 * var(--cell));
+        }
+
+        .tethered {
+            margin-left: auto;
         }
     }
 </style>
 
 <script>
     import { track } from '../lib/analytics';
-    import { gsap, offscreen, prefersReducedMotion } from '../lib/gsap';
+    import { contact } from '../lib/data';
+    import { copyText } from '../lib/email';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { pushedBy } from '../lib/wind';
+    import { hear, tell } from '../lib/world';
 
-    const root = document.querySelector<HTMLElement>('[data-footer]');
+    const SHOWN_MS = 2400;
 
-    if (root && !prefersReducedMotion()) {
-        const tweens: ReturnType<typeof gsap.to>[] = [];
-        const [headline] = offscreen(gsap.utils.toArray<HTMLElement>('[data-footer-headline]'));
+    const button = document.querySelector<HTMLButtonElement>('[data-copy-email]');
 
-        if (headline) {
-            gsap.set(headline, { y: 0, yPercent: 110 });
-            tweens.push(
-                gsap.to(headline, {
-                    yPercent: 0,
-                    duration: 1.1,
-                    ease: 'power4.out',
-                    scrollTrigger: { trigger: root, start: 'clamp(top 75%)', once: true },
-                }),
-            );
-        }
+    const address = document.querySelector<HTMLElement>('[data-email-text]');
 
-        const reveals = offscreen(gsap.utils.toArray<HTMLElement>('[data-footer-reveal]'));
+    const status = document.querySelector<HTMLElement>('[data-copy-status]');
 
-        if (reveals.length) {
-            tweens.push(
-                gsap.from(reveals, {
-                    opacity: 0,
-                    y: 48,
-                    duration: 1,
-                    stagger: 0.08,
-                    scrollTrigger: { trigger: root, start: 'clamp(top 75%)', once: true },
-                }),
-            );
-        }
-
-        // Tabbing into the footer does not always scroll far enough to fire the reveal, which would leave a focused link invisible.
-        root.addEventListener('focusin', () => tweens.forEach((tween) => tween.progress(1)), { once: true });
-    }
-
-    const copy = async (text: string) => {
-        if (!navigator.clipboard?.writeText) return false;
-        await navigator.clipboard.writeText(text);
-
-        return true;
-    };
-
-    const btn = document.querySelector<HTMLButtonElement>('[data-copy-email]');
-
-    const def = btn?.querySelector<HTMLElement>('[data-copy-default]');
-
-    const done = btn?.querySelector<HTMLElement>('[data-copy-done]');
-
-    const fail = btn?.querySelector<HTMLElement>('[data-copy-fail]');
-
-    const emailText = btn?.querySelector<HTMLElement>('[data-copy-text]');
-
-    if (btn && def && done && fail) {
+    if (button && address && status) {
         let timer: ReturnType<typeof setTimeout>;
 
-        const selectEmail = () => {
-            if (!emailText) return;
-            const range = document.createRange();
-            range.selectNodeContents(emailText);
-            const sel = window.getSelection();
-            sel?.removeAllRanges();
-            sel?.addRange(range);
-        };
+        button.addEventListener('click', async ({ clientX: x, clientY: y }) => {
+            const copied = await copyText(button.dataset.copyEmail ?? '');
 
-        const flash = (ok: boolean) => {
-            def.classList.add('hidden');
-            done.classList.toggle('hidden', !ok);
-            fail.classList.toggle('hidden', ok);
-            clearTimeout(timer);
-            timer = setTimeout(() => {
-                done.classList.add('hidden');
-                fail.classList.add('hidden');
-                def.classList.remove('hidden');
-            }, 2000);
-        };
-
-        btn.addEventListener('click', async () => {
-            let ok = false;
-
-            try {
-                ok = await copy(btn.dataset.email ?? '');
-            } catch {
-                ok = false;
+            if (copied) {
+                track('email_copied');
+                tell('copied', { x, y });
+            } else {
+                getSelection()?.selectAllChildren(address);
             }
 
-            if (ok) track('email_copied');
-            else selectEmail();
-            flash(ok);
+            button.toggleAttribute('data-copied', copied);
+            status.textContent = copied ? contact.copied : contact.failed;
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+                button.removeAttribute('data-copied');
+                status.textContent = '';
+            }, SHOWN_MS);
         });
     }
+
+    const tethered = document.querySelector<HTMLElement>('[data-tethered]');
+
+    const balloon = tethered?.querySelector<HTMLElement>('.picture');
+
+    /** How far a gust bends the line of the balloon in the meadow, in degrees. */
+    const BENDS = 26;
+
+    hear('gust', (at) => {
+        if (!balloon || gsap.isTweening(balloon)) return;
+
+        const { left, top, width, height } = balloon.getBoundingClientRect();
+
+        if (top > window.innerHeight) return;
+
+        const push = pushedBy(at, { x: left + width / 2, y: top + height / 2 });
+        gsap.fromTo(
+            balloon,
+            { rotation: 0 },
+            {
+                keyframes: { rotation: [0, push.x * BENDS, push.x * BENDS * -0.4, push.x * BENDS * 0.15, 0] },
+                duration: 2.2,
+                transformOrigin: '50% 160%',
+                clearProps: 'transform',
+            },
+        );
+    });
+
+    /** The balloon lets go and leaves through the top of the screen, while the page follows it up. */
+    const takeOff = () => {
+        if (!tethered || !balloon || prefersReducedMotion() || gsap.isTweening(balloon)) return;
+
+        const { left, top, height } = balloon.getBoundingClientRect();
+        tethered.toggleAttribute('data-loose', true);
+        gsap.set(balloon, { position: 'fixed', left, top });
+        gsap.timeline({
+            onComplete: () => {
+                gsap.set(balloon, { clearProps: 'all' });
+                tethered.removeAttribute('data-loose');
+            },
+        })
+            .to(balloon, { y: -top - height, duration: 1.7, ease: 'power1.in' })
+            .to(balloon, { x: -height / 5, duration: 0.85, ease: 'sine.inOut', repeat: 1, yoyo: true }, 0);
+    };
+
+    tethered?.addEventListener('click', takeOff);
 </script>

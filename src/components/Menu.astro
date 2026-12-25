@@ -1,0 +1,297 @@
+---
+import type { CollectionEntry } from 'astro:content';
+import { headings, jobs, yearsOf } from '../lib/data';
+
+interface Props {
+    work: CollectionEntry<'work'>[];
+}
+
+const { work } = Astro.props;
+
+type Row = { href: string; label: string; years?: string };
+
+/** `ground` is what the page has behind the place of the lead. All rows below one are on the cloud. */
+const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[] = [
+    { lead: { href: '#top', label: 'Launch', ground: 'dusk' }, rows: [] },
+    {
+        lead: { href: '#experience', label: 'Jobs', ground: 'cloud' },
+        rows: jobs.map(({ id, company, dates }) => ({ href: `#${id}`, label: company, years: yearsOf(dates) })),
+    },
+    { lead: { href: '#agents', label: 'Agents', ground: 'cloud' }, rows: [] },
+    {
+        lead: { href: '#work', label: headings.projects, ground: 'cloud' },
+        rows: work.map(({ id, data: { title } }) => ({ href: `#project-${id}`, label: title })),
+    },
+    { lead: { href: '#stack', label: headings.stack, ground: 'cloud' }, rows: [] },
+    { lead: { href: '#contact', label: 'Contact', ground: 'day' }, rows: [] },
+];
+---
+
+{/* Every place on the page in the colour that it has there, and the balloon at the one the visitor is at. */}
+<nav id="menu" popover aria-label="Menu" data-lenis-prevent class="menu pixel">
+    <div class="way">
+        {groups.map(({ lead, rows }) => (
+            <div class="group">
+                <a href={lead.href} data-menu-row class:list={['row lead', lead.ground]}>
+                    <span class="name">{lead.label}</span>
+                </a>
+                {rows.length > 0 && (
+                    <ul aria-label={lead.label}>
+                        {rows.map(({ href, label, years }) => (
+                            <li>
+                                <a href={href} data-menu-row class="row cloud">
+                                    <span class="name">{label}</span>
+                                    {years && <span class="years">{years}</span>}
+                                </a>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </div>
+        ))}
+        <span data-menu-marker class="marker"></span>
+    </div>
+</nav>
+
+<style>
+    .menu {
+        --size: var(--dot);
+        --frame: calc(4 * var(--size));
+        /* All of it fits below the header where a row can get that low, and scrolls where it cannot. */
+        --room: calc(100dvh - var(--header) - 1rem - 2 * var(--frame));
+        --row: clamp(15 * var(--size), var(--room) / 16, 19 * var(--size));
+        --at: calc(14.5 * var(--size));
+        inset: calc(var(--header) + 0.25rem) 3rem auto auto;
+        width: min(184 * var(--size), 100vw - 1.5rem);
+        max-height: calc(100dvh - var(--header) - 0.75rem);
+        margin: 0;
+        padding: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border: var(--frame) solid transparent;
+        border-image: url('../assets/pixel/frame.svg') 4 / var(--frame);
+        background: var(--deep) padding-box;
+        color: var(--fg);
+        filter: drop-shadow(calc(-1 * var(--size)) var(--size) 0 rgb(8 14 60 / 0.4));
+    }
+
+    .way {
+        position: relative;
+        overflow: clip;
+        isolation: isolate;
+    }
+
+    /* The dotted way from the first place to the last */
+    .way::before {
+        content: '';
+        position: absolute;
+        inset-block: calc(var(--row) / 2);
+        left: calc(var(--at) - var(--size) / 2);
+        z-index: 1;
+        width: var(--size);
+        background: repeating-linear-gradient(
+            var(--cloud-shade) 0 calc(2 * var(--size)),
+            transparent 0 calc(5 * var(--size))
+        );
+    }
+
+    .row {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: calc(8 * var(--size));
+        min-height: var(--row);
+        padding: 0 calc(8 * var(--size)) 0 calc(28 * var(--size));
+        line-height: calc(15 * var(--size));
+    }
+
+    .cloud {
+        background: var(--cloud);
+        color: var(--ink);
+    }
+
+    .dusk {
+        background: #7a3a8c;
+    }
+
+    .day {
+        background: var(--day);
+    }
+
+    /* The page's cloud dithers into what is above it and below it. */
+    :is(.dusk, .day)::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: calc(8 * var(--size));
+        background: var(--cloud);
+        mask: var(--fades) 0 0 / calc(4 * var(--size)) 100%;
+    }
+
+    .day::after {
+        inset: 0 0 auto;
+        transform: scaleY(-1);
+    }
+
+    .row > * {
+        position: relative;
+        z-index: 1;
+    }
+
+    .row:not(.lead) .name {
+        margin-left: calc(8 * var(--size));
+    }
+
+    .years {
+        color: var(--ink-soft);
+        white-space: nowrap;
+    }
+
+    a::before {
+        content: '';
+        position: absolute;
+        top: calc(50% - 2.5 * var(--size));
+        left: calc(var(--at) - 2.5 * var(--size));
+        z-index: 2;
+        width: calc(5 * var(--size));
+        height: calc(5 * var(--size));
+        background: currentColor;
+    }
+
+    a:not(.lead)::before {
+        inset: calc(50% - 1.5 * var(--size)) auto auto calc(var(--at) - 1.5 * var(--size));
+        width: calc(3 * var(--size));
+        height: calc(3 * var(--size));
+    }
+
+    a[aria-current] .name {
+        color: var(--ember);
+    }
+
+    a:not(.cloud)[aria-current] .name {
+        color: #ffcf40;
+    }
+
+    a:focus-visible {
+        outline-offset: calc(-2 * var(--size));
+    }
+
+    /* The place is marked, and its name goes down with the finger. */
+    a:active::before {
+        background: var(--accent);
+    }
+
+    a:active .name {
+        top: var(--size);
+    }
+
+    @media (pointer: coarse) {
+        .menu {
+            --row: 2.75rem;
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        a:hover .name {
+            text-decoration: underline;
+            text-decoration-thickness: var(--size);
+            text-underline-offset: calc(2 * var(--size));
+        }
+    }
+
+    .marker {
+        position: absolute;
+        top: 0;
+        left: calc(var(--at) - 4.5 * var(--size));
+        z-index: 3;
+        width: calc(9 * var(--size));
+        height: calc(12 * var(--size));
+        background: url('../assets/pixel/balloon.svg') 50% 50% / 100% auto no-repeat;
+        pointer-events: none;
+        visibility: hidden;
+    }
+
+    .marker[data-is='parachute'] {
+        background-image: url('../assets/pixel/parachute.svg');
+    }
+
+    @media (max-width: 47.9375rem) {
+        .menu {
+            right: 0.75rem;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .menu:popover-open {
+            transition: translate 260ms steps(8);
+        }
+
+        @starting-style {
+            .menu:popover-open {
+                translate: 0 -0.75rem;
+            }
+        }
+    }
+</style>
+
+<script>
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { stopAt, stopsOnPage } from '../lib/stops';
+
+    const menu = document.querySelector<HTMLElement>('#menu');
+
+    const marker = menu?.querySelector<HTMLElement>('[data-menu-marker]');
+
+    const links = [...(menu?.querySelectorAll<HTMLAnchorElement>('[data-menu-row]') ?? [])];
+
+    if (menu && marker) {
+        const still = prefersReducedMotion();
+        let current: HTMLAnchorElement | undefined;
+
+        /** The balloon floats to a row. It comes down on its parachute at the end. */
+        const floatTo = (row: HTMLAnchorElement | undefined, seconds = 0.6) => {
+            if (!row) return;
+
+            const y = row.offsetTop + (row.offsetHeight - marker.offsetHeight) / 2;
+            marker.dataset.is = row === links.at(-1) ? 'parachute' : 'balloon';
+            gsap.to(marker, {
+                y,
+                autoAlpha: 1,
+                duration: still ? 0 : seconds,
+                ease: 'back.out(1.4)',
+                snap: { y: marker.offsetWidth / 9 },
+                overwrite: true,
+            });
+        };
+
+        menu.addEventListener('beforetoggle', (e) => {
+            if (e.newState !== 'open') return;
+
+            const stops = stopsOnPage();
+            const here = stops[stopAt(stops, window.scrollY)]?.el.id;
+            current = links.find(({ hash }) => hash === `#${here}`);
+
+            for (const link of links) link.ariaCurrent = link === current ? 'true' : null;
+        });
+
+        // Its rows only have a height once it is open.
+        menu.addEventListener('toggle', (e) => {
+            if (e.newState !== 'open') return;
+
+            floatTo(current, 0);
+            current?.scrollIntoView({ block: 'nearest' });
+        });
+
+        for (const link of links) {
+            link.addEventListener('pointerenter', () => floatTo(link));
+            link.addEventListener('focus', () => floatTo(link));
+        }
+
+        menu.addEventListener('pointerleave', () => floatTo(current));
+
+        menu.addEventListener('click', (e) => {
+            if (e.target instanceof Element && e.target.closest('a')) menu.hidePopover();
+        });
+    }
+</script>

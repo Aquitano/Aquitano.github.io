@@ -1,0 +1,14 @@
+---
+interface Props {
+    dates: string;
+}
+
+const ranges = Astro.props.dates.split(/(?<=,) /);
+---
+
+{/* The time of a job. It only breaks between two ranges. */}
+{ranges.map((range) => (
+    <>
+        <span class="whitespace-nowrap">{range}</span>{' '}
+    </>
+))}

@@ -1,0 +1,329 @@
+import { bayer, dither, drawRows, toRgb, type Fill, type Paint } from './pixels';
+
+/** The colours of the balloon, from its shaded side to its glint. */
+const LATEX = ['#8f2a1f', '#c23d1c', '#f0581f', '#ff7f3f', '#ffad70', '#ffe0bf'];
+
+const CANOPY = { warm: ['#d9481f', '#ff7a3d', '#ffa368'], pale: ['#b9c4e6', '#e8eeff', '#ffffff'] };
+
+const LATEX_BYTES = LATEX.map(toRgb);
+
+const BELLY = 1.16;
+
+/** The envelope's height below its widest point, which is longer than the half above it. */
+export const envelopeDrop = (radius: number) => Math.round(radius * BELLY) + 2;
+
+const sprites = new Map<string, HTMLCanvasElement>();
+
+/** Where the light comes from when there is no sun to be seen. */
+export const UPPER_RIGHT = { x: 0.46, y: -0.6 };
+
+/** The light goes around the balloon in steps, so that only so many pictures of it have to be drawn. */
+const LIGHT_STEPS = 6;
+
+const MOST_SPRITES = 200;
+
+const inSteps = (share: number) => Math.round(share * LIGHT_STEPS) / LIGHT_STEPS;
+
+/** The balloon at a radius in cells. `from` points to the light, at most one unit away. */
+export function envelope(radius: number, from = UPPER_RIGHT) {
+    const lit = { x: inSteps(from.x), y: inSteps(from.y) };
+    const key = `${radius} ${lit.x} ${lit.y}`;
+    const ready = sprites.get(key);
+
+    if (ready) return ready;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = radius * 2 + 1;
+    canvas.height = radius + envelopeDrop(radius) + 1;
+    const ctx = canvas.getContext('2d');
+
+    if (!ctx) return canvas;
+
+    // A new balloon swells by a cell at a time, so each size has to be drawn within a frame.
+    const image = ctx.createImageData(canvas.width, canvas.height);
+
+    for (let y = -radius; y <= radius * BELLY; y++) {
+        const v = y < 0 ? y / (radius + 0.5) : y / (radius * BELLY);
+        const half = Math.sqrt(Math.max(0, 1 - v * v)) * radius * (y > 0 ? 1 - 0.14 * v * v : 1);
+
+        for (let x = -Math.round(half); x <= Math.round(half); x++) {
+            const u = x / (radius + 0.5);
+            const z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+            const light = u * lit.x + v * lit.y + z * 0.62;
+            const glint = Math.hypot(u - lit.x * 0.78, v - lit.y * 0.78) < 0.13 ? 0.5 : 0;
+            const [red, green, blue] = dither(LATEX_BYTES, 0.24 + light * 0.6 + glint, x, y);
+            image.data.set([red, green, blue, 255], ((y + radius) * canvas.width + x + radius) * 4);
+        }
+    }
+
+    ctx.putImageData(image, 0, 0);
+
+    ctx.fillStyle = LATEX[1];
+    ctx.fillRect(radius - 1, canvas.height - 3, 3, 1);
+    ctx.fillRect(radius, canvas.height - 2, 1, 1);
+    ctx.fillRect(radius - 1, canvas.height - 1, 3, 1);
+
+    if (sprites.size === MOST_SPRITES) sprites.clear();
+
+    sprites.set(key, canvas);
+
+    return canvas;
+}
+
+export const CANOPY_RADIUS = 13;
+
+const GORES = 6;
+
+export function drawCanopy(paint: Paint, x: number, y: number) {
+    for (let i = -CANOPY_RADIUS; i <= CANOPY_RADIUS; i++) {
+        const u = i / (CANOPY_RADIUS + 0.5);
+        const height = Math.round(Math.sqrt(1 - u * u) * 9);
+        const gore = Math.floor(((u + 1) / 2) * GORES);
+        const scallop = Math.abs(((((u + 1) / 2) * GORES) % 1) - 0.5) < 0.3 ? 1 : 0;
+
+        for (let j = scallop; j <= height; j++) {
+            const ramp = gore % 2 ? CANOPY.pale : CANOPY.warm;
+            paint(x + i, y - j, dither(ramp, 0.42 + u * 0.32 + (j / 9) * 0.3, x + i, j));
+        }
+    }
+}
+
+/** The canopy after touchdown, lying on the field. */
+export function drawFallenCanopy(paint: Paint, x: number, y: number) {
+    for (let i = 0; i < 25; i++) {
+        const height = Math.round(1.5 + Math.sin(i * 0.55) * 1.2 + Math.sin(i * 0.21) * 1.6);
+
+        for (let j = 0; j <= height; j++) {
+            paint(x + 5 + i, y - j, dither(Math.floor(i / 4) % 2 ? CANOPY.pale : CANOPY.warm, 0.3 + j * 0.2, i, j));
+        }
+    }
+}
+
+const SPRITE_COLORS = new Map([
+    ['w', '#ffffff'],
+    ['g', '#aeb9d6'],
+    ['d', '#26365f'],
+    ['o', '#ff7a3d'],
+    ['s', '#f0bf9a'],
+    ['h', '#4b3328'],
+    ['b', '#2a5bb8'],
+    ['y', '#ffd76a'],
+    ['r', '#c8452f'],
+    ['t', '#2f7d6c'],
+    ['k', '#8f5f32'],
+]);
+
+const drawSprite = (paint: Paint, rows: string[], x: number, bottom: number) =>
+    drawRows(paint, rows, SPRITE_COLORS, x, bottom - rows.length + 1);
+
+export const PROBE_HEIGHT = 6;
+
+/** The probe: a foam box with an orange band and its antenna. */
+export const drawProbe = (paint: Paint, x: number, bottom: number) =>
+    drawSprite(
+        paint,
+        ['wwwwwg', 'oooooo', 'wwdwwg', 'wwwwgg', '..d...', '..d...'],
+        Math.round(x) - 3,
+        Math.round(bottom),
+    );
+
+/** The antenna is the last of them. Balloon.astro has its place and that of the crew as well. */
+const LAUNCH_CREW = [
+    { x: -15, aside: -15, rows: ['.hh.', '.ss.', 'bbbb', 'bbbs', 'sbb.', '.dd.', '.dd.', '.d.d'] },
+    { x: -23, aside: -23, rows: ['s..s', 'shhs', 'sssr', '.rr.', '.rr.', '.gg.', '.gg.', '.g.g'] },
+    { x: 9, aside: -31, rows: ['.yy.', '.ss.', 'tttt', 'stts', '.tt.', '.dd.', '.dd.', '.d.d'] },
+    { x: 18, aside: -42, rows: ['g.g.g', '.ggg.', '..g..', '..g..', '..g..', '..g..', '.g.g.', 'g...g'] },
+];
+
+const SHADE = 'rgb(6 30 44 / 0.4)';
+
+/**
+ * The people and the receiver around the launch site, or all of them to its left where the right is taken. The light is
+ * behind them, so their shadows fall towards the viewer and lean `lean` cells to the side with every row. The people hop.
+ */
+export const drawLaunchCrew = (
+    paint: Paint,
+    x: number,
+    bottom: number,
+    toTheLeft: boolean,
+    lean = 0,
+    hopOf: (member: number) => number = () => 0,
+) => {
+    for (const [member, { x: offset, aside, rows }] of LAUNCH_CREW.entries()) {
+        const left = Math.round(x) + (toTheLeft ? aside : offset);
+        const foot = Math.round(bottom);
+
+        for (let row = 1; row <= 5; row++) {
+            for (let i = row > 3 ? 1 : 0; i < rows[0].length - (row > 3 ? 1 : 0); i++) {
+                paint(left + i + Math.round(lean * row), foot + row, SHADE);
+            }
+        }
+
+        // The antenna stays on the ground.
+        drawSprite(paint, rows, left, foot - (rows[0].length > 4 ? 0 : hopOf(member)));
+    }
+};
+
+/** Someone waiting for the probe, and the same person with both arms up. `x` stands for the colour of the jacket. */
+const PERSON = {
+    waits: [
+        '...hhhh...',
+        '..hhhhhh..',
+        '..hssssh..',
+        '..sdssds..',
+        '..ssssss..',
+        '...ssss...',
+        '..xxxxxx..',
+        '.xxxxxxxx.',
+        '.xxxxxxxx.',
+        '.xxxxxxxx.',
+        '.s.xxxx.s.',
+        '...dddd...',
+        '...dddd...',
+        '...dddd...',
+        '...d..d...',
+        '...d..d...',
+        '..kk..kk..',
+    ],
+    cheers: [
+        's..hhhh..s',
+        's.hhhhhh.s',
+        'x.hssssh.x',
+        'x.sdssds.x',
+        'xxssssssxx',
+        '.xxssssxx.',
+        '..xxxxxx..',
+        '..xxxxxx..',
+        '..xxxxxx..',
+        '..xxxxxx..',
+        '...xxxx...',
+        '...dddd...',
+        '...dddd...',
+        '..dd..dd..',
+        '..d....d..',
+        '.kk....kk.',
+    ],
+};
+
+/** The antenna that has followed the probe all the way. */
+const RECEIVER = [
+    '.........w.w.',
+    '..w......w.w.',
+    '..w.w..w.w.w.',
+    '..w.w..w.w.w.',
+    'gggggggggggg.',
+    '..w.w..w.w.w.',
+    '..w.w.gw.w.w.',
+    '..w...g..w.w.',
+    '......g..w.w.',
+    '......g......',
+    '.....ggg.....',
+    '.....ggg.....',
+    '....g.g.g....',
+    '...g..g..g...',
+    '..g...g...g..',
+    '.g....g....g.',
+];
+
+const JACKETS = ['r', 'b', 't'];
+
+export const CREW_SIZE = JACKETS.length;
+
+/** One of the crew, `hop` cells off the ground. */
+export const drawPerson = (paint: Paint, member: number, x: number, bottom: number, hop: number, cheers: boolean) =>
+    drawSprite(
+        paint,
+        (cheers ? PERSON.cheers : PERSON.waits).map((row) => row.replaceAll('x', JACKETS[member])),
+        Math.round(x) - 5,
+        Math.round(bottom) - hop,
+    );
+
+export const drawReceiver = (paint: Paint, x: number, bottom: number) =>
+    drawSprite(paint, RECEIVER, Math.round(x) - 6, Math.round(bottom));
+
+type Shard = { angle: number; reach: number; size: number; spin: number; color: string };
+
+export const makeShards = (count: number): Shard[] =>
+    Array.from({ length: count }, () => ({
+        angle: Math.random() * Math.PI * 2,
+        reach: 0.3 + Math.random() ** 0.7 * 1.9,
+        size: 1 + Math.floor(Math.random() ** 2 * 9),
+        spin: 2 + Math.random() * 6,
+        color: LATEX[1 + Math.floor(Math.random() * 5)],
+    }));
+
+export const SHARD_SECONDS = 2.4;
+
+const FLASH_SECONDS = 0.09;
+
+const RING_SECONDS = 0.7;
+
+/** The burst `age` seconds in: a flash the size of the balloon, a ring of torn edge, then the scraps that fall. */
+export function drawShards(
+    fill: Fill,
+    shards: Shard[],
+    { x, y, radius }: { x: number; y: number; radius: number },
+    age: number,
+) {
+    if (age < FLASH_SECONDS) {
+        for (let row = -radius; row <= radius; row++) {
+            const half = Math.round(Math.sqrt(radius * radius - row * row) * 1.08);
+            fill(x - half, y + row, half * 2, 1, '#ffffff');
+        }
+
+        return;
+    }
+
+    const spread = 1 - Math.exp(-(age - FLASH_SECONDS) * 4.2);
+    const ring = radius * (1.05 + spread * 1.5);
+    const ringLeft = 1 - age / RING_SECONDS;
+    const steps = ringLeft > 0 ? Math.round(ring * 6) : 0;
+
+    for (let i = 0; i < steps; i++) {
+        if (bayer(i, i >> 2) > ringLeft) continue;
+
+        const angle = i / ring / 6;
+        const turn = angle * Math.PI * 2;
+        fill(x + Math.cos(turn) * ring, y + Math.sin(turn) * ring, 1, 1, i % 3 ? '#ffe0bf' : '#ffffff');
+    }
+
+    for (const { angle, reach, size, spin, color } of shards) {
+        const left = size * (1 - age / SHARD_SECONDS);
+
+        if (left <= 0) continue;
+
+        const out = reach * radius * (0.5 + spread * 0.95);
+
+        fill(
+            x + Math.cos(angle) * out,
+            y + Math.sin(angle) * out + age * age * 30,
+            Math.ceil(left),
+            Math.max(1, Math.ceil(left * Math.abs(Math.cos(age * spin)))),
+            color,
+        );
+    }
+}
+
+const CONFETTI = ['#ff7a3d', '#ffffff', '#ffd76a', '#93bdfb', '#ffa368'];
+
+const CONFETTI_SECONDS = 3.2;
+
+/** What the crew throws into the air when it catches the probe, `age` seconds after the catch. */
+export function drawConfetti(paint: Paint, x: number, ground: number, age: number) {
+    if (age > CONFETTI_SECONDS) return;
+
+    for (let i = 0; i < 110; i++) {
+        // Spread by the golden angle, so that every catch looks alike and no two pieces fly together.
+        const turn = (i * 0.618) % 1;
+        const lift = 46 + ((i * 7) % 40);
+        const height = 18 + lift * age - 26 * age * age;
+
+        if (height < 0) continue;
+
+        const drift = (turn - 0.5) * 92 * (1 - Math.exp(-age * 1.6)) + Math.sin(age * 5 + i) * 2;
+        const color = CONFETTI[i % CONFETTI.length];
+        paint(x + drift, ground - height, color);
+
+        if (Math.sin(age * 9 + i) > 0) paint(x + drift + 1, ground - height, color);
+    }
+}

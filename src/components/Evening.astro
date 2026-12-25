@@ -1,0 +1,45 @@
+---
+import { fileURLToPath } from 'node:url';
+import type { ImageMetadata } from 'astro';
+import sharp from 'sharp';
+import { tinted, TINTS } from '../lib/tint';
+
+interface Props {
+    image: ImageMetadata;
+    /** The name of the drawing in src/assets/land. */
+    name: string;
+}
+
+const { image, name } = Astro.props;
+
+const { data, info } = await sharp(fileURLToPath(new URL(`src/assets/land/${name}.png`, `file://${process.cwd()}/`)))
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+for (let i = 0; i < data.length; i += 4) data.set(tinted([data[i], data[i + 1], data[i + 2]], TINTS.dusk), i);
+
+const png = await sharp(data, { raw: info }).png({ palette: true, quality: 100, dither: 0, effort: 10 }).toBuffer();
+---
+
+{/* Lies over a drawing and is part of the page, so that the first thing anybody sees is already in the evening light. */}
+<img
+    data-evening
+    src={`data:image/png;base64,${png.toString('base64')}`}
+    width={image.width}
+    height={image.height}
+    alt=""
+    class="land-sheet pixels evening"
+/>
+
+<style>
+    .evening {
+        opacity: 0;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .evening {
+            opacity: 1;
+        }
+    }
+</style>

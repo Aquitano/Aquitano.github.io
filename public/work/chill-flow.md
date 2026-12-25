@@ -1,4 +1,4 @@
-# ChillFlow — Terminal Focus Player
+# ChillFlow, a terminal music player in Rust
 
 **Year:** 2026  
 **Scope:** CLI, audio, product  
