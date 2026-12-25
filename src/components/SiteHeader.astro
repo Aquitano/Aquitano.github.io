@@ -273,8 +273,10 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         transition: opacity 300ms;
     }
 
+    /* It comes at once, or what scrolls below shows through the links. */
     [data-header][data-covered]::before {
         opacity: 1;
+        transition-duration: 0s;
     }
 
     [data-header][data-on-cloud]::before {

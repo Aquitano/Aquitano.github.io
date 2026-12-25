@@ -7,9 +7,12 @@ import { readView, view } from './view';
 const { clamp, mapRange, pipe } = gsap.utils;
 
 /** Long jumps take longer, so the flight in between stays visible, but never so long that a visitor waits for it. */
-const jumpSeconds = pipe(mapRange(0, 9000, 0.8, 2), clamp(0.8, 2));
+const jumpSeconds = pipe(mapRange(0, 9000, 0.6, 1.3), clamp(0.6, 1.3));
 
 const jumpEase = gsap.parseEase('power2.inOut');
+
+/** The share of the way to where the wheel has turned that the page covers in a sixtieth of a second. Less looks like a lag. */
+const FOLLOWS = 0.17;
 
 let lenis: Lenis | null = null;
 
@@ -31,7 +34,7 @@ const neverReached = new Set<HTMLElement>();
 export function initSmoothScroll() {
     if (lenis || prefersReducedMotion()) return;
 
-    const instance = new Lenis({ autoRaf: false });
+    const instance = new Lenis({ autoRaf: false, lerp: FOLLOWS });
 
     instance.on('scroll', () => ScrollTrigger.update());
     instance.on('virtual-scroll', ({ deltaY }) => deltaY && leaveJump());
