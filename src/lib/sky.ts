@@ -472,13 +472,13 @@ void main() {
     }
 }`;
 
-/** Low in the air by day there are neither stars nor the Earth's edge. */
-type Knows = 'everything' | 'day' | 'open sky by day';
-
-/** What a shader does not know it does not have to ask for in every pixel, and most of the sky is open. */
-const skyFragment = (knows: Knows) => /* glsl */ `${common}
-#define HIGH ${knows === 'everything' ? 1 : 0}
-#define OPEN ${knows === 'open sky by day' ? 1 : 0}
+/**
+ * What a shader does not know it does not have to ask for in every pixel. Low in the air by day there are neither stars nor
+ * the Earth's edge, and most of the sky is open: it has no letters, no moon and no disk of the sun.
+ */
+const skyFragment = (isHigh: boolean, isOpen: boolean) => /* glsl */ `${common}
+#define HIGH ${isHigh ? 1 : 0}
+#define OPEN ${isOpen ? 1 : 0}
 uniform vec3 uRamp[16];
 uniform vec2 uGradient;
 uniform float uWisps;
@@ -1044,10 +1044,11 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
                 }),
         );
 
-    const [high, low, open] = (['everything', 'day', 'open sky by day'] as const).map((knows) =>
-        painter(skyFragment(knows)),
-    );
-
+    const high = painter(skyFragment(true, false));
+    const low = painter(skyFragment(false, false));
+    const open = painter(skyFragment(false, true));
+    /** All that a page without a word in its sky ever needs, because the sun and the moon are only where words are. */
+    const wordless = painter(skyFragment(true, true));
     const farClouds = painter(cloudFragment);
     let tiles = createTiles(gl, 1, 1);
 
@@ -1214,6 +1215,13 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
             const veils = sun.reddened > 0 ? closestTo(sun, words.map(inkOf)).slice(0, VEILS) : [];
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
             renderer.render({ scene: farClouds.now(), target: clouds });
+
+            if (!hasWords) {
+                renderer.render({ scene: wordless.now() });
+
+                return;
+            }
+
             const quick = open.ifReady();
 
             if (uniforms.uStars.value > 0) renderer.render({ scene: high.now() });
@@ -1221,12 +1229,12 @@ export function createSky(canvas: HTMLCanvasElement, hasWords: boolean): Sky | u
             else renderer.render({ scene: low.now() });
 
             open.prepare();
-
-            if (hasWords) calm.prepare();
+            calm.prepare();
         },
         prepare() {
-            if (hasWords) blown.prepare();
+            if (!hasWords) return;
 
+            blown.prepare();
             high.prepare();
         },
     };
