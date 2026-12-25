@@ -1168,6 +1168,9 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         resize,
         take,
         render({ seconds, km, rise, horizon, earth, headings, gusts, dusk, night, sun, moon }) {
+            // The page hears of it a little later, and until then a lost context says that every program is ready.
+            if (gl.isContextLost()) return;
+
             const air = airAt(km);
             const words = headings.flat();
             finishOne(rise === uniforms.uRise.value && !gusts.length);
