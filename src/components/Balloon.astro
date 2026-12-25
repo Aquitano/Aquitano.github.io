@@ -288,6 +288,9 @@
         /** Everything that has been drawn takes on the colour of the evening and of the night. */
         const dim = () => {
             const { dusk, night } = sunlight();
+
+            if (!dusk && !night) return;
+
             ctx.globalCompositeOperation = 'source-atop';
             fill(0, 0, canvas.width, canvas.height, `rgb(126 47 127 / ${(dusk * 0.2).toFixed(2)})`);
             fill(0, 0, canvas.width, canvas.height, `rgb(10 18 52 / ${(night * 0.42).toFixed(2)})`);
