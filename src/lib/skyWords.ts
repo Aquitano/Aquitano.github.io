@@ -20,6 +20,8 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
     const range = document.createRange();
     const texts = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
     const words: Written[] = [];
+    // The same for every letter
+    const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText('x');
 
     while (texts.nextNode()) {
         const node = texts.currentNode;
@@ -52,7 +54,6 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
                 words.push((word = { letters: [], marked, loose }));
             }
 
-            const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = ctx.measureText(char);
             const middle = ((top + bottom) / 2 - box.top) / cell;
             word.letters.push({
                 char,
@@ -91,6 +92,8 @@ const surfaceFor = (heading: HTMLElement, cell: number) => {
     };
 
     const write = (letters: Letter[], left: number, top: number) => {
+        ctx?.clearRect(0, 0, canvas.width, canvas.height);
+
         for (const { char, x, baseline } of letters) {
             ctx?.strokeText(char, x - left, baseline - top);
             ctx?.fillText(char, x - left, baseline - top);
@@ -102,37 +105,38 @@ const surfaceFor = (heading: HTMLElement, cell: number) => {
     return { ctx, resize, write };
 };
 
-/** Averages every value with its neighbours along rows and columns. Three rounds come close to a Gaussian. */
-function blur(values: Float32Array, columns: number, rows: number, reach: number, rounds = 3) {
-    let from = values;
+/** One round of the blur below along lines whose values are `step` apart. */
+const average = (from: Float32Array, reach: number, lines: number, length: number, step: number, next: number) => {
+    const to = new Float32Array(from.length);
 
-    const along = (lines: number, length: number, step: number, next: number) => {
-        const to = new Float32Array(from.length);
+    for (let line = 0; line < lines; line++) {
+        const start = line * next;
+        let sum = 0;
 
-        for (let line = 0; line < lines; line++) {
-            const start = line * next;
-            let sum = 0;
+        for (let i = 0; i < reach && i < length; i++) sum += from[start + i * step];
 
-            for (let i = 0; i < reach && i < length; i++) sum += from[start + i * step];
+        for (let i = 0; i < length; i++) {
+            if (i + reach < length) sum += from[start + (i + reach) * step];
 
-            for (let i = 0; i < length; i++) {
-                if (i + reach < length) sum += from[start + (i + reach) * step];
+            if (i > reach) sum -= from[start + (i - reach - 1) * step];
 
-                if (i > reach) sum -= from[start + (i - reach - 1) * step];
-
-                to[start + i * step] = sum / (reach * 2 + 1);
-            }
+            to[start + i * step] = sum / (reach * 2 + 1);
         }
-
-        from = to;
-    };
-
-    for (let round = 0; round < rounds; round++) {
-        along(rows, columns, 1, columns);
-        along(columns, rows, columns, 1);
     }
 
-    return from;
+    return to;
+};
+
+/** Averages every value with its neighbours along rows and columns. Three rounds come close to a Gaussian. */
+function blur(values: Float32Array, columns: number, rows: number, reach: number, rounds = 3) {
+    let blurred = values;
+
+    for (let round = 0; round < rounds; round++) {
+        blurred = average(blurred, reach, rows, columns, 1, columns);
+        blurred = average(blurred, reach, columns, rows, columns, 1);
+    }
+
+    return blurred;
 }
 
 /**
@@ -140,7 +144,10 @@ function blur(values: Float32Array, columns: number, rows: number, reach: number
  * letters cover, with soft edges the wind can eat into, and how thick the cloud is there.
  */
 export type Word = {
+    /** Empty until `thicken` has filled them. */
     texels: Uint8Array;
+    /** How much of each cell the letters cover, from 0 to 1. */
+    cover: Float32Array;
     columns: number;
     rows: number;
     /** The word's corner in cells from the heading's corner, without the empty edge around it. */
@@ -183,9 +190,27 @@ const STANDS = 0.2;
 
 const inkOf = (ctx: CanvasRenderingContext2D, columns: number, rows: number) => {
     const { data } = ctx.getImageData(0, 0, columns, rows);
+    const cover = new Float32Array(columns * rows);
 
-    return Float32Array.from({ length: columns * rows }, (_, i) => data[i * 4 + 3] / 255);
+    for (let i = 0; i < cover.length; i++) cover[i] = data[i * 4 + 3] / 255;
+
+    return cover;
 };
+
+/** Makes a cloud of the letters of a word. That takes longer than drawing them, and the sky can be seen without it. */
+export function thicken(word: Word) {
+    const { cover, columns, rows, size, texels } = word;
+    const soft = blur(cover, columns, rows, Math.max(1, Math.round(size / 28)), size > 40 ? 2 : 1);
+    const near = blur(cover, columns, rows, Math.max(1, Math.round(size * 0.03)));
+    const wide = blur(cover, columns, rows, Math.max(1, Math.round(size * 0.07)));
+
+    for (let i = 0; i < cover.length; i++) {
+        texels[i * 2] = (cover[i] * 0.55 + soft[i] * 0.45) * 255;
+        texels[i * 2 + 1] = (near[i] * 0.5 + wide[i] * 0.5) * 255;
+    }
+
+    word.shows = showsOf(texels, columns, rows);
+}
 
 /** Draws each word of a heading on its own, so that words can move apart. */
 export function drawWords(heading: HTMLElement, cell: number): Word[] {
@@ -194,36 +219,34 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
     if (!ctx) return [];
 
     const size = sizeIn(heading, cell);
+    const height = size * 1.3;
+    const rows = Math.ceil(height) + WORDS_EDGE * 2;
 
-    return wordsOf(heading, cell, ctx).map(({ letters, marked, loose }) => {
-        const { x, top: y } = letters[0];
+    const words = wordsOf(heading, cell, ctx).map(({ letters, marked, loose }) => {
+        const [{ x, top: y }] = letters;
         const last = letters[letters.length - 1];
         const width = last.x + ctx.measureText(last.char).width - x;
-        const height = size * 1.3;
-        const columns = Math.ceil(width) + WORDS_EDGE * 2;
-        const rows = Math.ceil(height) + WORDS_EDGE * 2;
-        resize(columns, rows);
+
+        return { letters, marked, loose, x, y, width, columns: Math.ceil(width) + WORDS_EDGE * 2 };
+    });
+
+    // One surface for all of them, because a new size takes longer than the letters.
+    resize(Math.max(1, ...words.map(({ columns }) => columns)), rows);
+
+    return words.map(({ letters, marked, loose, x, y, width, columns }) => {
         write(letters, x - WORDS_EDGE, y - WORDS_EDGE);
 
-        const ink = inkOf(ctx, columns, rows);
-        const soft = blur(ink, columns, rows, Math.max(1, Math.round(size / 28)), size > 40 ? 2 : 1);
-        const near = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.03)));
-        const wide = blur(ink, columns, rows, Math.max(1, Math.round(size * 0.07)));
-        const texels = new Uint8Array(columns * rows * 2);
+        const cover = inkOf(ctx, columns, rows);
 
         /** How many cells of each row the letters cover. */
         const covered = Array.from(
             { length: rows },
-            (_, row) => ink.subarray(row * columns, (row + 1) * columns).filter((cover) => cover > 0.5).length,
+            (_, row) => cover.subarray(row * columns, (row + 1) * columns).filter((share) => share > 0.5).length,
         );
 
-        for (let i = 0; i < ink.length; i++) {
-            texels[i * 2] = (ink[i] * 0.55 + soft[i] * 0.45) * 255;
-            texels[i * 2 + 1] = (near[i] * 0.5 + wide[i] * 0.5) * 255;
-        }
-
         return {
-            texels,
+            texels: new Uint8Array(columns * rows * 2),
+            cover,
             columns,
             rows,
             x,
@@ -234,7 +257,7 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
                 top: covered.findIndex((cells) => cells > 0) - WORDS_EDGE,
                 bottom: covered.findLastIndex((cells) => cells > width * STANDS) + 1 - WORDS_EDGE,
             },
-            shows: showsOf(texels, columns, rows),
+            shows: [0, 0, 0, 0],
             size,
             marked,
             loose,

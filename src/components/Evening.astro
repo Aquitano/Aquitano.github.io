@@ -19,13 +19,13 @@ const { data, info } = await sharp(fileURLToPath(new URL(`src/assets/land/${name
 
 for (let i = 0; i < data.length; i += 4) data.set(tinted([data[i], data[i + 1], data[i + 2]], TINTS.dusk), i);
 
-const png = await sharp(data, { raw: info }).png({ palette: true, quality: 100, dither: 0, effort: 10 }).toBuffer();
+const webp = await sharp(data, { raw: info }).webp({ lossless: true, exact: true, effort: 6 }).toBuffer();
 ---
 
 {/* Lies over a drawing and is part of the page, so that the first thing anybody sees is already in the evening light. */}
 <img
     data-evening
-    src={`data:image/png;base64,${png.toString('base64')}`}
+    src={`data:image/webp;base64,${webp.toString('base64')}`}
     width={image.width}
     height={image.height}
     alt=""

@@ -1,8 +1,6 @@
 ---
 import { SEO } from 'astro-seo';
-import b612Bold from '../assets/fonts/b612-latin-700-normal.woff2?url';
-import b612 from '../assets/fonts/b612-latin-400-normal.woff2?url';
-import jersey from '../assets/fonts/jersey-10-latin-400-normal.woff2?url';
+import b612 from '../assets/fonts/b612-core-400.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -109,9 +107,8 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-        <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />
-        <link rel="preload" href={b612Bold} as="font" type="font/woff2" crossorigin />
-        <link rel="preload" href={jersey} as="font" type="font/woff2" crossorigin />
+        {/* The home page has no text in it. */}
+        {Astro.url.pathname !== '/' && <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />}
 
         <meta name="generator" content={Astro.generator} />
         <meta name="theme-color" content="#1946bb" />
@@ -169,6 +166,15 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
     </head>
 
     <body class="min-h-svh antialiased">
+        {/* Both fonts are in the stylesheet, but a browser only reads them when it needs them, and then lays out the page
+            without them first. */}
+        <script is:inline>
+            for (const font of ['700 1em B612', '1em "Jersey 10"']) document.fonts.load(font);
+
+            // Whoever does not begin at the top sees at once what is below the first screen.
+            if (location.hash || performance.getEntriesByType('navigation')[0]?.type !== 'navigate')
+                document.documentElement.toggleAttribute('data-rest', true);
+        </script>
         <Sky />
         <a
             href="#main-content"
@@ -181,6 +187,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <slot />
         <SiteFooter />
         <SeasonToggle />
+
+        {/* src/lib/rest.ts does it earlier, unless it could not be loaded. */}
+        <script is:inline>
+            addEventListener('load', () => document.documentElement.toggleAttribute('data-rest', true));
+        </script>
 
         {/* Browsers follow a URL fragment only after the module scripts run; reloads keep their restored scroll. */}
         <script is:inline>
