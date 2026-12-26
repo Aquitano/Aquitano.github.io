@@ -200,18 +200,20 @@ export function scrollToTarget(place: HTMLElement, { immediate = false } = {}) {
     glideTo(lenis, place.getBoundingClientRect().top + window.scrollY - margin, { immediate, place });
 }
 
-/** Scrolls just as far as it takes until all of something can be seen, with its scroll margins around it. */
-export function bringIntoView(element: HTMLElement) {
+/**
+ * Scrolls just as far as it takes until all of something can be seen, with its scroll margins around it. Where there is
+ * no room for all of it, its beginning counts. While it still grows, `last` is the part that already has its full size.
+ */
+export function bringIntoView(element: HTMLElement, last = element) {
     if (!lenis) {
         element.scrollIntoView({ block: 'nearest' });
 
         return;
     }
 
-    const { scrollMarginTop, scrollMarginBottom } = getComputedStyle(element);
-    const { top, bottom } = element.getBoundingClientRect();
-    const above = top - (parseFloat(scrollMarginTop) || 0);
-    const below = bottom + (parseFloat(scrollMarginBottom) || 0) - window.innerHeight;
+    const above = element.getBoundingClientRect().top - (parseFloat(getComputedStyle(element).scrollMarginTop) || 0);
+    const margin = parseFloat(getComputedStyle(last).scrollMarginBottom) || 0;
+    const below = last.getBoundingClientRect().bottom + margin - window.innerHeight;
     const by = above < 0 ? above : Math.max(0, Math.min(above, below));
 
     if (by) glideTo(lenis, window.scrollY + by);
