@@ -245,7 +245,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     }
 
     /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
-       flashes first. If the script fails, they come back by themselves. */
+       flashes first and nothing moves when their font arrives. If the script fails, they come back by themselves. */
     @media (scripting: enabled) {
         :global(html:not([data-sky])) .statement {
             animation: wait-for-sky 3s step-end;
@@ -254,7 +254,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
     @keyframes wait-for-sky {
         from {
-            color: transparent;
+            visibility: hidden;
         }
     }
 </style>
