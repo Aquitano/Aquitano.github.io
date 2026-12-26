@@ -205,18 +205,15 @@ export function scrollToTarget(place: HTMLElement, { immediate = false } = {}) {
  * no room for all of it, its beginning counts. While it still grows, `last` is the part that already has its full size.
  */
 export function bringIntoView(element: HTMLElement, last = element) {
-    if (!lenis) {
-        element.scrollIntoView({ block: 'nearest' });
-
-        return;
-    }
-
     const above = element.getBoundingClientRect().top - (parseFloat(getComputedStyle(element).scrollMarginTop) || 0);
     const margin = parseFloat(getComputedStyle(last).scrollMarginBottom) || 0;
     const below = last.getBoundingClientRect().bottom + margin - window.innerHeight;
     const by = above < 0 ? above : Math.max(0, Math.min(above, below));
 
-    if (by) glideTo(lenis, window.scrollY + by);
+    if (!by) return;
+
+    if (lenis) glideTo(lenis, window.scrollY + by);
+    else window.scrollBy({ top: by, behavior: 'instant' });
 }
 
 export const pauseScroll = () => lenis?.stop();

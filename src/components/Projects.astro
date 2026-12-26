@@ -241,6 +241,10 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
 
     /* Where a card is taller than the screen it scrolls by like anything else. */
     @media (max-height: 38rem) {
+        .anchor {
+            scroll-margin-top: calc(var(--header) + 10 * var(--cell));
+        }
+
         .card {
             position: relative;
             top: auto;

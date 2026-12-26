@@ -312,6 +312,11 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     :where([tabindex='-1']):focus-visible {
         outline: none;
     }
+
+    /* Whoever goes back with the keyboard does not find the next one behind the menu bar. */
+    :where(main, footer) :where(a, button, input, summary) {
+        scroll-margin-top: calc(var(--header) + 8 * var(--cell));
+    }
 }
 
 :root {
@@ -327,6 +332,12 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         font-weight: 700;
         font-size: max(100%, min(1vw, 1.8svh));
     }
+}
+
+/* The menu bar and the ending go from edge to edge on every page, and the size of their type is made for that. */
+[data-header],
+[data-ground] {
+    --measure: 100%;
 }
 
 @layer components {
