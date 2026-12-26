@@ -1112,7 +1112,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const finish = (rests: boolean) => {
         // The opening needs the first one.
         const words = [calm, blown].find(({ isDue }, i) => (rests || i === 0) && isDue());
-        const sky = rests && !words && [low, high, open].find(({ isDue }) => isDue());
+        const sky = rests && !words && [farClouds, low, high, open].find(({ isDue }) => isDue());
 
         if (words) {
             renderer.render({ scene: words.now(), target: letters });
@@ -1241,7 +1241,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             }
         },
         prepare() {
-            for (const program of [open, low, high, blown]) program.prepare();
+            // A page that opens inside the cloud has drawn none of them yet.
+            for (const program of [calm, farClouds, open, low, high, blown]) program.prepare();
         },
     };
 }
