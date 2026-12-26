@@ -53,6 +53,12 @@
      */
     const ARRIVES = { takes: 0.5, from: 44, scatter: 0.8 };
 
+    /**
+     * How much the light changes, of all there is, until the sky is drawn again for that alone. The day that passes by itself
+     * changes it in every frame by less than anybody sees, and it comes along whenever the clouds move.
+     */
+    const UNSEEN = 0.01;
+
     /** Seconds without scrolling until the page counts as resting. */
     const RESTS_AFTER = 0.3;
 
@@ -165,6 +171,7 @@
         let rows = 1;
         let header = 64;
         let shown = '';
+        let litBy: number[] = [];
 
         const resize = () => {
             cell = view.cell;
@@ -303,7 +310,7 @@
             const perSecond = isGusty() || intro.seconds < OPENS_IN ? 60 : FRAMES_PER_SECOND;
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
-            const state = {
+            const places = {
                 seconds: still ? 20 : 20 + Math.floor(seconds * perSecond) / perSecond,
                 km,
                 rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
@@ -320,21 +327,25 @@
                     y: Math.round(y / cell),
                     radius: radius / cell,
                     shown: Math.round(seen * 64) / 64,
-                    strength,
-                    behind,
-                    reddened,
                 },
-                moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell), strength: moon.strength },
-                dusk,
-                night,
+                moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell) },
             };
 
-            const key = JSON.stringify([state, spellings.flat().map(({ word: _, ...place }) => place)]);
+            const light = [strength, behind, reddened, moon.strength, dusk, night];
+            const key = JSON.stringify([places, spellings.flat().map(({ word: _, ...place }) => place)]);
 
-            if (key === shown) return;
+            if (key === shown && light.every((share, i) => Math.abs(share - litBy[i]) < UNSEEN)) return;
 
             shown = key;
-            sky.render({ ...state, headings: spellings });
+            litBy = light;
+            sky.render({
+                ...places,
+                headings: spellings,
+                sun: { ...places.sun, strength, behind, reddened },
+                moon: { ...places.moon, strength: moon.strength },
+                dusk,
+                night,
+            });
             tint(skyColor(km, { dusk, night }, behind * strength));
         };
 
