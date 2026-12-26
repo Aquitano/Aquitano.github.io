@@ -30,7 +30,10 @@ const preloadImports = () => ({
                     (name) => `<link rel="modulepreload" href="/_astro/${name}">`,
                 );
 
-                writeFileSync(page, html.replace('<head>', `<head>${links.join('')}`));
+                writeFileSync(
+                    page,
+                    html.replace(/<meta charset=[^>]*>/, (charset) => charset + links.join('')),
+                );
             }
         },
     },

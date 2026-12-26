@@ -170,6 +170,10 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             without them first. */}
         <script is:inline>
             for (const font of ['700 1em B612', '1em "Jersey 10"']) document.fonts.load(font);
+
+            // Whoever does not begin at the top sees at once what is below the first screen.
+            if (location.hash || performance.getEntriesByType('navigation')[0]?.type !== 'navigate')
+                document.documentElement.toggleAttribute('data-rest', true);
         </script>
         <Sky />
         <a
