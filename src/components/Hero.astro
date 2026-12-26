@@ -473,11 +473,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
         const glitter = async () => {
             const shine = river && (await createShine(river));
+            const still = prefersReducedMotion();
             let drawn = '';
 
             gsap.ticker.add((time) => {
                 const { x, strength, dusk, behind, night, moon } = sunlight();
-                const seconds = prefersReducedMotion() ? 0 : Math.floor(time * SHINES_PER_SECOND) / SHINES_PER_SECOND;
+                const seconds = still ? 0 : Math.floor(time * SHINES_PER_SECOND) / SHINES_PER_SECOND;
                 const evening = Math.max(dusk, behind * WARMS);
                 const byMoon = night > 0.5;
                 const key = `${seconds} ${x.toFixed()} ${stage.style.visibility}`;

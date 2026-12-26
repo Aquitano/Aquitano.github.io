@@ -1,10 +1,15 @@
 import { clamp01, gsap } from './gsap';
-import { isBehindLetter } from './letters';
+import { lettersIn } from './letters';
 import { OPENS_IN, whenCalm } from './opening';
-import { bayer, type Paint } from './pixels';
+import { bayer, paintOn, type Paint, type Print } from './pixels';
+import { boxOf } from './places';
+import { view } from './view';
 
 /** One stretch below a marked word, in cells. */
 type Stroke = { from: number; to: number; y: number };
+
+/** The line that a marked word stands on, in CSS pixels from the top left of the page. */
+type Line = { left: number; right: number; y: number };
 
 const SECONDS_PER_PASS = 1.15;
 
@@ -38,19 +43,40 @@ const COLORS = new Map([
 
 const PLANE_LENGTH = PLANE[0].length;
 
-const strokesOf = (marks: HTMLElement[], cell: number): Stroke[] =>
+const linesOf = (marks: HTMLElement[]): Line[] =>
     marks.flatMap((mark) => {
         const size = parseFloat(getComputedStyle(mark).fontSize);
 
         return [...mark.getClientRects()].map(({ left, right, top }) => ({
-            from: Math.round(left / cell),
-            to: Math.round(right / cell),
-            y: Math.round((top + size * BELOW) / cell),
+            left,
+            right,
+            y: top + view.y + size * BELOW,
         }));
     });
 
-/** Row by row, so that the gap follows a slanted foot and is as wide on its left as on its right. */
-const isAtFoot = (x: number, y: number) => [-KEEPS_OFF, 0, KEEPS_OFF].some((away) => isBehindLetter(x + away, y));
+/** Follows the page without measuring it again, until the marks have another place on it. */
+const createStrokes = (marks: HTMLElement[]) => {
+    let lines: Line[] = [];
+    let measured = '';
+
+    return (cell: number): Stroke[] => {
+        const places = marks
+            .map(boxOf)
+            .map(({ x, y, width, height }) => [x, Math.round(y + view.y), width, height])
+            .join();
+
+        if (places !== measured) {
+            measured = places;
+            lines = linesOf(marks);
+        }
+
+        return lines.map(({ left, right, y }) => ({
+            from: Math.round(left / cell),
+            to: Math.round(right / cell),
+            y: Math.round((y - view.y) / cell),
+        }));
+    };
+};
 
 const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: number) => {
     const blurred = Math.floor(seconds * 24) % 2 === 0;
@@ -66,6 +92,12 @@ const drawPlane = (paint: Paint, nose: number, y: number, way: 1 | -1, seconds: 
 
 /** A trail with a full core and a lumpy edge. `left` of it hangs in the air, and the wind has taken the rest. */
 const drawTrail = (paint: Paint, { y }: Stroke, from: number, to: number, left: number) => {
+    const { hide: isBehindLetter } = lettersIn(y - 1, y + 2);
+
+    /** Row by row, so that the gap follows a slanted foot and is as wide on its left as on its right. */
+    const isAtFoot = (x: number, row: number) =>
+        isBehindLetter(x - KEEPS_OFF, row) || isBehindLetter(x, row) || isBehindLetter(x + KEEPS_OFF, row);
+
     for (let x = from; x <= to; x++) {
         const lump = Math.sin(x * 0.7) * 0.25 + Math.sin(x * 0.23 + y) * 0.35;
 
@@ -76,6 +108,33 @@ const drawTrail = (paint: Paint, { y }: Stroke, from: number, to: number, left: 
     }
 };
 
+/** A trail that hangs still is drawn once and then only printed. */
+const createFinished = () => {
+    let shown = '';
+    let picture: HTMLCanvasElement | undefined;
+
+    return (paint: Paint, print: Print, stroke: Stroke, left: number) => {
+        const { from, to, y } = stroke;
+        const key = `${from} ${to} ${y} ${left} ${lettersIn(y - 1, y + 2).key}`;
+
+        if (key !== shown) {
+            shown = key;
+            picture = undefined;
+            drawTrail(paint, stroke, from, to, left);
+
+            return;
+        }
+
+        if (!picture) {
+            picture = Object.assign(document.createElement('canvas'), { width: to - from + 1, height: 4 });
+            const own = paintOn(picture.getContext('2d'));
+            drawTrail((x, row, color) => own(x - from, row - y + 1, color), stroke, from, to, left);
+        }
+
+        print(picture, from, y - 1);
+    };
+};
+
 /**
  * A small plane that underlines the marked words once, there and back again for one line after the other. The trails stay
  * until the page leaves.
@@ -83,6 +142,8 @@ const drawTrail = (paint: Paint, { y }: Stroke, from: number, to: number, left: 
 export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
     let began: number | undefined = isWritten ? -Infinity : undefined;
     let passes = marks.length;
+    const strokesNow = createStrokes(marks);
+    const finished: ReturnType<typeof createFinished>[] = [];
 
     if (!isWritten) whenCalm(() => (began = gsap.ticker.time + OPENS_IN));
 
@@ -92,10 +153,10 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
         isFlying: (seconds: number) => began !== undefined && passed(seconds) > 0 && passed(seconds) < passes,
 
         /** `left` goes from 1 to 0 as the page leaves. */
-        draw(paint: Paint, cell: number, columns: number, seconds: number, left: number) {
+        draw(paint: Paint, print: Print, cell: number, columns: number, seconds: number, left: number) {
             if (began === undefined) return;
 
-            const strokes = strokesOf(marks, cell);
+            const strokes = strokesNow(cell);
             passes = strokes.length;
 
             for (const [i, stroke] of strokes.entries()) {
@@ -108,7 +169,7 @@ export function createSkywriter(marks: HTMLElement[], isWritten: boolean) {
                 const nose = Math.round(way > 0 ? flown : columns - flown);
                 const tail = nose - way * PLANE_LENGTH;
 
-                if (share === 1) drawTrail(paint, stroke, stroke.from, stroke.to, left);
+                if (share === 1) (finished[i] ??= createFinished())(paint, print, stroke, left);
                 else if (way > 0) drawTrail(paint, stroke, stroke.from, Math.min(stroke.to, tail), left);
                 else drawTrail(paint, stroke, Math.max(stroke.from, tail), stroke.to, left);
 

@@ -53,6 +53,9 @@
      */
     const ARRIVES = { takes: 0.5, from: 44, scatter: 0.8 };
 
+    /** Seconds without scrolling until the page counts as resting. */
+    const RESTS_AFTER = 0.3;
+
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
 
@@ -258,8 +261,13 @@
 
         let lastSeconds = 0;
         let isHidden = false;
+        let moved = { y: view.y, at: 0 };
 
         const paint = (seconds: number) => {
+            if (moved.y !== view.y) moved = { y: view.y, at: seconds };
+
+            if (sky.finish(seconds - moved.at > RESTS_AFTER && !isGusty())) shown = '';
+
             if (hidesSky()) {
                 isHidden = true;
 
@@ -383,6 +391,7 @@
         }
 
         gsap.ticker.add(paint);
+        whenCalm(() => gsap.delayedCall(OPENS_IN, () => !lost.signal.aborted && sky.prepare()));
 
         // The clouds come back with the next page, not with the context.
         canvas.addEventListener('webglcontextlost', () => {

@@ -135,6 +135,12 @@ const BLOCKS = 3;
 /** The clouds far away are so soft that one value for as many cells along each side is enough to draw them from. */
 const CLOUD_CELLS = 3;
 
+/** Cells along each side of the tiles that the sky is drawn in. Each has room for one glint. */
+const TILE = 15;
+
+/** A glint is in every tile whose hash is below this, and that far from the sun at most, in its radius. */
+const GLINTS = { below: 0.26, reach: 4.2 };
+
 /** How many words the sun can be behind at once. */
 const VEILS = 10;
 
@@ -143,24 +149,26 @@ const NOISE_SIDE = 512;
 
 const fract = (value: number) => value - Math.floor(value);
 
-/** The same formula as `hash` in the shader. */
-const hash = (x: number, y: number) => {
-    const across = fract(x * 0.1031);
-    const down = fract(y * 0.1031);
+const shareOf = (place: number) => fract(place * 0.1031);
+
+const hashOf = (across: number, down: number) => {
     const shift = across * (down + 33.33) + down * (across + 33.33) + across * (across + 33.33);
 
     return fract((across + down + shift * 2) * (across + shift));
 };
 
+/** The same formula as `hash` in the shader. */
+const hash = (x: number, y: number) => hashOf(shareOf(x), shareOf(y));
+
 /** One random number for each corner of the noise. The second half of each side is what lies before zero. */
 const drawNoise = () => {
-    const wrapped = (i: number) => (i < NOISE_SIDE / 2 ? i : i - NOISE_SIDE);
+    const shares = Array.from({ length: NOISE_SIDE }, (_, i) => shareOf(i < NOISE_SIDE / 2 ? i : i - NOISE_SIDE));
 
     const texels = new Uint8Array(NOISE_SIDE ** 2);
 
     // `Uint8Array.from` takes four times as long, and the page does not show until this is done.
     for (let i = 0; i < texels.length; i++)
-        texels[i] = hash(wrapped(i % NOISE_SIDE), wrapped(Math.floor(i / NOISE_SIDE))) * 255;
+        texels[i] = hashOf(shares[i % NOISE_SIDE], shares[Math.floor(i / NOISE_SIDE)]) * 255;
 
     return texels;
 };
@@ -176,14 +184,19 @@ const HEAD_STARTS = Array.from({ length: HEADS.columns * HEADS.rows }, (_, i) =>
 }).flat();
 
 /** Where each head is within its own square at a time, from 0 to 255 along both sides. */
-const drawHeads = (seconds: number) =>
-    Uint8Array.from(HEAD_STARTS, (start) => (0.5 + 0.38 * Math.sin(start + seconds * 0.35)) * 255);
+const drawHeads = (texels: Uint8Array, seconds: number) => {
+    // `Uint8Array.from` takes several times as long.
+    for (let i = 0; i < texels.length; i++) texels[i] = (0.5 + 0.38 * Math.sin(HEAD_STARTS[i] + seconds * 0.35)) * 255;
+
+    return texels;
+};
 
 const common = /* glsl */ `#version 300 es
 precision highp float;
 
 #define BLOCKS ${BLOCKS}
 #define CLOUD_CELLS ${CLOUD_CELLS}
+#define TILE ${TILE}.0
 
 uniform vec2 uCells;
 uniform float uTime;
@@ -379,6 +392,8 @@ uniform float uRise;
 uniform vec4 uSun;
 uniform vec4 uBlocks[BLOCKS];
 uniform float uHolds[BLOCKS];
+// The left, top, right and bottom of everything that the words cover
+uniform vec4 uInk;
 
 // A distance to a box without the straight sides of the box.
 float frayed(float off, float fray) {
@@ -386,10 +401,21 @@ float frayed(float off, float fray) {
 }
 
 // White clouds make way for the words, so that they always stand against blue.
-float besideWords(vec2 cell, float fray) {
+float besideWords(vec2 cell) {
+    float offs[BLOCKS];
+    float closest = 1000.0;
+    for (int i = 0; i < BLOCKS; i++) {
+        offs[i] = uHolds[i] > 0.0 ? length(max(abs(cell - uBlocks[i].xy) - uBlocks[i].zw, 0.0)) : 1000.0;
+        closest = min(closest, offs[i]);
+    }
+    // The noise below brings nothing closer than by 29 cells.
+    if (closest > 89.0) return 0.0;
+
+    // The noise is turned, or its own squares would show.
+    float fray = (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0;
     float beside = 0.0;
     for (int i = 0; i < BLOCKS; i++) {
-        float off = length(max(abs(cell - uBlocks[i].xy) - uBlocks[i].zw, 0.0));
+        float off = offs[i];
         beside = max(beside, uHolds[i] * (1.0 - smoothstep(0.0, 60.0, frayed(off, fray))));
     }
     return beside;
@@ -406,6 +432,10 @@ float shadow(vec2 cell, float away) {
     vec2 toSun = (uSun.xy - cell) / max(away, 1.0);
     vec2 aside = vec2(-toSun.y, toSun.x) * (bayer(cell.yx + 3.0) - 0.5) * uCells.x * 0.025;
     vec2 ray = (uSun.xy + aside - cell) * min(1.0, 84.0 / max(away, 1.0));
+    // A ray that passes all of the words has nothing to look up.
+    vec2 last = cell + ray;
+    if (any(greaterThan(min(cell, last), uInk.zw)) || any(lessThan(max(cell, last), uInk.xy))) return 0.0;
+
     float start = bayer(cell);
     float sum = 0.0;
     for (int i = 0; i < 12; i++) sum += words(cell + ray * (float(i) + start) / 12.0).r;
@@ -426,22 +456,29 @@ void main() {
 
     if (uCover > 0.0) {
         float edge = mix(0.86, 0.4, uCover) - 0.22 * smoothstep(0.35, 1.0, cell.y / uCells.y) * step(uCover, 0.5);
-        // The noise is turned, or its own squares would show.
-        float fray = (fbm(mat2(0.8, 0.6, -0.6, 0.8) * cell * 0.07) - 0.47) * 60.0;
         // Towards a word less and less of each one is left, so that they end in their own shape.
-        edge += 0.5 * besideWords(cell, fray);
+        edge += 0.5 * besideWords(cell);
         // Clouds thin out before they reach the header's text.
         edge += 0.5 * (1.0 - smoothstep(22.0, 48.0, cell.y));
         float here = cumulus(cell);
-        vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(distance(cell, uSun.xy), 1.0), uSun.z);
-        float lit = here - cumulus(cell + toSun * 8.6);
-        color.rg = vec2((here - edge + 0.1) / 0.3, (2.2 + lit * 16.0) / 3.6);
+        float inside = here - edge + 0.1;
+        float lit = 0.0;
+        // Nobody sees the light on a cloud that is not there, nor in any texel next to it.
+        if (inside > -0.45) {
+            vec2 toSun = mix(vec2(0.51, -0.86), (uSun.xy - cell) / max(distance(cell, uSun.xy), 1.0), uSun.z);
+            lit = here - cumulus(cell + toSun * 8.6);
+        }
+        color.rg = vec2(inside / 0.3, (2.2 + lit * 16.0) / 3.6);
     }
 }`;
 
-/** Low in the air by day there are neither stars nor the Earth's edge, and a shader that does not know them is quicker. */
-const skyFragment = (isHigh: boolean) => /* glsl */ `${common}
+/**
+ * What a shader does not know it does not have to ask for in every pixel. Low in the air by day there are neither stars nor
+ * the Earth's edge, and most of the sky is open: it has no letters, no moon and no disk of the sun.
+ */
+const skyFragment = (isHigh: boolean, isOpen: boolean) => /* glsl */ `${common}
 #define HIGH ${isHigh ? 1 : 0}
+#define OPEN ${isOpen ? 1 : 0}
 uniform vec3 uRamp[16];
 uniform vec2 uGradient;
 uniform float uWisps;
@@ -459,6 +496,7 @@ uniform vec3 uMoon;
 // The words closest to the sun
 uniform vec4 uVeils[${VEILS}];
 
+#if !OPEN
 // How much cloud there is at least a few cells to every side.
 float depth(vec2 cell, float reach) {
     float across = min(words(cell + vec2(reach, 0.0)).r, words(cell - vec2(reach, 0.0)).r);
@@ -475,6 +513,7 @@ float redness(vec2 cell) {
     return uDisk.z * (1.0 - smoothstep(0.2, 1.3, off / uDisk.x));
 }
 
+#endif
 void main() {
     // Cells count from the top left, like the page.
     vec2 cell = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y);
@@ -486,8 +525,12 @@ void main() {
     // Whatever the sun is behind, from 0 to 1.
     float cloud = 0.0;
 
+#if OPEN
+    const bool isOpen = true;
+#else
     vec4 letter = words(cell);
     bool isOpen = letter.r < 1.0;
+#endif
 
     vec4 far = textureLod(uClouds, gl_FragCoord.xy / float(CLOUD_CELLS) / vec2(textureSize(uClouds, 0)), 0.0);
 
@@ -534,6 +577,9 @@ void main() {
 
 #endif
 
+#if OPEN
+    const float red = 0.0;
+#else
     float toMoon = distance(cell, uMoon.xy);
     float moonDisk = clamp(uCells.x * 0.028, 9.0, 18.0);
 
@@ -582,6 +628,7 @@ void main() {
         grid = letter.b;
     }
 
+#endif
     float level = clamp(shade, 0.0, 14.999);
     float upper = step(grid, fract(level));
     vec3 rgb = uRamp[int(min(15.0, floor(level) + upper))];
@@ -600,6 +647,7 @@ void main() {
         evening = mix(evening, gold, smoothstep(10.0, 14.0, level));
         vec3 air = mix(rgb, evening, light * (1.0 - uDusk)) + mix(vec3(0.46, 0.24, 0.02), vec3(0.56, 0.10, 0.06), red) * glow;
 
+#if !OPEN
         if (off < 1.0) {
             float height = (cell.y - uSun.y) / disk;
             vec3 face = mix(vec3(1.0, 1.0, 0.91), gold, step(bayer(cell), height + 0.5 + uDusk * 0.6));
@@ -616,20 +664,22 @@ void main() {
         }
 
         // Tiny four-point glints travel with the light over the cloud tops.
-        vec2 tile = floor(cell / 15.0);
-        vec2 place = abs(mod(cell, 15.0) - 7.5);
+        vec2 tile = floor(cell / TILE);
+        vec2 place = abs(mod(cell, TILE) - TILE * 0.5);
         float star = max(0.0, sin(uTime * 4.0 + hash(tile) * 31.0)) * 3.8;
-        if (min(place.x, place.y) < 0.5 && max(place.x, place.y) < star && hash(tile) < 0.26) {
+        if (min(place.x, place.y) < 0.5 && max(place.x, place.y) < star && hash(tile) < ${GLINTS.below}) {
             // Between letters they would look like one of them.
-            air = mix(air, gold, light * (1.0 - red) * (1.0 - smoothstep(1.2, 4.2, off)));
+            air = mix(air, gold, light * (1.0 - red) * (1.0 - smoothstep(1.2, ${GLINTS.reach}, off)));
         }
 
+#endif
         // Four steps from the shaded side to the lit one, dithered like the rest.
         float step4 = floor(smoothstep(11.0, 15.0, level) * 4.0 + grid) / 4.0;
         vec3 lit = mix(vec3(0.74, 0.69, 0.96), vec3(1.0, 0.95, 0.84), min(1.0, step4));
         lit = mix(lit, mix(vec3(1.0, 0.72, 0.52), vec3(1.0, 0.94, 0.70), min(1.0, step4)), min(1.0, glow * 2.8));
         lit = mix(rgb, lit, light);
 
+#if !OPEN
         if (beforeSun > grid) {
             // The sun shines through a letter's edge, and its middle is as dark as the evening.
             float slope = words(cell + vec2(-2.0, 2.0)).g - words(cell + vec2(2.0, -2.0)).g;
@@ -642,9 +692,11 @@ void main() {
         // In front of the disk a cloud is made of whole pixels too, and the sun outshines the thin ones.
         if (off < 1.0) cloud = mix(cloud, step(0.5 + bayer(cell) * 0.5, cloud), uDisk.y);
 
+#endif
         rgb = mix(rgb, mix(air, lit, cloud), uSun.z);
     }
 
+#if !OPEN
     if (marked * letter.r > 0.0 && beforeSun <= grid) {
         // A marked word has the sun on it, whatever the light on the others is.
         float step4 = floor(smoothstep(10.5, 15.0, level) * 4.0 + grid) / 4.0;
@@ -652,6 +704,7 @@ void main() {
         rgb = mix(rgb, sunlit, letter.r);
     }
 
+#endif
     color = vec4(rgb, 1.0);
 }`;
 
@@ -740,6 +793,75 @@ export type Sky = {
     /** Hands over all words there are, in place of the ones before. None is uploaded in the middle of a movement. */
     take: (words: Word[]) => void;
     render: (state: SkyState) => void;
+    /** Has the browser compile on the side what a gust, the night or a word further down the page needs later. */
+    prepare: () => void;
+    /**
+     * A driver finishes a program only when something is drawn with it, which must not happen in the middle of a movement.
+     * This does it for one of them, and says whether the sky has to be drawn again because of that.
+     */
+    finish: (rests: boolean) => boolean;
+};
+
+/** Sorts the tiles of the screen into those with something in them and those with open sky, and writes both as triangles. */
+const createTiles = (gl: Renderer['gl'], columns: number, rows: number) => {
+    const across = Math.ceil(columns / TILE);
+    const taken = new Uint8Array(across * Math.ceil(rows / TILE));
+
+    const newGeometry = () =>
+        new Geometry(gl, {
+            position: { size: 2, data: new Float32Array(taken.length * 12), usage: gl.DYNAMIC_DRAW },
+        });
+
+    const tileOf = (cell: number, most: number) => Math.min(most, Math.max(0, Math.floor(cell / TILE)));
+
+    /** Writes each run of tiles in a row that are alike as one rectangle. */
+    const write = (geometry: Geometry, kind: number) => {
+        const { position } = geometry.attributes;
+        const corners = position.data;
+
+        if (!(corners instanceof Float32Array)) return;
+
+        let count = 0;
+
+        for (let i = 0; i < taken.length; i++) {
+            if (taken[i] !== kind) continue;
+
+            const row = Math.floor(i / across);
+            const from = i % across;
+
+            while (i + 1 < (row + 1) * across && taken[i + 1] === kind) i++;
+
+            const left = (from * TILE * 2) / columns - 1;
+            const right = (Math.min(columns, ((i % across) + 1) * TILE) * 2) / columns - 1;
+            const top = 1 - (row * TILE * 2) / rows;
+            const bottom = 1 - (Math.min(rows, (row + 1) * TILE) * 2) / rows;
+            corners.set([left, top, left, bottom, right, top, right, top, left, bottom, right, bottom], count * 2);
+            count += 6;
+        }
+
+        position.needsUpdate = true;
+        geometry.setDrawRange(0, count);
+    };
+
+    return {
+        open: newGeometry(),
+        full: newGeometry(),
+        clear: () => taken.fill(0),
+        /** Takes every tile that a box touches, whose sides are in cells. */
+        take: (left: number, top: number, right: number, bottom: number) => {
+            if (right < 0 || bottom < 0 || left > columns || top > rows) return;
+
+            const last = tileOf(right, across - 1);
+            const lowest = tileOf(bottom, taken.length / across - 1);
+
+            for (let row = tileOf(top, lowest); row <= lowest; row++)
+                taken.fill(1, row * across + tileOf(left, last), row * across + last + 1);
+        },
+        write() {
+            write(this.open, 0);
+            write(this.full, 1);
+        },
+    };
 };
 
 /** Paints the sky, one canvas pixel per cell. Returns undefined without WebGL 2, where the page keeps its CSS gradient. */
@@ -779,8 +901,10 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         }
     };
 
+    const headTexels = drawHeads(new Uint8Array(HEAD_STARTS.length), 0);
+
     const heads = new Texture(gl, {
-        image: drawHeads(0),
+        image: headTexels,
         width: HEADS.columns,
         height: HEADS.rows,
         format: context.RG,
@@ -840,6 +964,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         uMoon: { value: [0, 0, 0] },
         uBlocks: { value: [[0, 0, 0, 0]] },
         uHolds: { value: [0] },
+        uInk: { value: [0, 0, 0, 0] },
         uVeils: { value: [[0, 0, 0, 0]] },
     };
 
@@ -847,37 +972,85 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
     const square = new Geometry(gl, { position: { size: 2, data: new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]) } });
 
-    const [calm, blown] = [false, true].map((isWindy) => {
-        const program = new Program(gl, {
-            vertex: wordVertex(isWindy),
-            fragment: wordFragment(isWindy),
-            uniforms: wordUniforms,
-            transparent: true,
-            cullFace: false,
-            ...flat,
-        });
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
 
-        // Where two words overlap there is as much cloud as the thicker one has.
-        program.setBlendFunc(gl.ONE, gl.ONE);
-        program.setBlendEquation(context.MAX, context.MAX);
+    /**
+     * A mesh whose program is compiled when it is first needed, which keeps the page waiting. If it is asked for before
+     * that, the browser compiles it on the side.
+     */
+    const lazily = (shaders: { vertex: string; fragment: string }, make: (from: typeof shaders) => Mesh) => {
+        let mesh: Mesh | undefined;
+        let ahead: WebGLProgram | undefined;
 
-        return new Mesh(gl, { mode: gl.TRIANGLE_STRIP, geometry: square, program });
-    });
+        const now = () => (mesh ??= make(shaders));
+
+        const isCompiled = () =>
+            ahead !== undefined &&
+            !gl.isContextLost() &&
+            (!parallel || gl.getProgramParameter(ahead, parallel.COMPLETION_STATUS_KHR) === true);
+
+        return {
+            now,
+            prepare() {
+                if (mesh || ahead) return;
+
+                ahead = gl.createProgram();
+
+                for (const [type, source] of [
+                    [gl.VERTEX_SHADER, shaders.vertex],
+                    [gl.FRAGMENT_SHADER, shaders.fragment],
+                ] as const) {
+                    const shader = gl.createShader(type);
+
+                    if (!shader) return;
+
+                    gl.shaderSource(shader, source);
+                    gl.compileShader(shader);
+                    gl.attachShader(ahead, shader);
+                }
+
+                gl.linkProgram(ahead);
+            },
+            /** Whether it has been compiled on the side and not been drawn with. */
+            isDue: () => !mesh && isCompiled(),
+            ifMade: () => mesh,
+        };
+    };
+
+    const [calm, blown] = [false, true].map((isWindy) =>
+        lazily({ vertex: wordVertex(isWindy), fragment: wordFragment(isWindy) }, (shaders) => {
+            const program = new Program(gl, {
+                ...shaders,
+                uniforms: wordUniforms,
+                transparent: true,
+                cullFace: false,
+                ...flat,
+            });
+
+            // Where two words overlap there is as much cloud as the thicker one has.
+            program.setBlendFunc(gl.ONE, gl.ONE);
+            program.setBlendEquation(context.MAX, context.MAX);
+
+            return new Mesh(gl, { mode: gl.TRIANGLE_STRIP, geometry: square, program });
+        }),
+    );
 
     const screen = new Triangle(gl);
 
-    const [low, high] = [false, true].map(
-        (isHigh) =>
-            new Mesh(gl, {
-                geometry: screen,
-                program: new Program(gl, { vertex, fragment: skyFragment(isHigh), uniforms, ...flat }),
-            }),
-    );
+    const painter = (fragment: string) =>
+        lazily({ vertex, fragment }, (shaders) => {
+            const program = new Program(gl, { ...shaders, uniforms, cullFace: false, ...flat });
 
-    const farClouds = new Mesh(gl, {
-        geometry: screen,
-        program: new Program(gl, { vertex, fragment: cloudFragment, uniforms, ...flat }),
-    });
+            return new Mesh(gl, { geometry: screen, program });
+        });
+
+    const high = painter(skyFragment(true, false));
+    const low = painter(skyFragment(false, false));
+    const open = painter(skyFragment(false, true));
+    /** For the pages without a sun, for as long as none of their words is on the screen. */
+    const bare = painter(skyFragment(true, true));
+    const farClouds = painter(cloudFragment);
+    let tiles = createTiles(gl, 1, 1);
 
     const resize = (columns: number, rows: number, header: number) => {
         renderer.setSize(columns, rows);
@@ -888,15 +1061,20 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         canvas.style.removeProperty('height');
         shared.uCells.value = [columns, rows];
         shared.uHeader.value = header;
+        tiles = createTiles(gl, columns, rows);
     };
 
     resize(1, 1, 0);
+
+    /** The left, top, right and bottom of all that each word can show where it has been written, in cells. */
+    let inks: number[][] = [];
 
     /** Words that are out of sight or blown away cost nothing. */
     const isSeen = ({ word, y, scatter }: Spelling) =>
         scatter < 1 && y - WORDS_EDGE < shared.uCells.value[1] && y + word.height + WORDS_EDGE > 0;
 
-    const writeLetters = (words: Spelling[], isWindy: boolean) => {
+    const writeLetters = (words: Spelling[], blows: number, isWindy: boolean) => {
+        inks = [];
         renderer.bindFramebuffer(letters);
         gl.clear(gl.COLOR_BUFFER_BIT);
 
@@ -907,6 +1085,10 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             const { word, x, y, scatter, turn } = spelling;
             const angle = (turn / 180) * Math.PI;
+            // At least as far as the vertex shader lets the wind carry it
+            const reach = Math.max(scatter, blows) * 15 + blows * 12 + (turn ? word.columns : 0) + 3;
+            const [left, top, right, bottom] = word.shows;
+            inks.push([x + left - reach, y + top - reach, x + right + reach, y + bottom + reach]);
             wordUniforms.uWord.value = texture;
             wordUniforms.uPlace.value = [x, y, word.size];
             wordUniforms.uSize.value = [word.columns, word.rows];
@@ -914,20 +1096,92 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             wordUniforms.uTurn.value = [Math.cos(angle), Math.sin(angle)];
             wordUniforms.uScatter.value = scatter;
             wordUniforms.uMarked.value = word.marked ? 1 : 0;
-            renderer.render({ scene: isWindy ? blown : calm, target: letters, sort: false, frustumCull: false });
+            renderer.render({
+                scene: (isWindy ? blown : calm).now(),
+                target: letters,
+                sort: false,
+                frustumCull: false,
+            });
         }
+
+        uniforms.uInk.value = [0, 1, 2, 3].map((side) =>
+            (side < 2 ? Math.min : Math.max)(...inks.map((ink) => ink[side]), side < 2 ? 1000 : -1000),
+        );
+    };
+
+    const finish = (rests: boolean) => {
+        // The opening needs the first one.
+        const words = [calm, blown].find(({ isDue }, i) => (rests || i === 0) && isDue());
+        const sky = rests && !words && [low, high, open].find(({ isDue }) => isDue());
+
+        if (words) {
+            renderer.render({ scene: words.now(), target: letters });
+            written = '';
+        } else if (sky) {
+            renderer.render({ scene: sky.now() });
+        }
+
+        return Boolean(words || sky);
+    };
+
+    /** Draws the day in two shaders: one for the open sky, and one that knows whatever else there can be. */
+    const paintDay = (quick: Mesh, sun: SkyState['sun'], veils: Box[]) => {
+        const [columns, rows] = shared.uCells.value;
+        // Around these words a sun that has turned red behind them colours the open sky as well.
+        const around = sun.radius * 1.3 + 1;
+        const disk = sun.radius + 1;
+        const glints = sun.behind > 0 ? sun.radius * GLINTS.reach : 0;
+        tiles.clear();
+
+        for (const [left, top, right, bottom] of inks) tiles.take(left, top, right, bottom);
+
+        for (const { x, y, width, height } of veils)
+            tiles.take(x - around, y - around, x + width + around, y + height + around);
+
+        if (sun.strength > 0) {
+            tiles.take(sun.x - disk, sun.y - disk, sun.x + disk, sun.y + disk);
+
+            for (
+                let y = Math.max(0, Math.floor((sun.y - glints) / TILE));
+                y * TILE < Math.min(rows, sun.y + glints);
+                y++
+            ) {
+                for (
+                    let x = Math.max(0, Math.floor((sun.x - glints) / TILE));
+                    x * TILE < Math.min(columns, sun.x + glints);
+                    x++
+                ) {
+                    // The shader counts less precisely, and just below 1 it can come out just above 0.
+                    if (fract(hash(x, y) + 0.05) < GLINTS.below + 0.1)
+                        tiles.take(x * TILE, y * TILE, x * TILE, y * TILE);
+                }
+            }
+        }
+
+        tiles.write();
+        quick.geometry = tiles.open;
+        renderer.render({ scene: quick });
+        const full = low.now();
+        full.geometry = tiles.full;
+        renderer.render({ scene: full });
+        full.geometry = screen;
     };
 
     return {
         resize,
         take,
+        finish,
         render({ seconds, km, rise, horizon, earth, headings, gusts, dusk, night, sun, moon }) {
+            // The page hears of it a little later, and until then a lost context says that every program is ready.
+            if (gl.isContextLost()) return;
+
             const air = airAt(km);
             const words = headings.flat();
 
             if (seconds !== shared.uTime.value) {
                 shared.uTime.value = seconds;
-                heads.image = drawHeads(seconds);
+                drawHeads(headTexels, seconds);
+                heads.needsUpdate = true;
             }
 
             wordUniforms.uGusts.value = Array.from({ length: GUSTS }, (_, i) => {
@@ -941,7 +1195,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             const key = JSON.stringify([seconds, shared.uCells.value, wordUniforms.uGusts.value, places]);
 
-            if (key !== written) writeLetters(words, gusts.length > 0);
+            if (key !== written)
+                writeLetters(words, Math.max(0, ...gusts.map(({ strength }) => strength)), gusts.length > 0);
 
             written = key;
 
@@ -960,10 +1215,33 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             uniforms.uMoon.value = [moon.x, moon.y, moon.strength];
             uniforms.uBlocks.value = Array.from({ length: BLOCKS }, (_, i) => centred(blockAround(headings[i] ?? [])));
             uniforms.uHolds.value = Array.from({ length: BLOCKS }, (_, i) => clearAround(headings[i] ?? []));
-            const veils = closestTo(sun, headings.flat().map(inkOf));
+
+            const veils = sun.reddened > 0 ? closestTo(sun, words.map(inkOf)).slice(0, VEILS) : [];
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
-            renderer.render({ scene: farClouds, target: clouds });
-            renderer.render({ scene: uniforms.uStars.value > 0 ? high : low });
+
+            const full = uniforms.uStars.value > 0 ? high : low;
+            const isOpen = full === low && !moon.strength;
+            const isBare = !inks.length && !sun.strength && !moon.strength;
+            // A page that has begun with another shader does not wait for this one.
+            const least = isBare && (bare.ifMade() ?? (full.ifMade() ? undefined : bare.now()));
+
+            // All of them before the first is drawn with. After that, asking for one waits for every drawing before it.
+            if (!least) for (const program of isOpen ? [calm, full, open] : [calm, full]) program.now();
+
+            renderer.render({ scene: farClouds.now(), target: clouds });
+
+            if (least) {
+                renderer.render({ scene: least });
+                full.prepare();
+                calm.prepare();
+            } else if (isOpen) {
+                paintDay(open.now(), sun, veils);
+            } else {
+                renderer.render({ scene: full.now() });
+            }
+        },
+        prepare() {
+            for (const program of [open, low, high, blown]) program.prepare();
         },
     };
 }
