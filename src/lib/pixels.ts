@@ -56,11 +56,20 @@ export const paintOn =
         ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
     };
 
-/** The pixels of an image that has been decoded. */
+const read = new WeakMap<HTMLImageElement, ImageData>();
+
+/** The pixels of an image that has been decoded. Several things happen on one drawing, and it is only read once. */
 export const pixelsOf = (image: HTMLImageElement) => {
+    const known = read.get(image);
+
+    if (known) return known;
+
     const { naturalWidth: width, naturalHeight: height } = image;
     const ctx = new OffscreenCanvas(width, height).getContext('2d', { willReadFrequently: true });
     ctx?.drawImage(image, 0, 0);
+    const pixels = ctx?.getImageData(0, 0, width, height);
 
-    return ctx?.getImageData(0, 0, width, height);
+    if (pixels) read.set(image, pixels);
+
+    return pixels;
 };

@@ -50,7 +50,8 @@ const repaint = ({ ctx }: Sheet, pixels: ImageData, tint: Tint) => {
     const known = new Map<number, number>();
 
     for (let i = 0; i < from.length; i++) {
-        const color = known.get(from[i]);
+        // Most pixels have the colour of the one before.
+        const color = i && from[i] === from[i - 1] ? to[i - 1] : known.get(from[i]);
 
         if (color === undefined) {
             const [red, green, blue, alpha] = pixels.data.subarray(i * 4, i * 4 + 4);
