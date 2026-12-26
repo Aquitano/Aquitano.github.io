@@ -26,12 +26,12 @@
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
-    import { drawWords, type Word } from '../lib/skyWords';
+    import { drawWords, thicken, type Word } from '../lib/skyWords';
     import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/stops';
     import { hangBefore, sunlight } from '../lib/sun';
     import { readCell, readView, view } from '../lib/view';
     import { gustsNow, isGusty } from '../lib/wind';
-    import { OPENS_IN, whenCalm } from '../lib/opening';
+    import { OPENS_IN, waitFor, whenCalm } from '../lib/opening';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
@@ -58,6 +58,9 @@
      * right below the header.
      */
     const STAYS_WHOLE = 80;
+
+    /** What the words are written in. It comes with the stylesheet. */
+    const TYPE = '700 1em B612';
 
     const root = document.documentElement;
 
@@ -168,15 +171,24 @@
 
         let written = '';
 
-        const write = () => {
-            if (lost.signal.aborted) return;
-
+        /** The words have their places from here on. Nobody sees them before their clouds are done. */
+        const layOut = (those: Heading[]) => {
             forgetPlaces();
             written = sizeOfWords();
 
-            for (const heading of headings) heading.words = drawWords(heading.el, cell);
+            for (const heading of those) heading.words = drawWords(heading.el, cell);
+        };
 
-            sky.take(headings.flatMap(({ words }) => words));
+        /** `laidOut` are the headings whose words have their places already. */
+        const write = (laidOut: Heading[] = []) => {
+            if (lost.signal.aborted) return;
+
+            layOut(headings.filter((heading) => !laidOut.includes(heading)));
+            const words = headings.flatMap((heading) => heading.words);
+
+            for (const word of words) thicken(word);
+
+            sky.take(words);
 
             shown = '';
         };
@@ -311,12 +323,27 @@
 
         resize();
         // Drawing the words takes longer than anything else here, so that it happens once and not again for the same font.
-        const isTooEarly = document.fonts.status === 'loading';
+        const isTooEarly = !document.fonts.check(TYPE);
+        const showsWords = intro.seconds > 0;
 
-        if (!isTooEarly) write();
+        const first = headings.filter(({ el }) => boxOf(el).y < view.height);
+
+        if (!isTooEarly && showsWords) write();
+        else if (!isTooEarly) layOut(first);
 
         paint(0);
         root.dataset.sky = 'on';
+
+        if (!isTooEarly && !showsWords) {
+            const thickened = new Promise<void>((done) => {
+                setTimeout(() => {
+                    write(first);
+                    done();
+                });
+            });
+
+            waitFor(thickened);
+        }
 
         window.addEventListener(
             'resize',
@@ -329,14 +356,15 @@
         );
 
         if (isTooEarly) {
-            document.fonts.ready.then(write, write);
+            const loaded = () => write();
+            document.fonts.load(TYPE).then(loaded, loaded);
             // Without its font the headline is still better than none.
-            whenCalm(() => document.fonts.status === 'loading' && write());
+            whenCalm(() => !document.fonts.check(TYPE) && write());
         }
 
         if (headings.length) {
             // Programmers' Day rewrites the name while it plays.
-            const observer = new MutationObserver(write);
+            const observer = new MutationObserver(() => write());
             observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
             lost.signal.addEventListener('abort', () => observer.disconnect());
 
