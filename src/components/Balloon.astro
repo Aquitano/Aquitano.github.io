@@ -104,7 +104,6 @@
     import { view } from '../lib/view';
     import { letBlow, part, pushedBy } from '../lib/wind';
     import { answerTo, hear, tell, type Point } from '../lib/world';
-    import { letWordBreakAll } from '../lib/wreck';
 
     const FRAMES_PER_SECOND = 24;
 
@@ -768,7 +767,7 @@
         };
 
         if (!still) {
-            letWordBreakAll(() => isOnTheWayUp() && pop(gsap.ticker.time));
+            hear('wreck', () => isOnTheWayUp() && pop(gsap.ticker.time));
             answerTo('front', inFront);
             answerTo('sky', (at) => {
                 letBlow(at);

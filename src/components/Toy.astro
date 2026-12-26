@@ -16,7 +16,16 @@ const operable = isOperable(id) ? id : undefined;
     one button. A flight has a place that somebody chooses, and everything else only happens. */}
 <div data-toy={id} class="toy" style={`--w: ${art.width}; --h: ${art.height}`}>
     <div data-toy-stand class="stand">
-        <img data-toy-art src={art.src} width={art.width} height={art.height} alt="" class="pixels art" />
+        <img
+            data-toy-art
+            data-later
+            loading="lazy"
+            src={art.src}
+            width={art.width}
+            height={art.height}
+            alt=""
+            class="pixels art"
+        />
         <canvas aria-hidden="true"></canvas>
     </div>
     {operable === 'frontiers-to-space' && (

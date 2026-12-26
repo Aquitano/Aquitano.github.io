@@ -277,6 +277,19 @@ html:not([data-sky]) body:not(:has([data-hero])) {
     }
 }
 
+/* The first screen has everything it shows in the page itself. src/lib/rest.ts asks for all other pictures. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    html:not([data-rest]) {
+        [data-hero] img[data-later] {
+            display: none;
+        }
+
+        [data-later]:not(img) {
+            background-image: none !important;
+        }
+    }
+}
+
 /* The evening sky that the home page opens with, until Sky.astro has drawn the same one. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
     html:not([data-sky]) body:has([data-hero]) {

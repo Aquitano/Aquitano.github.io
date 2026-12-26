@@ -184,6 +184,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <SiteFooter />
         <SeasonToggle />
 
+        {/* src/lib/rest.ts does it earlier, unless it could not be loaded. */}
+        <script is:inline>
+            addEventListener('load', () => document.documentElement.toggleAttribute('data-rest', true));
+        </script>
+
         {/* Browsers follow a URL fragment only after the module scripts run; reloads keep their restored scroll. */}
         <script is:inline>
             if (performance.getEntriesByType('navigation')[0]?.type === 'navigate') {

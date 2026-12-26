@@ -17,6 +17,15 @@
 </style>
 
 <script>
+    // On a slow line the rest would only keep the largest scripts of the page waiting. It comes while they work.
+    // oxlint-disable-next-line import/no-unassigned-import -- this is what the rest waits for
+    import '../lib/sky';
+    import { askForTheRest } from '../lib/rest';
+
+    askForTheRest();
+</script>
+
+<script>
     import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
     import { fogTop, hidesSky } from '../lib/cloud';
     import { currentReading, flight, measureFlight } from '../lib/flight';
