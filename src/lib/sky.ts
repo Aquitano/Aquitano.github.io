@@ -1013,8 +1013,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
             },
             /** Whether it has been compiled on the side and not been drawn with. */
             isDue: () => !mesh && isCompiled(),
-            /** The browser finds a program that it has compiled before again, so that this takes no time. */
-            ifReady: () => mesh ?? (isCompiled() ? now() : undefined),
+            ifMade: () => mesh,
         };
     };
 
@@ -1113,7 +1112,7 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
     const finish = (rests: boolean) => {
         // The opening needs the first one.
         const words = [calm, blown].find(({ isDue }, i) => (rests || i === 0) && isDue());
-        const sky = rests && !words && [low, high].find(({ isDue }) => isDue());
+        const sky = rests && !words && [low, high, open].find(({ isDue }) => isDue());
 
         if (words) {
             renderer.render({ scene: words.now(), target: letters });
@@ -1219,26 +1218,27 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
 
             const veils = sun.reddened > 0 ? closestTo(sun, words.map(inkOf)).slice(0, VEILS) : [];
             uniforms.uVeils.value = Array.from({ length: VEILS }, (_, i) => centred(veils[i] ?? NOWHERE));
-            renderer.render({ scene: farClouds.now(), target: clouds });
 
             const full = uniforms.uStars.value > 0 ? high : low;
-            const quick = open.ifReady();
-
-            // A page that has begun with another shader does not wait for this one.
+            const isOpen = full === low && !moon.strength;
             const isBare = !inks.length && !sun.strength && !moon.strength;
-            const least = isBare && (bare.ifReady() ?? (full.ifReady() ? undefined : bare.now()));
+            // A page that has begun with another shader does not wait for this one.
+            const least = isBare && (bare.ifMade() ?? (full.ifMade() ? undefined : bare.now()));
+
+            // All of them before the first is drawn with. After that, asking for one waits for every drawing before it.
+            if (!least) for (const program of isOpen ? [calm, full, open] : [calm, full]) program.now();
+
+            renderer.render({ scene: farClouds.now(), target: clouds });
 
             if (least) {
                 renderer.render({ scene: least });
                 full.prepare();
-            } else if (full === low && quick && !moon.strength) {
-                paintDay(quick, sun, veils);
+                calm.prepare();
+            } else if (isOpen) {
+                paintDay(open.now(), sun, veils);
             } else {
                 renderer.render({ scene: full.now() });
-                open.prepare();
             }
-
-            calm.prepare();
         },
         prepare() {
             for (const program of [open, low, high, blown]) program.prepare();
