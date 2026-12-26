@@ -982,7 +982,15 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
         let mesh: Mesh | undefined;
         let ahead: WebGLProgram | undefined;
 
-        const now = () => (mesh ??= make(shaders));
+        const now = () => {
+            if (!mesh) {
+                mesh = make(shaders);
+                // Only now, so that the browser can reuse what it has compiled.
+                gl.deleteProgram(ahead ?? null);
+            }
+
+            return mesh;
+        };
 
         const isCompiled = () =>
             ahead !== undefined &&
@@ -1007,6 +1015,8 @@ export function createSky(canvas: HTMLCanvasElement): Sky | undefined {
                     gl.shaderSource(shader, source);
                     gl.compileShader(shader);
                     gl.attachShader(ahead, shader);
+                    // It goes with the program.
+                    gl.deleteShader(shader);
                 }
 
                 gl.linkProgram(ahead);
