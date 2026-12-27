@@ -227,6 +227,14 @@ const doneIcon = pixelPath([
         image-rendering: pixelated;
     }
 
+    /* Padding would move what is placed around the letters. */
+    @media (pointer: coarse) {
+        .address {
+            margin-block: -0.375rem;
+            border-block: 0.375rem solid transparent;
+        }
+    }
+
     .address-text {
         display: block;
     }
@@ -454,6 +462,14 @@ const doneIcon = pixelPath([
     .hut {
         display: block;
         width: fit-content;
+    }
+
+    /* Between two boards is only so much room. */
+    @media (pointer: coarse) {
+        .guide-link {
+            padding: var(--cell) calc(2 * var(--cell));
+            margin: calc(-1 * var(--cell)) calc(-2 * var(--cell));
+        }
     }
 
     /* The boards point both ways, like on every signpost. */

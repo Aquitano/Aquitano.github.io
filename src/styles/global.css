@@ -420,17 +420,31 @@ html:not([data-sky]) body:not([data-home]) {
         clip-path: polygon(
             0 var(--size),
             var(--size) var(--size),
-            var(--size) 0,
-            calc(100% - var(--size)) 0,
+            var(--size) calc(-1 * var(--reach, 0px)),
+            calc(100% - var(--size)) calc(-1 * var(--reach, 0px)),
             calc(100% - var(--size)) var(--size),
             100% var(--size),
             100% calc(100% - var(--size)),
             calc(100% - var(--size)) calc(100% - var(--size)),
-            calc(100% - var(--size)) 100%,
-            var(--size) 100%,
+            calc(100% - var(--size)) calc(100% + var(--reach, 0px)),
+            var(--size) calc(100% + var(--reach, 0px)),
             var(--size) calc(100% - var(--size)),
             0 calc(100% - var(--size))
         );
+    }
+
+    /* A finger may land a little above it or below it. */
+    @media (pointer: coarse) {
+        button.key {
+            --reach: 0.5rem;
+            position: relative;
+        }
+
+        button.key::after {
+            content: '';
+            position: absolute;
+            inset: calc(-1 * var(--reach)) 0;
+        }
     }
 
     @media (hover: hover) and (pointer: fine) {
