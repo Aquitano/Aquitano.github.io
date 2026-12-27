@@ -140,13 +140,14 @@ import { demos, headings, jobs } from '../lib/data';
     }
 
     @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        /* A moment later, or all rows that scroll past below the pointer would flash open. */
         details:hover::before,
         details:hover::after {
-            transition: clip-path 240ms steps(8);
+            transition: clip-path 240ms steps(8) 80ms;
         }
 
         details:hover :is(.row, .value, .role, .dates) {
-            transition: color 0s 90ms;
+            transition: color 0s 170ms;
         }
     }
 
