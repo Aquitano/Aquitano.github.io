@@ -324,12 +324,11 @@ if (hero && !still) {
     let isOpening = true;
 
     /** The day stands still while the visitor is on the way. */
-    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1);
+    const wait = () => void alone.paused(view.y > view.height * 0.1);
 
     whenCalm(() => {
         gsap.delayedCall(OPENS_IN, () => (isOpening = false));
-        wait();
-        window.addEventListener('scroll', wait, { passive: true });
+        gsap.ticker.add(wait);
     });
 
     const holdOn = gsap.quickTo(hold, 'share', { duration: FOLLOWS, ease: 'power2.out' });
@@ -343,7 +342,7 @@ if (hero && !still) {
         isTaken = true;
         alone.kill();
         // Once it is paused and runs again, even a killed timeline would take the sun back.
-        window.removeEventListener('scroll', wait);
+        gsap.ticker.remove(wait);
         gsap.fromTo(
             [pulls.x.tween, pulls.y.tween, holdOn.tween],
             { timeScale: FIRST_TAKE.speed },
