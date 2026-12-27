@@ -65,8 +65,8 @@
      */
     const TRAILS = { climb: 0.9, words: 0.22 };
 
-    /** So many screens at once are a jump, like that of the Back button. Its words are there as soon as the page is. */
-    const JUMP = 2;
+    /** So many screens in one frame are a jump, like that of the Back button. The words are there as soon as the page is. */
+    const JUMP = 0.4;
 
     /** Seconds without scrolling until the page counts as resting. */
     const RESTS_AFTER = 0.3;
@@ -272,6 +272,8 @@
         /** Where the sky has come to: its height in kilometres, and how many screens away from the town. */
         const trail = { km: NaN, away: 0 };
 
+        let lastAway = 0;
+
         const trailBehind = (delta: number) => {
             const km = currentReading().altitude / 1000;
             const away = awayFromTown();
@@ -284,7 +286,8 @@
 
             // Nobody has seen it on the way.
             const isThere = still || isHidden || Number.isNaN(trail.km);
-            const jumps = Math.abs(away - trail.away) > JUMP;
+            const jumps = Math.abs(away - lastAway) > JUMP;
+            lastAway = away;
             trail.km = isThere ? km : follow(trail.km, km, TRAILS.climb);
             trail.away = isThere || jumps ? away : follow(trail.away, away, TRAILS.words);
 
