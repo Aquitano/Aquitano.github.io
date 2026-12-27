@@ -235,6 +235,14 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         }
     }
 
+    /* The icons are far narrower than a finger, and each takes half of the gap on both of its sides. */
+    @media (40rem <= width < 70rem) and (pointer: coarse) {
+        .profile {
+            padding-inline: calc(5 * var(--size));
+            margin-inline: calc(-5 * var(--size));
+        }
+    }
+
     .nav-link:not([aria-current], :hover, :focus-visible) {
         text-decoration-line: none;
     }
