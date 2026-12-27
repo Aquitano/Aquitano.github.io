@@ -65,8 +65,11 @@ const repaint = ({ ctx }: Sheet, pixels: ImageData, tint: Tint) => {
     ctx.putImageData(copy, 0, 0);
 };
 
-/** `from` is how dark it gets before its light goes on, and `isLit` what somebody has made of it since then. */
-type Pane = { cells: Point[]; from: number; wall: number; isLit?: boolean };
+/**
+ * `from` is how dark it gets before its light goes on, `isLit` what somebody has made of it since then, and `shines` what
+ * has been painted.
+ */
+type Pane = { cells: Point[]; from: number; wall: number; isLit?: boolean; shines?: boolean };
 
 /** How far apart the windows of one house are at most, in pixels of the drawing. */
 const NEXT_WINDOW = { x: 7, y: 8 };
@@ -127,23 +130,28 @@ export async function createLand(image: HTMLImageElement) {
     repaint(night, pixels, TINTS.night);
     const panes = findPanes(pixels);
     let evening = 0;
-    let lit = '';
+    let awake = 1;
 
-    const isOn = ({ from, isLit }: Pane) => isLit ?? evening > from;
+    const isDarkFor = ({ from }: Pane) => evening * awake > from;
+
+    const isOn = (pane: Pane) => pane.isLit ?? isDarkFor(pane);
 
     const showLamps = () => {
-        const on = panes.filter(isOn);
-        const key = on.map(({ cells: [{ x, y }] }) => `${x},${y}`).join();
+        for (const pane of panes) {
+            const { cells } = pane;
+            const shines = isOn(pane);
 
-        if (key === lit) return;
+            if (shines === (pane.shines ?? false)) continue;
 
-        lit = key;
-        windows.ctx.clearRect(0, 0, windows.canvas.width, windows.canvas.height);
-
-        for (const { cells } of on) {
+            pane.shines = shines;
             const top = Math.min(...cells.map(({ y }) => y));
 
             for (const { x, y } of cells) {
+                if (!shines) {
+                    windows.ctx.clearRect(x, y, 1, 1);
+                    continue;
+                }
+
                 const [red, green, blue] = LIT[Math.min(LIT.length - 1, y - top)];
                 windows.ctx.fillStyle = `rgb(${red} ${green} ${blue})`;
                 windows.ctx.fillRect(x, y, 1, 1);
@@ -174,6 +182,11 @@ export async function createLand(image: HTMLImageElement) {
             dusk.style.opacity = light.dusk.toFixed(3);
             night.canvas.style.opacity = light.night.toFixed(3);
             evening = Math.max(light.dusk * 0.8, light.night * 1.1);
+            showLamps();
+        },
+        /** How much of the evening has reached the houses, from 0 to 1. While it grows, one lamp goes on after another. */
+        wake: (share: number) => {
+            awake = share;
             showLamps();
         },
         /** Somebody knocks at a place in the drawing. The lamps of that house go on, or out, and stay like that. */
@@ -211,7 +224,7 @@ export async function createLand(image: HTMLImageElement) {
 
                         waiting.delete(pane);
                         // Once they do what the hour would have made them do, they follow the sun again.
-                        pane.isLit = goesOn === evening > pane.from ? undefined : goesOn;
+                        pane.isLit = goesOn === isDarkFor(pane) ? undefined : goesOn;
                     }
 
                     showLamps();

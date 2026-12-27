@@ -47,7 +47,9 @@ const ogImageAlt = image?.alt ?? `${site.name}, ${site.role}`;
 
 const sitemapURL = new URL('/sitemap-index.xml', baseURL);
 
-const markdownPath = Astro.url.pathname === '/' ? '/index.md' : `${Astro.url.pathname.replace(/\/$/, '')}.md`;
+const isHome = Astro.url.pathname === '/';
+
+const markdownPath = isHome ? '/index.md' : `${Astro.url.pathname.replace(/\/$/, '')}.md`;
 
 const personID = new URL('/#person', baseURL).toString();
 
@@ -108,7 +110,10 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
         {/* The home page has no text in it. */}
-        {Astro.url.pathname !== '/' && <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />}
+        {!isHome && <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />}
+
+        {/* Otherwise the sky shows for a moment without the town. A browser that does not know it goes ahead as before. */}
+        {isHome && <link rel="expect" href="#top" blocking="render" />}
 
         <meta name="generator" content={Astro.generator} />
         <meta name="theme-color" content="#1946bb" />
@@ -165,7 +170,8 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <script is:inline type="application/ld+json" set:html={safeJsonLd}></script>
     </head>
 
-    <body class="min-h-svh antialiased">
+    {/* The first paint can come before the first screen has been read, and it already needs the right sky. */}
+    <body data-home={isHome ? '' : undefined} class="min-h-svh antialiased">
         {/* Both fonts are in the stylesheet, but a browser only reads them when it needs them, and then lays out the page
             without them first. */}
         <script is:inline>

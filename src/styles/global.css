@@ -260,7 +260,7 @@ html:not([data-sky]) body {
     background: #1d54d2;
 }
 
-html:not([data-sky]) body:not(:has([data-hero])) {
+html:not([data-sky]) body:not([data-home]) {
     background: linear-gradient(#0a1234, #0f2466 70%, #1d54d2);
 }
 
@@ -292,8 +292,16 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
 /* The evening sky that the home page opens with, until Sky.astro has drawn the same one. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-    html:not([data-sky]) body:has([data-hero]) {
-        background: linear-gradient(#582276, #642679 20svh, #702a7c 31svh, #8f347c 41svh, #b24374 52svh, #d65b68 62svh);
+    html:not([data-sky]) body[data-home] {
+        background: linear-gradient(
+            #582276,
+            #642679 20svh,
+            #702a7c 31svh,
+            #8f347c 41svh,
+            #b24374 52svh,
+            #d65b68 62svh,
+            #ea735d 71svh
+        );
     }
 }
 
