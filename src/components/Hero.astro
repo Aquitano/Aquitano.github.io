@@ -316,10 +316,10 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     const SHINES_PER_SECOND = 12;
 
     /**
-     * The town wakes up while the words come in. The lamps go on one by one in so many seconds, and `lampsFrom` is how much
-     * of the evening there is when the first of them does. The light on the river takes less.
+     * The town wakes up once the page is calm. In so many seconds the evening reaches the lamps, which go on one by one, and
+     * the light reaches the river. No lamp goes on before `lampsFrom` of the evening is there.
      */
-    const WAKES = { lamps: 2.8, lampsFrom: 0.3, river: 0.9 };
+    const WAKES = { lamps: 2.6, lampsFrom: 0.37, river: 0.9 };
 
     /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
     const BOAT = { waits: 25, speed: 14, rocks: 1.1, funnel: { x: 0.6 } };

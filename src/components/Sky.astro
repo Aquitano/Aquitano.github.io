@@ -65,6 +65,9 @@
      */
     const TRAILS = { climb: 0.9, words: 0.22 };
 
+    /** So many screens at once are a jump, like that of the Back button. Its words are there as soon as the page is. */
+    const JUMP = 2;
+
     /** Seconds without scrolling until the page counts as resting. */
     const RESTS_AFTER = 0.3;
 
@@ -281,8 +284,12 @@
 
             // Nobody has seen it on the way.
             const isThere = still || isHidden || Number.isNaN(trail.km);
+            const jumps = Math.abs(away - trail.away) > JUMP;
             trail.km = isThere ? km : follow(trail.km, km, TRAILS.climb);
-            trail.away = isThere ? away : follow(trail.away, away, TRAILS.words);
+            trail.away = isThere || jumps ? away : follow(trail.away, away, TRAILS.words);
+
+            // In steps of about a cell on the way, or the last of it would have the sky drawn in every frame for seconds.
+            return trail.km === km ? km : Math.round(trail.km * 100) / 100;
         };
 
         /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
@@ -337,8 +344,7 @@
             // The light has changed for as long as nobody could see it.
             const delta = isHidden ? seconds - lastSeconds : Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
-            trailBehind(delta);
-            const { km } = trail;
+            const km = trailBehind(delta);
             const spellings = spelled();
             spellOut(spellings.flat());
             isHidden = false;

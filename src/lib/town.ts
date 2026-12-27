@@ -148,9 +148,7 @@ export async function createLand(image: HTMLImageElement) {
     let evening = 0;
     let awake = 1;
 
-    const isDarkFor = ({ from }: Pane) => evening * awake > from;
-
-    const isOn = (pane: Pane) => pane.isLit ?? isDarkFor(pane);
+    const isOn = ({ from, isLit }: Pane) => isLit ?? evening * awake > from;
 
     const showLamps = () => {
         for (const pane of panes) {
@@ -195,7 +193,8 @@ export async function createLand(image: HTMLImageElement) {
 
     return {
         show: (light: { dusk: number; night: number }) => {
-            if (light.night) paintNight();
+            // Where the sun rests low there is a trace of night all the time, which nobody sees.
+            if (light.night >= 0.005) paintNight();
 
             dusk.style.opacity = light.dusk.toFixed(3);
             night.canvas.style.opacity = light.night.toFixed(3);
@@ -242,7 +241,7 @@ export async function createLand(image: HTMLImageElement) {
 
                         waiting.delete(pane);
                         // Once they do what the hour would have made them do, they follow the sun again.
-                        pane.isLit = goesOn === isDarkFor(pane) ? undefined : goesOn;
+                        pane.isLit = goesOn === evening > pane.from ? undefined : goesOn;
                     }
 
                     showLamps();
