@@ -89,6 +89,15 @@
     /** What the words are written in. It comes with the stylesheet. */
     const TYPE = '700 1em B612';
 
+    /** Runs it on its own, so that the page can draw between it and the next one. */
+    const inOwnTask = (run: () => void) =>
+        new Promise<void>((done) => {
+            setTimeout(() => {
+                run();
+                done();
+            });
+        });
+
     const root = document.documentElement;
 
     const canvas = document.querySelector<HTMLCanvasElement>('[data-sky]');
@@ -207,17 +216,32 @@
             for (const heading of those) heading.words = drawWords(heading.el, cell);
         };
 
-        /** `laidOut` are the headings whose words have their places already. */
-        const write = (laidOut: Heading[] = []) => {
+        const wordsNow = () => headings.flatMap((heading) => heading.words);
+
+        const write = () => {
             if (lost.signal.aborted) return;
 
-            layOut(headings.filter((heading) => !laidOut.includes(heading)));
-            const words = headings.flatMap((heading) => heading.words);
+            layOut(headings);
+            const words = wordsNow();
 
             for (const word of words) thicken(word);
 
             sky.take(words);
 
+            shown = '';
+        };
+
+        /** The same without a long pause for the page, after `laidOut`, whose words have their places already. */
+        const writeInSteps = async (laidOut: Heading[]) => {
+            await inOwnTask(() => layOut(headings.filter((heading) => !laidOut.includes(heading))));
+            const words = wordsNow();
+
+            await Promise.all(words.map((word) => inOwnTask(() => thicken(word))));
+
+            // Another size or another name has written all of them again.
+            if (lost.signal.aborted || wordsNow().some((word, i) => word !== words[i])) return;
+
+            sky.take(words);
             shown = '';
         };
 
@@ -391,16 +415,7 @@
         paint(0);
         root.dataset.sky = 'on';
 
-        if (!isTooEarly && !showsWords) {
-            const thickened = new Promise<void>((done) => {
-                setTimeout(() => {
-                    write(first);
-                    done();
-                });
-            });
-
-            waitFor(thickened);
-        }
+        if (!isTooEarly && !showsWords) waitFor(writeInSteps(first));
 
         window.addEventListener(
             'resize',

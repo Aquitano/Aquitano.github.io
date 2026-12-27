@@ -1,4 +1,5 @@
 import { gsap } from './gsap';
+import { OPENS_IN, whenCalm } from './opening';
 import { pixelsOf, toRgb, type Rgb } from './pixels';
 import { boxOf } from './places';
 import { tinted, TINTS, type Tint } from './tint';
@@ -116,6 +117,11 @@ const findPanes = ({ data, width, height }: ImageData): Pane[] => {
 const awayFrom = ({ x, y }: Point, { cells }: Pane) =>
     Math.min(...cells.map((own) => Math.hypot(own.x - x, own.y - y)));
 
+/** Seconds between two drawings that are painted for the night. */
+const NEXT_NIGHT = 0.15;
+
+let nightAfter = OPENS_IN;
+
 /** Paints a strip of landscape for the evening and the night. The returned function shows as much of both as it is told. */
 export async function createLand(image: HTMLImageElement) {
     await image.decode();
@@ -127,7 +133,17 @@ export async function createLand(image: HTMLImageElement) {
     if (!dusk || !night || !windows) return undefined;
 
     night.canvas.style.opacity = '0';
-    repaint(night, pixels, TINTS.night);
+    let hasNight = false;
+
+    const paintNight = () => {
+        if (!hasNight) repaint(night, pixels, TINTS.night);
+
+        hasNight = true;
+    };
+
+    // The page opens in the evening, and this would keep the opening waiting.
+    const after = (nightAfter += NEXT_NIGHT);
+    whenCalm(() => gsap.delayedCall(after, paintNight));
     const panes = findPanes(pixels);
     let evening = 0;
     let awake = 1;
@@ -179,6 +195,8 @@ export async function createLand(image: HTMLImageElement) {
 
     return {
         show: (light: { dusk: number; night: number }) => {
+            if (light.night) paintNight();
+
             dusk.style.opacity = light.dusk.toFixed(3);
             night.canvas.style.opacity = light.night.toFixed(3);
             evening = Math.max(light.dusk * 0.8, light.night * 1.1);
