@@ -27,7 +27,7 @@
 
 <script>
     import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
-    import { fogTop, hidesSky } from '../lib/cloud';
+    import { awayFromTown, fogTop, hidesSky } from '../lib/cloud';
     import { currentReading, flight, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import { jumpUnderWay, stopGlide } from '../lib/lenis';
@@ -59,6 +59,12 @@
      */
     const UNSEEN = 0.01;
 
+    /**
+     * Seconds that the sky takes to come along when the page scrolls. Its clouds form and pass by with the height, and after a
+     * quick way down and up again they are still where they were. The words come apart and close up sooner.
+     */
+    const TRAILS = { climb: 0.9, words: 0.22 };
+
     /** Seconds without scrolling until the page counts as resting. */
     const RESTS_AFTER = 0.3;
 
@@ -70,6 +76,9 @@
 
     /** How far above the fog a word is when it begins to come apart and when it is gone, in screens. */
     const DROWNS = { from: 0.24, to: 0.02 };
+
+    /** How far away from the town, in screens, the fog may take what is that close to it already. */
+    const DROWNS_AFTER = 0.05;
 
     /**
      * Pixels from the top and from the end of a page within which that does not happen. There a heading can come to rest
@@ -233,6 +242,25 @@
             });
         };
 
+        /** Where the sky has come to: its height in kilometres, and how many screens away from the town. */
+        const trail = { km: NaN, away: 0 };
+
+        const trailBehind = (delta: number) => {
+            const km = currentReading().altitude / 1000;
+            const away = awayFromTown();
+
+            const follow = (value: number, goal: number, within: number) => {
+                const rest = (value - goal) * Math.exp(-delta / within);
+
+                return Math.abs(rest) < 0.001 ? goal : goal + rest;
+            };
+
+            // Nobody has seen it on the way.
+            const isThere = still || isHidden || Number.isNaN(trail.km);
+            trail.km = isThere ? km : follow(trail.km, km, TRAILS.climb);
+            trail.away = isThere ? away : follow(trail.away, away, TRAILS.words);
+        };
+
         /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
         const spelled = (): Spelling[][] =>
             headings.flatMap((heading) => {
@@ -243,7 +271,8 @@
                 if (!still && hero?.contains(heading.el)) {
                     // The fog takes the words back, line by line from below.
                     const drowned = ({ y, height }: Word) =>
-                        view.y ? shareOf(DROWNS, (fogTop() - top - (y + height) * cell) / view.height) : 0;
+                        clamp01(trail.away / DROWNS_AFTER) *
+                        shareOf(DROWNS, (fogTop(trail.away) - top - (y + height) * cell) / view.height);
 
                     const spellings = spell(heading, drowned);
 
@@ -281,13 +310,13 @@
                 return;
             }
 
-            const { altitude } = currentReading();
-            const km = altitude / 1000;
-            const spellings = spelled();
-            spellOut(spellings.flat());
             // The light has changed for as long as nobody could see it.
             const delta = isHidden ? seconds - lastSeconds : Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
+            trailBehind(delta);
+            const { km } = trail;
+            const spellings = spelled();
+            spellOut(spellings.flat());
             isHidden = false;
 
             const words = spellings.flat().map((spelling) => {

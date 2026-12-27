@@ -27,5 +27,5 @@ export const awayFromTown = () => view.y / Math.max(1, view.height);
 /** How much faster than the page the first bank of fog comes up behind the town, as Hero.astro has it. */
 const FOG = Number(document.querySelector<HTMLElement>('[data-fog]')?.dataset.fog ?? 1);
 
-/** Where the top of that bank is, in CSS pixels from the top of the screen. */
-export const fogTop = () => view.height * (1 - awayFromTown() * FOG);
+/** Where the top of that bank is so many screens away from the town, in CSS pixels from the top of the screen. */
+export const fogTop = (away = awayFromTown()) => view.height * (1 - away * FOG);
