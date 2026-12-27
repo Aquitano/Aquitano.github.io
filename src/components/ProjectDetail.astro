@@ -92,7 +92,7 @@ const facts = [
             />
             {(project.imageCaption || project.imageCredit) && (
                 <figcaption class="meta mt-4 flex flex-wrap justify-between gap-x-8 gap-y-2">
-                    <span>{project.imageCaption}</span>
+                    <span class="text-balance">{project.imageCaption}</span>
                     {project.imageCredit && (
                         <Link href={project.imageCredit.href} class="link touch-target">
                             {project.imageCredit.label}

@@ -196,6 +196,13 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
         text-wrap-style: pretty;
     }
 
+    /* In type this large Chromium leaves single words on the last line in spite of that. */
+    @media (min-width: 140rem) and (min-height: 78rem) {
+        .summary {
+            text-wrap-style: balance;
+        }
+    }
+
     .links {
         display: flex;
         flex-wrap: wrap;
