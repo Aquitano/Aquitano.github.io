@@ -1,5 +1,6 @@
 import { gsap, ScrollTrigger, offscreen, prefersReducedMotion, supportsHover } from './gsap';
 import { scrollToTarget } from './lenis';
+import { runAsTasks } from './tasks';
 
 const STICKY_TOP = 88;
 
@@ -154,21 +155,32 @@ const initManifesto = () => {
         );
     });
 
-    const words = gsap.utils.toArray<HTMLElement>('[data-manifesto-word]');
+    const manifesto = document.querySelector<HTMLElement>('[data-manifesto]');
 
-    if (words.length) {
-        gsap.from(words, {
-            opacity: 0.4,
-            stagger: 0.04,
-            ease: 'none',
-            scrollTrigger: {
-                trigger: '[data-manifesto]',
-                start: 'top 78%',
-                end: 'bottom 45%',
-                scrub: true,
-            },
-        });
-    }
+    if (!manifesto) return;
+
+    // Split only when the paragraph comes close, so the minimap measures whole lines before that.
+    ScrollTrigger.create({
+        trigger: manifesto,
+        start: 'top 95%',
+        once: true,
+        onEnter: () => {
+            const words = manifesto.innerText.split(' ').map((word) => {
+                const span = document.createElement('span');
+                span.textContent = word;
+
+                return span;
+            });
+
+            manifesto.replaceChildren(...words.flatMap((word) => [word, ' ']));
+            gsap.from(words, {
+                opacity: 0.4,
+                stagger: 0.04,
+                ease: 'none',
+                scrollTrigger: { trigger: manifesto, start: 'top 78%', end: 'bottom 45%', scrub: true },
+            });
+        },
+    });
 };
 
 const initExperience = () => {
@@ -503,13 +515,15 @@ const bootKeyboardNav = () => {
 };
 
 export function initHome() {
-    initHero();
-    initMagnetic();
-    initFocusAreas();
-    initManifesto();
-    initExperience();
-    initProjects();
-    initStack();
-    bootMinimap();
-    bootKeyboardNav();
+    runAsTasks([
+        initHero,
+        initMagnetic,
+        initFocusAreas,
+        initManifesto,
+        initExperience,
+        initProjects,
+        initStack,
+        bootMinimap,
+        bootKeyboardNav,
+    ]);
 }

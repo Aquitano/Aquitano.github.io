@@ -11,6 +11,7 @@ import {
     type SeasonConfig,
     type SeasonalEffect,
 } from './seasons';
+import { runAsTasks } from './tasks';
 
 const contentTop = (el: HTMLElement, paddingTop: number) => el.getBoundingClientRect().top + paddingTop;
 
@@ -371,14 +372,16 @@ const initPageChrome = (season: Season | undefined) => {
 };
 
 export function initLayout() {
-    initHeader();
-    initSmoothScroll();
-    initAnalytics();
-    trackSectionViews();
-    trackLinkClicks();
-    initFooter();
-
     const season = seasonForThisPage();
-    initSeasonToggle(season);
-    initPageChrome(season);
+
+    runAsTasks([
+        initHeader,
+        initSmoothScroll,
+        initAnalytics,
+        trackSectionViews,
+        trackLinkClicks,
+        initFooter,
+        () => initSeasonToggle(season),
+        () => initPageChrome(season),
+    ]);
 }

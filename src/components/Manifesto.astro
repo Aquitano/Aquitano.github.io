@@ -2,8 +2,6 @@
 import { manifesto, stats } from '../lib/data';
 import SectionHeading from './SectionHeading.astro';
 import { opticalIndent } from '../lib/displayTitle';
-
-const manifestoWords = manifesto.split(' ');
 ---
 
 <section id="about" data-manifesto-section data-minimap="About" class="section-x section-y section-y--lead">
@@ -14,12 +12,7 @@ const manifestoWords = manifesto.split(' ');
         aria-hidden="true"
         class="max-w-5xl text-2xl leading-snug font-medium tracking-[-0.015em] font-stretch-112% md:text-5xl md:leading-[1.12]"
     >
-        {manifestoWords.map((word, i) => (
-            <Fragment>
-                {i > 0 && ' '}
-                <span data-manifesto-word>{word}</span>
-            </Fragment>
-        ))}
+        {manifesto}
     </p>
 
     <div
