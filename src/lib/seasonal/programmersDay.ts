@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from '../gsap';
+import { prefersReducedMotion } from '../media';
 import type { EffectRun } from '../seasons';
 import { INTRO_MS, captionRoleLine } from './roleLine';
 

@@ -1,30 +1,40 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
-import { gsap, ScrollTrigger, prefersReducedMotion } from './gsap';
+import { prefersReducedMotion } from './media';
 
 const JUMP_DURATION = 1.2;
 
 let lenis: Lenis | null = null;
 
+const scrollListeners = new Set<() => void>();
+
 const jumpDestinations = new WeakMap<object, number>();
 
 /**
- * Starts Lenis and drives it from the GSAP ticker so smooth scroll and
- * ScrollTrigger share one rAF loop. Skipped entirely under reduced motion,
+ * Registers a callback for Lenis scroll updates without forcing Lenis to depend
+ * on GSAP/ScrollTrigger on pages that don't load them.
+ */
+export function onSmoothScroll(fn: () => void) {
+    if (lenis) {
+        lenis.on('scroll', fn);
+
+        return;
+    }
+
+    scrollListeners.add(fn);
+}
+
+/**
+ * Starts Lenis with its own rAF loop. Skipped entirely under reduced motion,
  * which leaves native scrolling in place.
  */
 export function initSmoothScroll() {
     if (lenis || prefersReducedMotion()) return;
 
-    const instance = new Lenis({ autoRaf: false, anchors: { duration: JUMP_DURATION } });
-    instance.on('scroll', () => ScrollTrigger.update());
+    const instance = new Lenis({ autoRaf: true, anchors: { duration: JUMP_DURATION } });
 
-    // Lenis derives its delta from this clock, so it needs real wall-clock time.
-    // The ticker's own `time` argument is lag-smoothed and would desync scroll
-    // after a slow frame -- reading performance.now() here lets GSAP keep
-    // lagSmoothing for tweens without affecting scroll.
-    gsap.ticker.add(() => instance.raf(performance.now()));
-
+    for (const listener of scrollListeners) instance.on('scroll', listener);
+    scrollListeners.clear();
     lenis = instance;
 }
 
