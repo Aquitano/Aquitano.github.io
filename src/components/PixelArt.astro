@@ -9,7 +9,7 @@ const { art } = Astro.props;
 ---
 
 <div data-pixel-art class="pixel-art">
-    <img src={art.src} width={art.width} height={art.height} alt="" decoding="async" />
+    <img src={art.src} width={art.width} height={art.height} alt="" loading="lazy" decoding="async" />
     <canvas aria-hidden="true"></canvas>
 </div>
 
@@ -71,6 +71,15 @@ const { art } = Astro.props;
         const ctx = canvas?.getContext('2d');
 
         if (!img || !canvas || !ctx) return false;
+        img.loading = 'eager';
+
+        if (!img.complete) {
+            await new Promise<void>((resolve) => {
+                img.addEventListener('load', () => resolve(), { once: true });
+                img.addEventListener('error', () => resolve(), { once: true });
+            });
+        }
+
         await img.decode().catch(() => undefined);
 
         const cols = img.naturalWidth;
@@ -179,13 +188,34 @@ const { art } = Astro.props;
         return true;
     };
 
-    // Phones hide the art, so it is set up only once it has a box, such as after resizing to desktop.
+    // Phones hide the art, and desktop cards sit several viewports below the fold,
+    // so each panel waits until it both has a box and nears the viewport.
     for (const root of document.querySelectorAll<HTMLElement>('[data-pixel-art]')) {
-        new ResizeObserver(async (_, observer) => {
-            if (!root.getClientRects().length) return;
-            observer.disconnect();
+        let inRange = false;
+        let started = false;
+
+        const maybeStart = async () => {
+            if (started || !inRange || !root.getClientRects().length) return;
+            started = true;
+            resizeObserver.disconnect();
+            intersectionObserver.disconnect();
 
             if (!(await setUp(root).catch(() => false))) root.toggleAttribute('data-fallback', true);
-        }).observe(root);
+        };
+
+        const resizeObserver = new ResizeObserver(() => {
+            void maybeStart();
+        });
+
+        const intersectionObserver = new IntersectionObserver(
+            (entries) => {
+                inRange = entries.some((entry) => entry.isIntersecting);
+                void maybeStart();
+            },
+            { rootMargin: '250px' },
+        );
+
+        resizeObserver.observe(root);
+        intersectionObserver.observe(root);
     }
 </script>

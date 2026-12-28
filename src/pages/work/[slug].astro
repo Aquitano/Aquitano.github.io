@@ -3,6 +3,7 @@ import { getImage } from 'astro:assets';
 import { getCollection, render } from 'astro:content';
 import Layout from '../../layouts/Layout.astro';
 import ProjectDetail from '../../components/ProjectDetail.astro';
+import { bannerSizes } from '../../lib/bannerSizes';
 import { site } from '../../lib/data';
 
 export async function getStaticPaths() {
@@ -38,13 +39,36 @@ const ogImage =
         height: Math.round(ogWidth / 1.91),
         fit: 'cover',
     }));
+
+const preloadBanner =
+    project.image &&
+    (await getImage({
+        src: project.image,
+        format: 'avif',
+        quality: project.imageQuality,
+        widths: project.imageWidths,
+    }));
+
+const preloadSizes = project.image && bannerSizes(project.image.width, project.image.height);
 ---
 
 <Layout
     title={`${project.title} | ${site.name}`}
     description={project.description}
     image={ogImage && { src: ogImage.src, alt: `${project.title} — ${project.subtitle}` }}
+    preloadFont={!project.image}
 >
+    {preloadBanner && preloadSizes && (
+        <link
+            slot="head"
+            rel="preload"
+            as="image"
+            imagesrcset={preloadBanner.srcSet.attribute}
+            imagesizes={preloadSizes}
+            type="image/avif"
+            fetchpriority="high"
+        />
+    )}
     <main id="main-content" tabindex="-1">
         <ProjectDetail project={project} index={index} total={total} next={nextData}>
             <Content />
