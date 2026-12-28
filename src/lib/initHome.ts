@@ -515,6 +515,9 @@ const bootKeyboardNav = () => {
 };
 
 export function initHome() {
+    // First and at once, so a key pressed right after the page loads is not lost.
+    bootKeyboardNav();
+
     runAsTasks([
         initHero,
         initMagnetic,
@@ -524,6 +527,5 @@ export function initHome() {
         initProjects,
         initStack,
         bootMinimap,
-        bootKeyboardNav,
     ]);
 }
