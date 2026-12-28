@@ -226,17 +226,10 @@ const initProjects = () => {
         });
     };
 
-    let observedWidth = root.clientWidth;
-    let observedHeight = root.clientHeight;
     placeCards();
     window.addEventListener('resize', placeCards);
+    // The first call matters too: on a page that opens further down, the cards are already stuck when their triggers measure them.
     new ResizeObserver(() => {
-        const width = root.clientWidth;
-        const height = root.clientHeight;
-
-        if (width === observedWidth && height === observedHeight) return;
-        observedWidth = width;
-        observedHeight = height;
         placeCards();
         ScrollTrigger.refresh();
     }).observe(root);
