@@ -199,7 +199,11 @@ function lowerSpider(hero: HTMLElement, signal: AbortSignal, still: boolean, onL
     // Waits until the cursor has moved off the spot, so the spider does not drop straight onto it again.
     const returnLater = (ms: number) => {
         returning = setTimeout(() => {
-            if (nearPointer(restingCentre())) return returnLater(1500);
+            if (nearPointer(restingCentre())) {
+                returnLater(1500);
+
+                return;
+            }
 
             returning = undefined;
             descend(0);
