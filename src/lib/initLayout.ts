@@ -146,7 +146,7 @@ const initFooter = () => {
         if (hiddenHeadline) {
             queue(hiddenHeadline, [{ transform: 'translateY(110%)' }, { transform: 'translateY(0)' }], {
                 duration: 1100,
-                easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+                easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
             });
         }
 
@@ -157,28 +157,33 @@ const initFooter = () => {
                     { opacity: 0, transform: 'translateY(48px)' },
                     { opacity: 1, transform: 'none' },
                 ],
-                { duration: 1000, delay: i * 80, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' },
+                { duration: 1000, delay: i * 80, easing: 'cubic-bezier(0.25, 1, 0.5, 1)' },
             );
         });
 
         if (animations.length) {
-            const observer = new IntersectionObserver(
-                ([entry]) => {
-                    if (!entry.isIntersecting) return;
-                    observer.disconnect();
+            const waiting = new AbortController();
 
-                    for (const anim of animations) anim.play();
-                },
-                { rootMargin: '0px 0px -25% 0px' },
-            );
+            // A short footer never climbs past the lower quarter of a tall window, so the end of the page counts too.
+            const revealWhenReached = () => {
+                const reached = root.getBoundingClientRect().top <= window.innerHeight * 0.75;
+                const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
 
-            observer.observe(root);
+                if (!reached && !atEnd) return;
+                waiting.abort();
+
+                for (const anim of animations) anim.play();
+            };
+
+            window.addEventListener('scroll', revealWhenReached, { passive: true, signal: waiting.signal });
+            window.addEventListener('resize', revealWhenReached, { signal: waiting.signal });
+            revealWhenReached();
 
             // Tabbing into the footer does not always scroll far enough to fire the reveal, which would leave a focused link invisible.
             root.addEventListener(
                 'focusin',
                 () => {
-                    observer.disconnect();
+                    waiting.abort();
 
                     for (const anim of animations) anim.cancel();
                 },

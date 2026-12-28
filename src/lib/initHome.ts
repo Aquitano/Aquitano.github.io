@@ -459,6 +459,14 @@ const armKeyboardNav = () => {
     };
 
     const onKeydown = (e: KeyboardEvent) => {
+        // Escape takes back whatever was pressed while the chunk is still downloading.
+        if (e.key === 'Escape') {
+            pendingKeys.length = 0;
+            pendingHintClick = false;
+
+            return;
+        }
+
         if (e.metaKey || e.ctrlKey || e.altKey || isTyping(document.activeElement)) return;
 
         if (!isShortcutKey(e) || shortcutsDisabled()) return;
@@ -475,25 +483,23 @@ const armKeyboardNav = () => {
 
     window.addEventListener('keydown', onKeydown);
     hint?.addEventListener('click', onHintClick);
-    cancelIdle = scheduleIdle(() => {
-        void load();
-    });
+
+    return () => {
+        if (started) return;
+        cancelIdle = scheduleIdle(() => {
+            void load();
+        });
+    };
 };
 
 const bootKeyboardNav = () => {
     const mq = window.matchMedia('(pointer: fine)');
+    const loadWhenIdle = armKeyboardNav();
 
-    if (mq.matches) {
-        armKeyboardNav();
-    } else {
-        const once = () => {
-            if (!mq.matches) return;
-            mq.removeEventListener('change', once);
-            armKeyboardNav();
-        };
-
-        mq.addEventListener('change', once);
-    }
+    // A touch device downloads the chunk on the first shortcut key. With shortcuts off it needs the chunk right away,
+    // because that shows the pill, the only way to turn them back on.
+    if (mq.matches || shortcutsDisabled()) loadWhenIdle();
+    else mq.addEventListener('change', loadWhenIdle, { once: true });
 };
 
 export function initHome() {
