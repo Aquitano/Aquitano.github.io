@@ -10,7 +10,6 @@ export default defineConfig({
         // Vendored school-project demo: reformatting would destroy the original jQuery/Bootstrap artifact.
         'public/showcase/**',
         'src/pages/showcase/griffin/**',
-        '.claude/**',
         'tools/oxlint/anti-slop/**',
     ],
 });
