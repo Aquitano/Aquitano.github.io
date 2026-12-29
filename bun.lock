@@ -6,7 +6,7 @@
       "name": "sleepy-spectrum",
       "dependencies": {
         "@astrojs/sitemap": "^3.7.8",
-        "@fontsource/yantramanav": "^5.3.1",
+        "@fontsource/yantramanav": "^6.0.0",
         "@tailwindcss/vite": "^4.3.5",
         "@vercel/functions": "^4.0.1",
         "astro": "^7.5.2",
@@ -134,7 +134,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ELEBe8PsLvvJ6QMr0zLt8ffvOHW/dc1m3CEzNMg7aJUv3bMaoDtw2TXyDAwkYBuroxxuHEwhRTLJSe5sya547g=="],
 
-    "@fontsource/yantramanav": ["@fontsource/yantramanav@5.3.1", "", {}, "sha512-BR7fPE7jpYbXLmb2cqytNyLl06gisJWzqZPKfLzRObb1GslLfcgbk/Vtq3sPz4krxZ61I94XFRI1r08CyDgLZw=="],
+    "@fontsource/yantramanav": ["@fontsource/yantramanav@6.0.0", "", {}, "sha512-NiPuZhuV0TPyFk7f3WRk5W2IpkVi5PoMW/hdpF9BaGfxjbshEXaxSEvkeP7HObpKPmgxeP7rScxIrWs0WQot2g=="],
 
     "@img/colour": ["@img/colour@1.1.0", "", {}, "sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ=="],
 
