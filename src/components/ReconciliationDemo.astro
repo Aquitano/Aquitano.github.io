@@ -167,6 +167,8 @@ import { evidenceLinkClass } from '../lib/evidenceClasses';
 </style>
 
 <script>
+    import { track } from '../lib/analytics';
+
     const announcement = document.querySelector<HTMLElement>('[data-policy-announcement]');
 
     for (const input of document.querySelectorAll<HTMLInputElement>('input[name="canonical-policy"]')) {
@@ -175,6 +177,12 @@ import { evidenceLinkClass } from '../lib/evidenceClasses';
 
             if (announcement && result)
                 announcement.textContent = [...result.children].map((el) => el.textContent?.trim()).join(' ');
+
+            track('case_study_demo_interacted', {
+                project: 'aqt-health',
+                demo: 'canonical_policy',
+                option: input.value,
+            });
         });
     }
 </script>

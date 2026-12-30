@@ -1,6 +1,6 @@
 <aside class="demo-notice" aria-label="Archived project demo" lang="en">
     <p>Archived school project in German. Browsing only, no orders or donations.</p>
-    <a href="/work/griffin-energy">
+    <a href="/work/griffin-energy" data-track-project="griffin-energy" data-track-project-source="showcase_back">
         <span aria-hidden="true">←</span> <span class="demo-notice-label">Back to case study</span>
     </a>
 </aside>
@@ -79,3 +79,11 @@
         outline-color: #e8874a;
     }
 </style>
+
+<script>
+    import { initAnalytics, trackLinkClicks } from '../lib/analytics';
+
+    initAnalytics();
+
+    trackLinkClicks();
+</script>

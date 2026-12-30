@@ -1,4 +1,4 @@
-import { track } from './analytics';
+import { track, trackKeyboardNav } from './analytics';
 import { pauseScroll, resumeScroll, scrollToTarget, targetScrollY } from './lenis';
 import { prefersReducedMotion } from './media';
 
@@ -105,6 +105,7 @@ export function initKeyboardNav(pendingKeys: readonly KeyboardEvent[] = [], open
         if (dialog.open) return;
         dialog.showModal();
         pauseScroll();
+        trackKeyboardNav('open_help');
     };
 
     const close = () => {
@@ -163,19 +164,23 @@ export function initKeyboardNav(pendingKeys: readonly KeyboardEvent[] = [], open
             case 'j':
                 e.preventDefault();
                 goTo(currentIndex() + 1);
+                trackKeyboardNav('next');
                 break;
             case 'k':
                 e.preventDefault();
                 goTo(previousIndex());
+                trackKeyboardNav('prev');
                 break;
             case 'G':
                 if (!e.shiftKey) break;
                 e.preventDefault();
                 goTo(stops.length - 1);
+                trackKeyboardNav('bottom');
                 break;
             case 'g':
                 if (e.timeStamp - lastG < 500) {
                     goTo(0);
+                    trackKeyboardNav('top');
                     lastG = 0;
                 } else {
                     lastG = e.timeStamp;

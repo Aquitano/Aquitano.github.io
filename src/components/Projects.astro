@@ -33,7 +33,14 @@ const pixelArt = import.meta.glob<{ default: ImageMetadata }>('../assets/pixel/*
                         style={`--project: ${p.accent}`}
                         class="relative flex min-h-[70svh] flex-col justify-between overflow-hidden rounded-2xl border border-line bg-bg-raise p-6 transition-colors duration-300 focus-within:border-fg/25 hover:border-fg/25 has-[>a:active]:border-fg/25 md:min-h-[min(72svh,44rem)] md:p-12 md:max-lg:min-h-[min(80svh,52rem)] lg:grid lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:grid-rows-[auto_1fr_auto]"
                     >
-                        <a href={`/work/${entry.id}`} tabindex="-1" aria-hidden="true" class="absolute inset-0 z-10" />
+                        <a
+                            href={`/work/${entry.id}`}
+                            data-track-project={entry.id}
+                            data-track-project-source="card_overlay"
+                            tabindex="-1"
+                            aria-hidden="true"
+                            class="absolute inset-0 z-10"
+                        />
                         {/* per-project glow */}
                         <div
                             class="pointer-events-none absolute -top-1/3 -right-1/4 h-[80%] w-[80%] rounded-full opacity-[0.13] blur-3xl"
@@ -101,6 +108,8 @@ const pixelArt = import.meta.glob<{ default: ImageMetadata }>('../assets/pixel/*
                             <div class="flex flex-wrap gap-x-6 gap-y-2">
                                 <a
                                     href={`/work/${entry.id}`}
+                                    data-track-project={entry.id}
+                                    data-track-project-source="case_study_cta"
                                     class="link-line pressable touch-target font-mono text-xs tracking-[0.14em] whitespace-nowrap text-accent uppercase"
                                 >
                                     Case Study<span class="sr-only">: {p.title}</span> <span aria-hidden="true">→</span>
@@ -110,6 +119,7 @@ const pixelArt = import.meta.glob<{ default: ImageMetadata }>('../assets/pixel/*
                                         href={link.href}
                                         target={opensNewTab(link) ? '_blank' : undefined}
                                         rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
+                                        data-track-label={`${p.title} — ${link.label}`}
                                         class="link-line pressable touch-target font-mono text-xs tracking-[0.14em] whitespace-nowrap text-fg uppercase"
                                     >
                                         {link.label}
