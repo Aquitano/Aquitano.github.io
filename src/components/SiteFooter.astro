@@ -19,12 +19,7 @@ const isHome = Astro.url.pathname === '/';
         <p data-footer-reveal class="meta mb-6">
             {isHome && <span class="text-accent">/05 </span>}Got an interesting problem?
         </p>
-        <a
-            href={`mailto:${site.email}`}
-            data-track-source="footer_headline"
-            data-track-label="Let's Talk"
-            class="group block w-fit"
-        >
+        <a href={`mailto:${site.email}`} class="group block w-fit">
             <span class="block overflow-y-clip pb-[0.06em]">
                 <span
                     data-footer-headline
@@ -86,7 +81,6 @@ const isHome = Astro.url.pathname === '/';
                 href={social.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                data-track-label={social.label}
                 class="group flex items-center justify-between border-line py-5 transition-colors duration-300 hover:bg-bg-raise active:bg-bg-raise sm:border-r sm:px-5 sm:last:border-r-0"
             >
                 <div>
@@ -110,11 +104,7 @@ const isHome = Astro.url.pathname === '/';
             ©2026 {site.name}{' '}
             <span class="whitespace-nowrap max-[359px]:hidden md:max-xl:hidden">· {site.location}</span>{' '}
             <span aria-hidden="true">·</span>&nbsp;
-            <a
-                href="/privacy"
-                data-track-cta="footer_privacy"
-                class="link-line touch-target text-fg transition-colors duration-200 hover:text-accent"
-            >
+            <a href="/privacy" class="link-line touch-target text-fg transition-colors duration-200 hover:text-accent">
                 Privacy
             </a>
         </p>
@@ -143,11 +133,7 @@ const isHome = Astro.url.pathname === '/';
             </p>
         )}
         <div class="flex items-center lg:col-start-3 lg:justify-end">
-            <a
-                href="#main-content"
-                data-track-cta="footer_back_to_top"
-                class="link-line touch-target meta inline-block text-fg"
-            >
+            <a href="#main-content" class="link-line touch-target meta inline-block text-fg">
                 Back to top <span aria-hidden="true">↑</span>
             </a>
         </div>

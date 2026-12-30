@@ -232,14 +232,8 @@ const initFooter = () => {
                 ok = false;
             }
 
-            if (ok) {
-                track('email_copied');
-                track('contact_initiated', { channel: 'email_copy', source: 'footer' });
-            } else {
-                track('email_copy_failed');
-                selectEmail();
-            }
-
+            if (ok) track('email_copied');
+            else selectEmail();
             flash(ok);
         };
 

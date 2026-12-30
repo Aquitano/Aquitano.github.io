@@ -19,7 +19,6 @@ const NAV = [
     >
         <a
             href="/#top"
-            data-track-cta="header_home"
             class="touch-target min-w-11 font-mono text-xs font-medium tracking-[0.14em] text-white uppercase"
         >
             TB
@@ -34,7 +33,6 @@ const NAV = [
                     <a
                         href={item.href}
                         data-nav-link
-                        data-track-cta={`header_${item.label.toLowerCase()}`}
                         class="link-line touch-target font-mono text-xs tracking-[0.14em] text-white uppercase"
                     >
                         {item.label}

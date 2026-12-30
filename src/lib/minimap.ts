@@ -1,4 +1,3 @@
-import { track as trackEvent } from './analytics';
 import { scrollToTarget } from './lenis';
 
 type Block = { label: string; top: number; height: number; el: HTMLElement };
@@ -119,7 +118,6 @@ export function initMinimap() {
             btn.style.top = `${top}px`;
             btn.addEventListener('click', () => {
                 scrollToTarget(block.el);
-                trackEvent('minimap_used', { action: 'label_click', section: block.label });
 
                 if (!block.el.hasAttribute('tabindex')) block.el.setAttribute('tabindex', '-1');
                 block.el.focus({ preventScroll: true });
@@ -224,7 +222,6 @@ export function initMinimap() {
         if (!drag.active) return;
 
         if (!drag.moved) scrollToPointer(e.clientY, false);
-        trackEvent('minimap_used', { action: drag.moved ? 'track_drag' : 'track_click' });
         drag.active = false;
         drag.moved = false;
         drag.startY = 0;

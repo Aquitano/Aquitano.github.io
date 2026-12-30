@@ -19,7 +19,7 @@ const deviceSteps = [
 const serverSees = ['Ciphertext', 'Wrapped keys & public keys', 'Sizes, timing & operational metadata'];
 ---
 
-<section data-section="detail_evidence_recovery" class="section-x border-t border-line py-16 md:py-24">
+<section class="section-x border-t border-line py-16 md:py-24">
     <SectionHeading index="01" title="Recovery, verified" ruled={false} />
     <p data-detail-reveal class={evidenceLeadClass}>
         A backup is only useful if it restores. The repository’s restore drill runs real binaries and checks a
@@ -48,7 +48,7 @@ const serverSees = ['Ciphertext', 'Wrapped keys & public keys', 'Sizes, timing &
         <RestoreRecord />
     </div>
 </section>
-<section data-section="detail_evidence_boundary" class="section-x border-t border-line py-16 md:py-24">
+<section class="section-x border-t border-line py-16 md:py-24">
     <SectionHeading index="02" title="What the server sees" ruled={false} />
     <p data-detail-reveal class={evidenceLeadClass}>
         The server stores bytes it cannot read. This is the client-to-server boundary, including the operational

@@ -1,7 +1,6 @@
 ---
 import archivoDisplay from '../assets/fonts/archivo-display.woff2?url';
 import '../styles/global.css';
-import { buildSha } from '../lib/buildStamp';
 import { site, socials } from '../lib/data';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -14,7 +13,6 @@ export interface Props {
     image?: { src: string; alt: string };
     noindex?: boolean;
     preloadFont?: boolean;
-    pageType?: 'not_found';
 }
 
 const defaultKeywords = [
@@ -37,7 +35,6 @@ const {
     image,
     noindex = false,
     preloadFont = true,
-    pageType,
 } = Astro.props;
 
 const baseURL = Astro.site ?? Astro.url;
@@ -94,7 +91,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
-<html lang="en" data-build={buildSha || undefined} data-page-type={pageType}>
+<html lang="en">
     <head>
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
