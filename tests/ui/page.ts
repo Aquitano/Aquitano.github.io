@@ -6,6 +6,8 @@ type Fault = { at: number; says: string };
 declare global {
     interface Window {
         ui: { faults: Fault[]; now: () => number };
+        /** The share of the sky that has changed, from 0 to 1, once it is known */
+        firstSky?: number;
     }
 }
 
@@ -132,6 +134,48 @@ const watch = () => {
     };
 
     requestAnimationFrame(frame);
+};
+
+/** Finds out which share of the picture that the page opens with changes as soon as the sky itself is drawn. */
+export const watchFirstSky = () => {
+    /** So many cells at the lower edge of the home page are behind the hills, where nothing is painted. */
+    const HILLS = 65;
+
+    const read = (canvas: HTMLCanvasElement) => {
+        const copy = document.createElement('canvas');
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        const ctx = copy.getContext('2d');
+        ctx?.drawImage(canvas, 0, 0);
+
+        return ctx?.getImageData(0, 0, copy.width, copy.height).data;
+    };
+
+    // It hears of it right after the first drawing, which is gone once the browser has shown it.
+    new MutationObserver((_, observer) => {
+        if (document.documentElement?.dataset.sky !== 'on') return;
+
+        observer.disconnect();
+        const first = document.querySelector<HTMLCanvasElement>('canvas[data-first-sky]');
+        const real = document.querySelector<HTMLCanvasElement>('canvas[data-sky]');
+        window.firstSky = 1;
+
+        if (!first || !real || first.width !== real.width || first.height !== real.height) return;
+
+        const [before, after] = [read(first), read(real)];
+        const rows = first.height - (document.querySelector('[data-hero]') ? HILLS : 0);
+        const cells = first.width * rows;
+        let changed = 0;
+
+        if (!before || !after) return;
+
+        for (let i = 0; i < cells * 4; i += 4) {
+            if ([0, 1, 2].some((channel) => Math.abs(before[i + channel] - after[i + channel]) > 6)) changed++;
+        }
+
+        // Never 0, which would look as if nothing had been compared yet
+        window.firstSky = Math.max(changed / cells, 1e-9);
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-sky'] });
 };
 
 /** Drawing the sky takes most of a frame without a graphics card, and only pictures of it need that. */

@@ -1,7 +1,7 @@
 import { chromium, type Browser } from 'playwright';
 import sharp from 'sharp';
 import { seeded, shrink } from '../random';
-import { faultsAtRest, faultsOf, open, pass, type Opened } from './page';
+import { faultsAtRest, faultsOf, open, pass, watchFirstSky, type Opened } from './page';
 
 const PORT = 4399;
 
@@ -241,6 +241,45 @@ const properties = {
             if (apart > 14)
                 faults.push(
                     `on ${date.slice(0, 10)} from ${first.map(Math.round).join()} to ${last.map(Math.round).join()}`,
+                );
+
+            await context.close();
+        }
+
+        return faults;
+    },
+
+    'every page opens with the sky that is drawn right after it': async (browser, url) => {
+        const random = seeded(Number(UI_SEED));
+
+        const sizeOf = () => ({
+            width: 320 + Math.round(random() ** 2 * 2200),
+            height: 480 + Math.round(random() * 700),
+        });
+
+        const pages = [
+            { path: '', date: '2027-03-10T12:00:00', viewport: { width: 390, height: 844 } },
+            { path: '', date: '2027-03-10T12:00:00', viewport: { width: 844, height: 390 } },
+            { path: '', date: '2027-03-10T12:00:00', viewport: sizeOf() },
+            { path: '', date: '2026-12-31T20:00:00', viewport: sizeOf() },
+            { path: 'privacy', date: '2027-03-10T12:00:00', viewport: sizeOf() },
+            { path: 'work/aqt-health', date: '2027-03-10T12:00:00', viewport: sizeOf() },
+        ];
+
+        const faults: string[] = [];
+
+        for (const { path, date, viewport } of pages) {
+            const context = await browser.newContext({ viewport });
+            const page = await context.newPage();
+            await page.clock.install({ time: new Date(date) });
+            await page.addInitScript(watchFirstSky);
+            await page.goto(url + path, { waitUntil: 'commit' });
+            const apart = await page.waitForFunction(() => window.firstSky).then((found) => found.jsonValue());
+
+            // Neither do two graphics cards agree on every cell. A sun that is one line too low already changes a quarter of them.
+            if (apart === undefined || apart > 0.06)
+                faults.push(
+                    `/${path} on ${date.slice(0, 10)} at ${viewport.width}×${viewport.height}: ${Math.round((apart ?? 1) * 100)} % of it change`,
                 );
 
             await context.close();
