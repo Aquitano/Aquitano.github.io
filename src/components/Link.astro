@@ -1,0 +1,19 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import { opensNewTab } from '../lib/links';
+
+interface Props extends HTMLAttributes<'a'> {
+    href: string;
+    external?: boolean;
+}
+
+/** `rest` also carries the attribute that the styles of the component around it are scoped with. */
+const { external, rel = 'noopener noreferrer', ...rest } = Astro.props;
+
+const opens = opensNewTab({ href: rest.href, external });
+---
+
+<a {...rest} target={opens ? '_blank' : undefined} rel={opens ? rel : undefined}>
+    <slot />
+    {opens && <span class="sr-only"> (opens in new tab)</span>}
+</a>

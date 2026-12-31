@@ -1,102 +1,44 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import { site } from '../lib/data';
+
+const links = [
+    { label: 'Home', href: '/' },
+    { label: 'Work', href: '/#work' },
+    { label: 'Contact', href: '/#contact' },
+];
 ---
 
 <Layout title={`Page Not Found | ${site.name}`} description="The page you were looking for does not exist." noindex>
     <main
         id="main-content"
         tabindex="-1"
-        class="relative flex min-h-svh flex-col items-center justify-center overflow-hidden px-5 text-center"
+        data-utc="12:52"
+        class="section-x relative z-10 flex min-h-svh flex-col justify-center pt-20 pb-10"
     >
-        <p class="meta mb-6 text-accent">Error 404</p>
-        <h1 data-glitch aria-label="Page not found, error 404" class="display relative text-[clamp(5rem,28vw,20rem)]">
-            <span class="display-outline">404</span>
-            <span data-glitch-fill aria-hidden="true" class="glitch-fill absolute inset-0 text-accent">
+        <h1 aria-label="Page not found, error 404" class="w-fit">
+            <span data-sky-words class="cloud display -ml-[0.04em] block">
                 404
             </span>
         </h1>
-        <p class="mt-8 max-w-md text-base leading-relaxed text-balance text-muted md:text-lg">
-            This page drifted off into the stratosphere. Let’s get you back to solid ground.
-        </p>
-        <div class="mt-10 flex justify-center">
-            <a
-                href="/"
-                class="link-line pressable touch-target inline-block font-mono text-xs tracking-[0.14em] text-accent uppercase"
-            >
-                <span aria-hidden="true">←</span> Back to Home
-            </a>
-        </div>
-        <nav
-            aria-label="Recovery links"
-            class="mt-6 flex flex-wrap justify-center gap-x-6 gap-y-2 pointer-coarse:mt-7 pointer-coarse:gap-y-7"
-        >
-            <a href="/#work" class="link-line touch-target meta text-fg">
-                View work
-            </a>
-            <a href="/#about" class="link-line touch-target meta text-fg">
-                About
-            </a>
-            <a href="/#contact" class="link-line touch-target meta text-fg">
-                Contact
-            </a>
+        <p class="mt-6 max-w-xl text-xl leading-snug">This page drifted off. The rest of the site is still here.</p>
+        <nav aria-label="Recovery links" class="mt-7 flex flex-wrap gap-x-8 gap-y-3 text-lg">
+            {links.map(({ label, href }) => (
+                <a href={href} class="link touch-target">
+                    {label}
+                </a>
+            ))}
         </nav>
     </main>
 </Layout>
 
 <style>
-    /* Acid fill sits over the outlined 404 and is punched through by a cursor-following
-       spotlight mask, so the accent only appears where the pointer is. */
-    .glitch-fill {
-        opacity: 0;
-        -webkit-mask-image: radial-gradient(circle 150px at var(--mx, 50%) var(--my, 50%), #000 0%, transparent 72%);
-        mask-image: radial-gradient(circle 150px at var(--mx, 50%) var(--my, 50%), #000 0%, transparent 72%);
-        transition: opacity 320ms var(--ease-out-strong);
+    .cloud {
+        font-size: min(46vw, 62svh);
+        line-height: 0.9;
     }
 
-    @media (prefers-reduced-motion: reduce) {
-        .glitch-fill {
-            transition: none;
-        }
+    :global(html[data-sky='on']) .cloud {
+        color: transparent;
     }
 </style>
-
-<script>
-    const heading = document.querySelector<HTMLElement>('[data-glitch]');
-
-    const fill = document.querySelector<HTMLElement>('[data-glitch-fill]');
-
-    const fine = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-
-    if (heading && fill && fine) {
-        let queued = false;
-        let mx = 50;
-        let my = 50;
-
-        const apply = () => {
-            queued = false;
-            fill.style.setProperty('--mx', `${mx}%`);
-            fill.style.setProperty('--my', `${my}%`);
-        };
-
-        heading.addEventListener(
-            'pointermove',
-            (e) => {
-                const r = heading.getBoundingClientRect();
-                mx = ((e.clientX - r.left) / r.width) * 100;
-                my = ((e.clientY - r.top) / r.height) * 100;
-                fill.style.opacity = '1';
-
-                if (!queued) {
-                    queued = true;
-                    requestAnimationFrame(apply);
-                }
-            },
-            { passive: true },
-        );
-
-        heading.addEventListener('pointerleave', () => {
-            fill.style.opacity = '0';
-        });
-    }
-</script>

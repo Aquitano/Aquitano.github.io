@@ -1,4 +1,4 @@
-# aqt-health — Health Data Hub
+# aqt-health, a health data service in Kotlin
 
 **Year:** 2026  
 **Scope:** Backend, API design, integrations  

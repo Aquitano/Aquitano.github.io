@@ -1,0 +1,11 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'img'> {
+    image: ImageMetadata;
+}
+
+const { image, ...rest } = Astro.props;
+---
+
+<img data-lit src={image.src} width={image.width} height={image.height} alt="" class="land-sheet pixels" {...rest} />

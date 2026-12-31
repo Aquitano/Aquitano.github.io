@@ -1,0 +1,35 @@
+---
+import { marked } from '../lib/data';
+
+interface Props {
+    text: string;
+}
+
+const parts = Astro.props.text.split(new RegExp(`(${marked.join('|')})`));
+---
+
+{parts.map((part) => (marked.includes(part) ? <mark>{part}</mark> : part))}
+
+<style>
+    mark {
+        background: none;
+        color: inherit;
+    }
+
+    /* The sky has a plane that underlines them. Without it the browser does. */
+    :global(html[data-sky='off']) mark {
+        text-decoration: underline;
+        text-decoration-color: var(--accent);
+        text-decoration-thickness: 0.05em;
+        text-underline-offset: 0.12em;
+    }
+
+    @media (scripting: none) {
+        mark {
+            text-decoration: underline;
+            text-decoration-color: var(--accent);
+            text-decoration-thickness: 0.05em;
+            text-underline-offset: 0.12em;
+        }
+    }
+</style>

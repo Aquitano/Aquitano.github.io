@@ -1,0 +1,360 @@
+<canvas data-sky aria-hidden="true"></canvas>
+
+<style>
+    canvas {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: -1;
+        width: 100%;
+        height: 100lvh;
+        image-rendering: pixelated;
+        pointer-events: none;
+        /* Far too little to see. Without it Chromium can leave out the part of this canvas behind an opaque box, and it
+           leaves it out mirrored top to bottom, where nothing covers the hole. */
+        transform: rotate(0.0001deg);
+    }
+</style>
+
+<script>
+    import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
+    import { fogTop, hidesSky } from '../lib/cloud';
+    import { currentReading, flight, measureFlight } from '../lib/flight';
+    import { isWide } from '../lib/layout';
+    import { jumpUnderWay, stopGlide } from '../lib/lenis';
+    import { spellOut } from '../lib/letters';
+    import { fallenBy } from '../lib/loose';
+    import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
+    import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
+    import { drawWords, type Word } from '../lib/skyWords';
+    import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/stops';
+    import { hangBefore, sunlight } from '../lib/sun';
+    import { readCell, readView, view } from '../lib/view';
+    import { gustsNow, isGusty } from '../lib/wind';
+    import { OPENS_IN, whenCalm } from '../lib/opening';
+
+    type Heading = { el: HTMLElement; words: Word[] };
+
+    /** How often the clouds change by themselves. Whatever moves them does so in every frame. */
+    const FRAMES_PER_SECOND = 12;
+
+    /**
+     * The page opens with everything in its place but the words. The wind carries them in line by line, each in so many
+     * seconds from so many cells further left, and they close up on the way.
+     */
+    const ARRIVES = { takes: 0.5, from: 44, scatter: 0.8 };
+
+    /** From the corner of a word down to the top of its capitals, in font sizes. */
+    const CAPS = 0.2;
+
+    /** How far from the header the top of a word is when the wind begins to take it and when it is gone, in font sizes. */
+    const TAKEN = { from: 0.2, to: -0.12 };
+
+    /** How far above the fog a word is when it begins to come apart and when it is gone, in screens. */
+    const DROWNS = { from: 0.24, to: 0.02 };
+
+    /**
+     * Pixels from the top and from the end of a page within which that does not happen. There a heading can come to rest
+     * right below the header.
+     */
+    const STAYS_WHOLE = 80;
+
+    const root = document.documentElement;
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-sky]');
+
+    const sky = canvas && createSky(canvas);
+
+    const measure = () => {
+        // The page is longer or shorter once a phone has been turned, and whoever holds it wants to read on where they were.
+        const hasTurned = view.width !== window.innerWidth;
+        const course = courseAt(view.y);
+        const share = view.y / maxScroll();
+        readView();
+        readCell();
+        forgetPlaces();
+        measureFlight();
+        measureCourse();
+
+        if (!hasTurned) return;
+
+        const place = jumpUnderWay()?.place;
+        // Most pages have a single place, which does not say where somebody is.
+        const top = coursePlaces().length > 1 ? scrollFor(course) : share * maxScroll();
+        stopGlide();
+
+        if (place) place.scrollIntoView({ behavior: 'instant' });
+        else window.scrollTo({ top, behavior: 'instant' });
+
+        readView();
+    };
+
+    const bar = document.querySelector<HTMLElement>('[data-header]');
+
+    let tinted = '';
+
+    /** The header wears it once a page scrolls below it. On the root a new colour would restyle everything on the page. */
+    const tint = (color: string, element = bar?.hasAttribute('data-covered') ? bar : null) => {
+        if (!element || color === tinted) return;
+
+        tinted = color;
+        element.style.setProperty('--sky', color);
+    };
+
+    measure();
+
+    // Before anything else that listens for it reads a place
+    window.addEventListener('resize', measure, { capture: true });
+
+    new ResizeObserver(measure).observe(document.body);
+
+    gsap.ticker.add(readView, false, true);
+
+    /** The stylesheet writes the words then, and the root wears the one colour of the sky. */
+    const goWithoutClouds = () => {
+        root.dataset.sky = 'off';
+        bar?.style.removeProperty('--sky');
+        tinted = '';
+        gsap.ticker.add(() => tint(skyColor(currentReading().altitude / 1000, sunlight(), 0), root));
+    };
+
+    if (!canvas || !sky) goWithoutClouds();
+    else {
+        const lost = new AbortController();
+        const hero = document.querySelector<HTMLElement>('[data-hero]');
+        const still = prefersReducedMotion();
+        const shareOf = ({ from, to }: typeof TAKEN, at: number) => clamp01((at - from) / (to - from));
+
+        const headings: Heading[] = [...document.querySelectorAll<HTMLElement>('[data-sky-words]')].map((el) => ({
+            el,
+            words: [],
+        }));
+
+        const intro = { seconds: still || !headings.length || view.y > view.height ? OPENS_IN : 0 };
+
+        /** How far a line still has to go, from 1 to 0. They set off from top to bottom, one after the other. */
+        const leftFor = (el: HTMLElement, y: number) => {
+            if (intro.seconds >= OPENS_IN) return 0;
+
+            const lines = headings
+                .filter((heading) => boxOf(heading.el).y < view.height)
+                .flatMap((heading) => [...new Set(heading.words.map((word) => word.y))].map((at) => ({ heading, at })));
+
+            const place = lines.findIndex(({ heading, at }) => heading.el === el && at === y);
+            const begins = (place / Math.max(1, lines.length - 1)) * (OPENS_IN - ARRIVES.takes);
+
+            return (1 - clamp01((intro.seconds - begins) / ARRIVES.takes)) ** 2;
+        };
+
+        let cell = 3;
+        let rows = 1;
+        let header = 64;
+        let shown = '';
+
+        const resize = () => {
+            cell = view.cell;
+            rows = Math.ceil(canvas.clientHeight / cell);
+            header = document.querySelector<HTMLElement>('[data-header]')?.offsetHeight ?? header;
+            sky.resize(Math.ceil(canvas.clientWidth / cell), rows, header / cell);
+            shown = '';
+        };
+
+        /** A phone that hides its address bar has another size as well, but the words on it stay as large as they are. */
+        const sizeOfWords = () =>
+            [
+                cell,
+                ...headings.flatMap(({ el }) => [getComputedStyle(el).fontSize, el.offsetWidth, el.offsetHeight]),
+            ].join();
+
+        let written = '';
+
+        const write = () => {
+            if (lost.signal.aborted) return;
+
+            forgetPlaces();
+            written = sizeOfWords();
+
+            for (const heading of headings) heading.words = drawWords(heading.el, cell);
+
+            sky.take(headings.flatMap(({ words }) => words));
+
+            shown = '';
+        };
+
+        /** Each word at its place, with the letters of the last one of the tagline wherever they have fallen. */
+        const spell = ({ el, words }: Heading, scatterOf: (word: Word) => number): Spelling[] => {
+            const { x, y } = boxOf(el);
+
+            return words.map((word) => {
+                const fallen = word.loose ? fallenBy(word.loose.letter) : { x: 0, y: 0, turn: 0 };
+
+                const left = leftFor(el, word.y);
+                const taken = scatterOf(word);
+
+                return {
+                    word,
+                    x: x / cell + word.x + Math.round(fallen.x * word.size - left * ARRIVES.from),
+                    y: y / cell + word.y + Math.round(fallen.y * word.size),
+                    turn: fallen.turn,
+                    scatter: Math.max(left === 1 ? 1 : left * ARRIVES.scatter, taken),
+                    clear: 1 - taken,
+                };
+            });
+        };
+
+        /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
+        const spelled = (): Spelling[][] =>
+            headings.flatMap((heading) => {
+                const { y: top } = boxOf(heading.el);
+
+                if (bottomOf(heading.el) <= 0 || top >= view.height) return [];
+
+                if (!still && hero?.contains(heading.el)) {
+                    // The fog takes the words back, line by line from below.
+                    const drowned = ({ y, height }: Word) =>
+                        view.y ? shareOf(DROWNS, (fogTop() - top - (y + height) * cell) / view.height) : 0;
+
+                    const spellings = spell(heading, drowned);
+
+                    return spellings.some(({ clear }) => clear > 0) ? [spellings] : [];
+                }
+
+                // Where the page scrolls it, its words blow apart one by one as they reach the header.
+                const scrolls = Math.min(view.y, maxScroll() - view.y);
+                const goes = still ? 0 : clamp01(scrolls / STAYS_WHOLE);
+
+                return [
+                    spell(heading, ({ y, size }) => goes * shareOf(TAKEN, ((top - header) / cell + y) / size + CAPS)),
+                ];
+            });
+
+        /** The Earth's edge is only high enough to be seen from the edge of space. */
+        const horizonAt = (km: number) => {
+            const highest = view.height < 480 ? 0.16 : isWide() ? 0.24 : 0.27;
+
+            return rows * (highest - (1 - clamp01((km - 36.5) / (flight.ceiling / 1000 - 36.5))) * 0.75);
+        };
+
+        let lastSeconds = 0;
+        let isHidden = false;
+
+        const paint = (seconds: number) => {
+            if (hidesSky()) {
+                isHidden = true;
+
+                return;
+            }
+
+            const { altitude } = currentReading();
+            const km = altitude / 1000;
+            const spellings = spelled();
+            spellOut(spellings.flat());
+            // The light has changed for as long as nobody could see it.
+            const delta = isHidden ? seconds - lastSeconds : Math.min(0.1, seconds - lastSeconds);
+            lastSeconds = seconds;
+            isHidden = false;
+
+            const words = spellings.flat().map((spelling) => {
+                const { word, x: left, y: top, clear } = spelling;
+                const ink = inkOf(spelling);
+
+                return {
+                    x: left * cell,
+                    y: top * cell,
+                    width: word.width * cell,
+                    height: word.height * cell,
+                    ink: { y: ink.y * cell, height: ink.height * cell },
+                    holds: clear,
+                };
+            });
+
+            hangBefore(words, delta);
+
+            const gusts = gustsNow();
+            const perSecond = isGusty() || intro.seconds < OPENS_IN ? 60 : FRAMES_PER_SECOND;
+            const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
+
+            const state = {
+                seconds: still ? 20 : 20 + Math.floor(seconds * perSecond) / perSecond,
+                km,
+                rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
+                horizon: horizonAt(km),
+                // Case studies have small text all the way across it.
+                earth: hero ? 1 : 0.45,
+                gusts: gusts.map((gust) => ({
+                    x: gust.x / cell,
+                    y: gust.y / cell,
+                    strength: Number(gust.strength.toFixed(3)),
+                })),
+                sun: {
+                    x: Math.round(x / cell),
+                    y: Math.round(y / cell),
+                    radius: radius / cell,
+                    shown: Math.round(seen * 64) / 64,
+                    strength,
+                    behind,
+                    reddened,
+                },
+                moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell), strength: moon.strength },
+                dusk,
+                night,
+            };
+
+            const key = JSON.stringify([state, spellings.flat().map(({ word: _, ...place }) => place)]);
+
+            if (key === shown) return;
+
+            shown = key;
+            sky.render({ ...state, headings: spellings });
+            tint(skyColor(km, { dusk, night }, behind * strength));
+        };
+
+        resize();
+        // Drawing the words takes longer than anything else here, so that it happens once and not again for the same font.
+        const isTooEarly = document.fonts.status === 'loading';
+
+        if (!isTooEarly) write();
+
+        paint(0);
+        root.dataset.sky = 'on';
+
+        window.addEventListener(
+            'resize',
+            () => {
+                resize();
+
+                if (sizeOfWords() !== written) write();
+            },
+            { signal: lost.signal },
+        );
+
+        if (isTooEarly) {
+            document.fonts.ready.then(write, write);
+            // Without its font the headline is still better than none.
+            whenCalm(() => document.fonts.status === 'loading' && write());
+        }
+
+        if (headings.length) {
+            // Programmers' Day rewrites the name while it plays.
+            const observer = new MutationObserver(write);
+            observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
+            lost.signal.addEventListener('abort', () => observer.disconnect());
+
+            if (!intro.seconds) {
+                whenCalm(() => gsap.to(intro, { seconds: OPENS_IN, duration: OPENS_IN, ease: 'none' }));
+            }
+        }
+
+        gsap.ticker.add(paint);
+
+        // The clouds come back with the next page, not with the context.
+        canvas.addEventListener('webglcontextlost', () => {
+            lost.abort();
+            gsap.ticker.remove(paint);
+            sky.take([]);
+            spellOut([]);
+            canvas.remove();
+            goWithoutClouds();
+        });
+    }
+</script>

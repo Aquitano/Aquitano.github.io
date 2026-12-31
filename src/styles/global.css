@@ -1,94 +1,170 @@
 @import 'tailwindcss';
 
-/* SiteHeader toggles these scroll-state classes imperatively, so they aren't
-   discoverable in markup — safelist them explicitly. */
-@source inline('border-line/70 bg-bg py-3 md:py-3.5');
+/* Registered so that a script reads them as lengths. */
+@property --cell {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 3px;
+}
 
-@custom-variant short (@media (orientation: landscape) and (max-height: 30rem));
+@property --dot {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 2px;
+}
+
+/* Unregistered, Chromium rounds it in two ways, and what moves in a drawing is beside it. */
+@property --grain {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 3px;
+}
+
+@property --sinks {
+    syntax: '<length>';
+    inherits: true;
+    initial-value: 0px;
+}
 
 :root {
-    --bg: #0a0a0b;
-    --bg-raise: #111113;
-    --fg: #e9e9e4;
-    --muted: #88888f;
-    --line: #232328;
-    --accent: oklch(0.7165 0.1409 50.91);
+    /* The sky's ramp, darkest to lightest, is in src/lib/sky.ts. These are the stops the page itself needs. */
+    --bg: #03040f;
+    --day: #1d54d2;
+    --fg: #ffffff;
+    --muted: #dbe5fd;
+    --line: rgb(255 255 255 / 0.24);
+    --panel: rgb(255 255 255 / 0.07);
+    /* Behind the few things that float over the scenery */
+    --deep: #0f2466;
+    --accent: #ff8a4c;
 
-    --display-leading: 0.92;
+    /* The cloud that the home page is written on, and what is written on it. The drawings in src/assets/cloud have the
+       same colours. */
+    --cloud: #edf2ff;
+    --cloud-shade: #a9b7ea;
+    --ink: #1b2140;
+    --ink-soft: #4c578a;
+    --ember: #c4400f;
+
+    /* The top of the sky right now, kept in step by Sky.astro. */
+    --sky: var(--day);
+
+    /* The least by which a pixel of the pixel art can grow and still end at a pixel of the screen */
+    --device: 1px;
+
+    /* One pixel of the page's pixel art. A screen shows at least 480 by 270 of them, and one held upright 270 by 270.
+       The fewer there are, the less room the landscapes leave for the sky and its words. */
+    --cell: max(2px, round(down, min(100vw / 480, 100svh / 270), var(--device)));
+
+    /* One pixel of its small type. A screen has room for 640 of them side by side and 360 one below the other, and one
+       held upright for 260 and 426. They are as large as that allows, in whole pixels of the screen. */
+    --dot: max(4px / 3, round(min(100vw / 640, 100svh / 360), 1px));
+
+    /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
+    --shade-x: -1;
+    --shade-y: 1;
+    --shade: rgb(8 14 60 / 0.62);
+
+    --header: 4rem;
+
+    /* The radius of the sun, for whatever leaves room for it. DISK in src/lib/sun.ts is the same. */
+    --sun: clamp(14 * var(--cell), 4.2vw, 27 * var(--cell));
+
+    /* What every page keeps free on both sides */
+    --gutter: calc(24 * var(--dot));
+
+    /* The one line across the screen that the balloon keeps to, all the way up. */
+    --axis: 50%;
 
     --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
-    --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* Windows draws many laptops at these two sizes. */
+@media (resolution: 1.25dppx) {
+    :root {
+        --device: 0.8px;
+    }
+}
+
+@media (resolution: 1.5dppx) {
+    :root {
+        --device: calc(2px / 3);
+    }
+}
+
+@media (min-resolution: 1.5dppx) {
+    :root {
+        --dot: max(4px / 3, round(down, min(100vw / 640, 100svh / 360), 0.5px));
+    }
+}
+
+@media (orientation: portrait) {
+    :root {
+        --cell: max(2px, round(down, min(100vw, 100svh) / 270, var(--device)));
+        --dot: max(4px / 3, round(down, min(100vw / 260, 100svh / 426), 0.5px));
+        --gutter: calc(14 * var(--dot));
+        --header: min(4rem, 9svh);
+    }
+}
+
+@media (orientation: portrait) and (min-width: 40rem) and (max-resolution: 1.49dppx) {
+    :root {
+        --dot: round(down, min(100vw / 260, 100svh / 426), 1px);
+    }
+}
+
+/* On a wide screen the balloon stands beside the last words of the sentence. */
+@media (orientation: landscape) {
+    :root {
+        --axis: 72%;
+    }
 }
 
 @theme inline {
     --color-bg: var(--bg);
-    --color-bg-raise: var(--bg-raise);
     --color-fg: var(--fg);
     --color-muted: var(--muted);
     --color-line: var(--line);
-    --color-accent: var(--accent);
+    --color-panel: var(--panel);
+    --color-deep: var(--deep);
 
-    --font-sans: 'Archivo Variable', system-ui, sans-serif;
-    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
-
-    --leading-display: var(--display-leading);
-
-    --ease-out-strong: var(--ease-out-strong);
-    --ease-in-out-strong: var(--ease-in-out-strong);
+    --font-sans: 'B612', system-ui, sans-serif;
+    --font-mono: 'B612 Mono', ui-monospace, monospace;
+    --font-pixel: 'Jersey 10', 'B612', system-ui, sans-serif;
 }
 
-/* Instanced and subsetted from Fontsource's latin woff2 files (59.0 + 16.8 KB -> 5.7 + 7.7 + 17.0 + 9.5 KB) with
-   `fonttools varLib.instancer` + `pyftsubset --flavor=woff2`:
-   - archivo-latin.woff2 (16,964 B): wght=400:700 wdth=100, --layout-features=kern,liga,tnum,rvrn (body + strong/semibold)
-   - archivo-manifesto.woff2 (7,696 B): static wght=500 wdth=112, --layout-features=kern,liga,tnum (homepage manifesto only)
-   - archivo-display.woff2 (5,664 B): static wght=800 wdth=125, uppercase + digits/symbols, --layout-features=kern,liga,tnum
-   - geist-mono-latin.woff2 (9,544 B): wght=400:700, --layout-features=kern,liga,tnum
-   Glyph sets match each face's unicode-range below (ASCII + German umlauts/eszett + site typography). */
+/* B612 was drawn for aircraft cockpit screens. These are Fontsource's latin files, unchanged. */
 @font-face {
-    font-family: 'Archivo Variable';
+    font-family: 'B612';
     font-style: normal;
     font-display: swap;
-    font-weight: 400 700;
-    font-stretch: 100%;
-    src: url('../assets/fonts/archivo-latin.woff2') format('woff2');
-    unicode-range:
-        U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+00DF, U+00E4, U+00F6, U+00FC,
-        U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
+    font-weight: 400;
+    src: url('../assets/fonts/b612-latin-400-normal.woff2') format('woff2');
 }
 
 @font-face {
-    font-family: 'Archivo Variable';
+    font-family: 'B612';
     font-style: normal;
     font-display: swap;
-    font-weight: 500;
-    font-stretch: 112%;
-    src: url('../assets/fonts/archivo-manifesto.woff2') format('woff2');
-    unicode-range:
-        U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+00DF, U+00E4, U+00F6, U+00FC,
-        U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
+    font-weight: 700;
+    src: url('../assets/fonts/b612-latin-700-normal.woff2') format('woff2');
 }
 
 @font-face {
-    font-family: 'Archivo Variable';
+    font-family: 'B612 Mono';
     font-style: normal;
     font-display: swap;
-    font-weight: 800;
-    font-stretch: 125%;
-    src: url('../assets/fonts/archivo-display.woff2') format('woff2');
-    unicode-range:
-        U+0020-0060, U+007B-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+2013-2014, U+2018-2019,
-        U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
+    font-weight: 400;
+    src: url('../assets/fonts/b612-mono-latin-400-normal.woff2') format('woff2');
 }
 
+/* Letters made of whole pixels, for everything on the page that is not a cloud. Fontsource's latin file, unchanged. */
 @font-face {
-    font-family: 'Geist Mono Variable';
+    font-family: 'Jersey 10';
     font-style: normal;
     font-display: swap;
-    font-weight: 400 700;
-    src: url('../assets/fonts/geist-mono-latin.woff2') format('woff2');
-    unicode-range:
-        U+0020-007E, U+00A0, U+00A9, U+00B0, U+00B7, U+00C4, U+00D6, U+00DC, U+00DF, U+00E4, U+00F6, U+00FC,
-        U+2013-2014, U+2018-2019, U+201C-201D, U+2026, U+20AC, U+2191, U+2193, U+2212;
+    font-weight: 400;
+    src: url('../assets/fonts/jersey-10-latin-400-normal.woff2') format('woff2');
 }
 
 /* No-JS only. ScrollTrigger copies a computed smooth value inline onto <html> after every refresh,
@@ -110,38 +186,58 @@ html.lenis.lenis-stopped:not(.lenis-autoToggle) {
 }
 
 body {
-    background: var(--bg);
     color: var(--fg);
     font-family: var(--font-sans);
+    letter-spacing: -0.005em;
     overflow-x: clip;
-    /* Lets the snow canvas sit at z-index -1, behind the text but above the page background. */
+    /* Lets the sky and the snow sit at z-index -1, behind the text but above the page background. */
     isolation: isolate;
+}
+
+/* Without WebGL the sky is one flat colour that still follows the altitude. */
+html[data-sky='off'] body {
+    background: var(--sky);
+}
+
+/* Without a script it is a gradient on the pages that have nothing in front of it. */
+html:not([data-sky]) body {
+    background: #1d54d2;
+}
+
+html:not([data-sky]) body:not(:has([data-hero])) {
+    background: linear-gradient(#0a1234, #0f2466 70%, #1d54d2);
 }
 
 @layer base {
     p,
     li {
-        text-wrap: pretty;
+        text-wrap-style: pretty;
+    }
+
+    h1,
+    h2,
+    h3 {
+        text-wrap-style: balance;
+    }
+}
+
+/* The evening sky that the home page opens with, until Sky.astro has drawn the same one. */
+@media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+    html:not([data-sky]) body:has([data-hero]) {
+        background: linear-gradient(#582276, #642679 20svh, #702a7c 31svh, #8f347c 41svh, #b24374 52svh, #d65b68 62svh);
     }
 }
 
 ::selection {
     background: var(--accent);
-    color: #0a0a0b;
+    color: var(--bg);
 }
 
 @layer base {
     /* Sections that only receive focus from jump shortcuts (tabindex="-1") don't get a ring. */
     :where(a, button, [tabindex]:not([tabindex='-1'])):focus-visible {
-        outline: 2px solid var(--accent);
-        outline-offset: 3px;
-    }
-
-    @supports not selector(:focus-visible) {
-        :where(a, button, [tabindex]:not([tabindex='-1'])):focus {
-            outline: 2px solid var(--accent);
-            outline-offset: 3px;
-        }
+        outline: var(--dot) solid var(--fg);
+        outline-offset: calc(2 * var(--dot));
     }
 
     :where([tabindex='-1']):focus-visible {
@@ -150,160 +246,347 @@ body {
 }
 
 :root {
-    --section-top: clamp(4.5rem, 8vw, 8rem);
-    --section-top-major: clamp(6rem, 12vw, 11rem);
-    --section-bottom: clamp(3rem, 6vw, 5.5rem);
-    --section-lead: clamp(2.75rem, 5vw, 4.5rem);
+    --section-gap: clamp(7rem, 16vw, 13rem);
+    /* The most that the content of a page takes of a wide screen */
+    --measure: 92rem;
+
+    /* The home page goes from edge to edge like its sky, and its type grows along on a large screen. */
+    &:has([data-hero]) {
+        --measure: 100%;
+        font-size: max(100%, min(1vw, 1.8svh));
+    }
 }
 
 @layer components {
     #main-content {
-        scroll-margin-top: 5.5rem;
+        scroll-margin-top: var(--header);
     }
 
     .section-x {
-        --gutter: 1.25rem;
-        --rail: 0rem;
-        padding-left: max(var(--gutter), env(safe-area-inset-left), calc((100% - 96rem) / 2));
-        padding-right: max(calc(var(--gutter) + var(--rail)), env(safe-area-inset-right), calc((100% - 96rem) / 2));
-    }
-
-    @media (min-width: 768px) {
-        .section-x {
-            --gutter: 2.5rem;
-        }
-    }
-
-    @media (min-width: 1280px) {
-        body:has([data-minimap-root]) .section-x {
-            --rail: 4rem;
-        }
+        padding-left: max(var(--gutter), env(safe-area-inset-left), calc((100% - var(--measure)) / 2));
+        padding-right: max(var(--gutter), env(safe-area-inset-right), calc((100% - var(--measure)) / 2));
     }
 
     /* Anchor and shortcut jumps land the section's heading, not its top padding, under the header. */
-    :where([data-minimap], section[id]) {
-        scroll-margin-top: 5.5rem;
+    :where([data-section], section[id]) {
+        scroll-margin-top: calc(var(--header) + 1rem);
     }
 
-    .section-y {
-        padding-top: var(--section-top);
-        padding-bottom: var(--section-bottom);
-        scroll-margin-top: calc(5.5rem - var(--section-top));
+    /* Type on the pixel grid. The font has 56 / 3 of its own pixels to the em, and `--size` is how large one of them is.
+       It has one weight, and one thickened by the browser would leave the grid. */
+    .pixel {
+        --size: var(--dot);
+        font-family: var(--font-pixel);
+        font-size: calc(var(--size) * 56 / 3);
+        font-weight: 400;
+        font-synthesis: none;
+        letter-spacing: 0;
+        line-height: calc(var(--size) * 18);
     }
 
-    .section-y--lead {
-        padding-top: var(--section-lead);
-        scroll-margin-top: calc(5.5rem - var(--section-lead));
-    }
-
-    .section-y--major {
-        padding-top: var(--section-top-major);
-        scroll-margin-top: calc(5.5rem - var(--section-top-major));
-    }
-
-    .display {
-        font-stretch: 125%;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        line-height: var(--display-leading);
-        text-transform: uppercase;
-    }
-
-    /* Clearing the fill rather than the color lets the stroke follow the text color, such as a hovered link's accent. */
-    .display-outline {
-        -webkit-text-fill-color: transparent;
-        -webkit-text-stroke: 1.5px currentColor;
-    }
-
-    @media (min-width: 768px) {
-        .display-outline {
-            -webkit-text-stroke-width: 2px;
-        }
-    }
-
-    /* Without text-stroke support the transparent fill would erase the title
-       entirely; fall back to solid ink so the content never disappears. */
-    @supports not ((-webkit-text-stroke: 1px currentColor)) {
-        .display-outline {
-            -webkit-text-fill-color: currentColor;
-        }
-    }
-
-    /* Mono metadata labels */
-    .meta {
-        font-family: var(--font-mono);
-        font-size: 0.6875rem;
-        letter-spacing: 0.14em;
-        text-transform: uppercase;
-        color: var(--muted);
-    }
-
-    .link-line {
+    /* The words of a link stand on their line. They get up when somebody points at them and drop onto it when pressed. */
+    .pixel:is(.link, .big-link),
+    .pixel :is(.link, .big-link) {
+        --up: 0;
         position: relative;
-    }
-
-    .link-line::after {
-        content: '';
-        position: absolute;
-        left: 0;
-        bottom: -2px;
-        width: 100%;
-        height: 1px;
-        background: currentColor;
-        transform: scaleX(0);
-        transform-origin: right;
-        transition: transform 280ms var(--ease-out-strong);
+        top: calc(-1 * var(--up) * var(--size));
+        /* Keeps the pointer on a link that has got up from under it. */
+        border-bottom: calc(max(0, var(--up)) * var(--size)) solid transparent;
+        text-decoration-thickness: var(--size);
+        text-underline-offset: calc((2 + var(--up)) * var(--size));
+        transition: none;
     }
 
     @media (hover: hover) and (pointer: fine) {
-        .link-line:hover::after {
-            transform: scaleX(1);
-            transform-origin: left;
+        .pixel:is(.link, .big-link):hover,
+        .pixel :is(.link, .big-link):hover {
+            --up: 1;
         }
     }
 
-    .link-line:focus-visible::after {
-        transform: scaleX(1);
-        transform-origin: left;
+    .pixel:is(.link, .big-link):active,
+    .pixel :is(.link, .big-link):active {
+        --up: -1;
+        text-decoration-color: currentColor;
+    }
+
+    /* Solid letters stand in the light of the page like everything else. */
+    .shaded {
+        text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
+    }
+
+    /* A key, lit from above in whole pixels. It stays down while what it does is going on, and turns yellow if it is one
+       of two. */
+    .key {
+        --deep-by: calc(2 * var(--size));
+        padding: 0 calc(6 * var(--size)) var(--deep-by);
+        background: var(--key, #fff);
+        color: var(--ink);
+        line-height: calc(15 * var(--size));
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow: inset 0 calc(-1 * var(--deep-by)) var(--key-foot, #93bdfb);
+        clip-path: polygon(
+            0 var(--size),
+            var(--size) var(--size),
+            var(--size) 0,
+            calc(100% - var(--size)) 0,
+            calc(100% - var(--size)) var(--size),
+            100% var(--size),
+            100% calc(100% - var(--size)),
+            calc(100% - var(--size)) calc(100% - var(--size)),
+            calc(100% - var(--size)) 100%,
+            var(--size) 100%,
+            var(--size) calc(100% - var(--size)),
+            0 calc(100% - var(--size))
+        );
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .key:hover,
+        .operate:hover .key {
+            --key: #fff3c4;
+        }
+    }
+
+    /* Its shape would cut off a ring around it. */
+    .key:focus-visible {
+        outline: var(--size) solid var(--ink);
+        outline-offset: calc(-2 * var(--size));
+    }
+
+    .key:is([aria-pressed='true'], [aria-expanded='true']) {
+        --key: #ffd75e;
+        --key-foot: #d99a1c;
+    }
+
+    .key:active,
+    .key:is([aria-pressed='true'], [aria-expanded='true']),
+    .operate:active .key,
+    .operate[data-busy] .key {
+        --deep-by: var(--size);
+        padding-top: var(--size);
+    }
+
+    /* A hole in the cloud, with the sky behind it. Its lower edge is the upper one, upside down. */
+    .hole {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .hole::before,
+    .hole::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+
+    .hole::before {
+        background:
+            url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
+            url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
+                #1d54d2;
+    }
+
+    .hole::after {
+        top: auto;
+        height: calc(12 * var(--cell));
+        background: url('../assets/cloud/hole.png') calc(170 * var(--cell)) 0 / calc(480 * var(--cell)) 100% repeat-x;
+        transform: scaleY(-1);
+    }
+
+    /* The board of a hiking sign. Everything that shows the way is one of these: it points where a click leads. */
+    .sign {
+        --board: var(--cell);
+        --end: calc(3 * var(--board));
+        --tip: calc(9 * var(--board));
+        --off: 1;
+        display: inline-block;
+        max-width: 100%;
+        height: calc(15 * var(--board));
+        overflow: hidden;
+        line-height: calc(15 * var(--board));
+        text-overflow: ellipsis;
+        border: solid transparent;
+        border-width: 0 var(--tip) 0 var(--end);
+        border-image: url('../assets/pixel/sign.svg') 0 9 0 3 fill / 0 var(--tip) 0 var(--end);
+        color: #2c1c08;
+        white-space: nowrap;
+        filter: brightness(var(--lit, 1))
+            drop-shadow(calc(-1 * var(--off) * var(--board)) calc(var(--off) * var(--board)) 0 rgb(8 14 60 / 0.4));
+        translate: calc(var(--points, 0) * var(--board)) 0;
+    }
+
+    .sign-plain {
+        border-width: 0 var(--end);
+        border-image: url('../assets/pixel/sign-plain.svg') 0 3 fill / 0 var(--end);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        :is(a, button):hover > .sign {
+            --lit: 1.12;
+        }
+
+        /* It points a little harder. */
+        :is(a, button):hover > .sign:not(.sign-plain) {
+            --points: 2;
+        }
+    }
+
+    /* Pressed down into its own shade */
+    :is(a, button):active > .sign {
+        --off: 0;
+        translate: calc(-1 * var(--board)) var(--board);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        :is(a, button):not(:active) > .sign {
+            transition: translate 120ms steps(2);
+        }
+    }
+
+    /* A sign on its post, which stands in whatever `--stands-in` draws. */
+    .signpost {
+        --stands-in: url('../assets/pixel/puff.svg');
+        --stand-width: 34;
+        --stand-height: 9;
+        position: relative;
+        isolation: isolate;
+        display: block;
+        width: fit-content;
+        padding-bottom: calc(9 * var(--cell));
+    }
+
+    .signpost::before {
+        content: '';
+        position: absolute;
+        inset: calc(-2 * var(--cell)) auto calc(3 * var(--cell)) calc(13 * var(--cell));
+        z-index: -1;
+        width: calc(3 * var(--cell));
+        background: linear-gradient(90deg, #a8703c 67%, #6d4422 0);
+    }
+
+    .signpost::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: calc((14.5 - var(--stand-width) / 2) * var(--cell));
+        z-index: -1;
+        width: calc(var(--stand-width) * var(--cell));
+        height: calc(var(--stand-height) * var(--cell));
+        background: var(--stands-in) 0 0 / 100% 100%;
+    }
+
+    /* The name of a part of the home page, as large as it fits. `--wide` is its length in pixels of the type. */
+    .part-name {
+        --size: min(5 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / var(--wide, 62), 0.25px));
+        width: fit-content;
+        padding-block: calc(min(22 * var(--dot), 3.4svh)) calc(10 * var(--dot));
+        color: var(--ink);
+        line-height: calc(12 * var(--size));
+        white-space: nowrap;
+        cursor: default;
+    }
+
+    .section-y {
+        padding-block: calc(var(--section-gap) / 2);
+        scroll-margin-top: calc(var(--header) + 1.5rem - var(--section-gap) / 2);
+    }
+
+    /* Display type: B612 Bold set tight, since the cockpit spacing falls apart at headline size. */
+    .display {
+        font-weight: 700;
+        letter-spacing: -0.04em;
+        line-height: 1;
+    }
+
+    /* The sky writes these headings in clouds, at the place and size they have here. */
+    html[data-sky='on'] [data-sky-words] {
+        color: transparent;
+    }
+
+    /* Secondary facts beside a heading */
+    .meta {
+        font-size: 1rem;
+        line-height: 1.5;
+        color: var(--muted);
+    }
+
+    /* Pixel art is always shown at whole cells, whatever its size in the file. */
+    .pixels {
+        image-rendering: pixelated;
+    }
+
+    /* A strip of landscape, centred and drawn at one image pixel per cell */
+    .land {
+        position: absolute;
+        left: 50%;
+        width: calc(var(--w) * var(--cell));
+        max-width: none;
+        height: calc(var(--h) * var(--cell));
+        margin-left: calc(var(--w) * var(--cell) / -2);
+    }
+
+    /* The drawing, and the same drawing in the evening and at night on top of it */
+    .land-sheet {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        max-width: none;
+        height: 100%;
+    }
+
+    .link {
+        text-decoration: underline;
+        text-decoration-color: rgb(255 255 255 / 0.45);
+        text-decoration-thickness: 1px;
+        text-underline-offset: 0.3em;
+        transition: text-decoration-color 200ms;
+    }
+
+    .link:focus-visible,
+    .link[aria-current] {
+        text-decoration-color: currentColor;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .link:hover {
+            text-decoration-color: currentColor;
+        }
+    }
+
+    /* Headline-sized links, underlined only when pointed at */
+    .big-link {
+        text-decoration: underline;
+        text-decoration-color: transparent;
+        text-decoration-thickness: 0.05em;
+        text-underline-offset: 0.15em;
+        transition: text-decoration-color 200ms;
+    }
+
+    .big-link:focus-visible {
+        text-decoration-color: currentColor;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        .big-link:hover {
+            text-decoration-color: currentColor;
+        }
     }
 
     @media (pointer: coarse) {
         .touch-target {
-            --touch-pad: 0.875rem;
+            --touch-pad: 0.75rem;
             padding-block: var(--touch-pad);
             margin-block: calc(-1 * var(--touch-pad));
-        }
-
-        .touch-target.link-line::after {
-            bottom: calc(var(--touch-pad) - 2px);
         }
 
         /* The header's tap padding reaches past the top of the screen, which would clip an outside ring. */
         [data-header] .touch-target:focus-visible {
             outline-offset: -4px;
-        }
-    }
-
-    @media (prefers-reduced-motion: no-preference) {
-        .intro-rise {
-            animation: intro-rise 1.2s var(--ease-out-strong) var(--intro-delay, 0ms) both;
-        }
-
-        .intro-fade {
-            animation: intro-fade 0.9s var(--ease-out-strong) var(--intro-delay, 0ms) both;
-        }
-    }
-
-    @keyframes intro-rise {
-        from {
-            transform: translateY(110%);
-        }
-    }
-
-    @keyframes intro-fade {
-        from {
-            opacity: 0;
-            transform: translateY(24px);
         }
     }
 
@@ -317,8 +600,7 @@ body {
             opacity 450ms var(--ease-out-strong),
             transform 450ms var(--ease-out-strong),
             visibility 450ms,
-            color 200ms,
-            border-color 200ms;
+            color 200ms;
     }
 
     .corner-pill.is-shown {
@@ -340,46 +622,17 @@ body {
             transform: none;
         }
     }
-
-    /* Pressable feedback */
-    .pressable {
-        transition: transform 140ms var(--ease-out-strong);
-    }
-
-    .pressable:active {
-        transform: scale(0.97);
-    }
-}
-
-/* Toggled from script over the links' own text colour, so it stays outside the layer to win. */
-.nav-active {
-    color: var(--accent);
-}
-
-.nav-active.link-line::after {
-    transform: scaleX(1);
-    transform-origin: left;
 }
 
 @media (min-width: 768px) {
-    ::-webkit-scrollbar {
-        width: 10px;
-    }
-    ::-webkit-scrollbar-track {
-        background: var(--bg);
-    }
-    ::-webkit-scrollbar-thumb {
-        background: var(--line);
-        border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-        background: var(--muted);
+    html {
+        scrollbar-color: rgb(255 255 255 / 0.35) transparent;
     }
 }
 
 @layer base {
     :where(a, button) {
         touch-action: manipulation;
-        -webkit-tap-highlight-color: color-mix(in oklch, var(--accent) 20%, transparent);
+        -webkit-tap-highlight-color: rgb(255 255 255 / 0.2);
     }
 }

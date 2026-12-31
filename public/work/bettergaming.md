@@ -1,4 +1,4 @@
-# BetterGaming — E-Commerce Platform
+# BetterGaming, a game shop in PHP and MySQL
 
 **Year:** 2021  
 **Scope:** Frontend and backend  

@@ -1,0 +1,872 @@
+<canvas data-balloon class="balloon pixels" aria-hidden="true"></canvas>
+<span data-axis class="axis" aria-hidden="true"></span>
+<button
+    data-grip
+    type="button"
+    class="grip"
+    aria-label="The balloon. Push it with the left and right arrow keys."
+></button>
+
+<style>
+    /* It is drawn once the sky is, and would jump into the picture. */
+    @media (prefers-reduced-motion: no-preference) {
+        :global(html[data-sky]) .balloon {
+            animation: arrive 700ms ease-out;
+        }
+    }
+
+    @keyframes arrive {
+        from {
+            opacity: 0;
+        }
+    }
+
+    /* Between the town and the page's cloud, so that the balloon goes up into it and the parachute comes out of it. */
+    .balloon {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        width: 100%;
+        height: 100lvh;
+        pointer-events: none;
+    }
+
+    /* What flies up where somebody touches the page is in front of it. */
+    .balloon[data-above] {
+        z-index: 30;
+    }
+
+    /* Tells the script how tall the screen is with a phone's address bar on it, and which line the balloon keeps to. */
+    .axis {
+        position: fixed;
+        top: 0;
+        left: var(--axis);
+        height: 100svh;
+    }
+
+    .grip {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1;
+        display: none;
+        cursor: grab;
+        border-radius: 50%;
+        touch-action: pan-y pinch-zoom;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .grip:active {
+        cursor: grabbing;
+    }
+
+    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+        .grip {
+            display: block;
+        }
+    }
+</style>
+
+<script>
+    import { createAnswers } from '../lib/answers';
+    import {
+        CANOPY_RADIUS,
+        CREW_SIZE,
+        PROBE_HEIGHT,
+        SHARD_SECONDS,
+        drawCanopy,
+        drawConfetti,
+        drawFallenCanopy,
+        drawLaunchCrew,
+        drawPerson,
+        drawProbe,
+        drawReceiver,
+        drawShards,
+        envelope,
+        envelopeDrop,
+        makeShards,
+    } from '../lib/balloon';
+    import { awayFromTown, cloudEdges, hidesSky } from '../lib/cloud';
+    import { createEffects } from '../lib/effects';
+    import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
+    import { isWide } from '../lib/layout';
+    import { lettersEnd } from '../lib/letters';
+    import { letBreakOnce } from '../lib/loose';
+    import { createPassenger } from '../lib/passenger';
+    import { createPendulum } from '../lib/pendulum';
+    import { createCarrier, createPigeons } from '../lib/pigeons';
+    import { drawLine } from '../lib/pixels';
+    import { bottomOf, boxOf, maxScroll } from '../lib/places';
+    import { createSkywriter } from '../lib/skywriter';
+    import { lightFrom, sunlight } from '../lib/sun';
+    import { view } from '../lib/view';
+    import { letBlow, part, pushedBy } from '../lib/wind';
+    import { answerTo, hear, tell, type Point } from '../lib/world';
+    import { letWordBreakAll } from '../lib/wreck';
+
+    const FRAMES_PER_SECOND = 24;
+
+    const CANOPY_LINES = 26;
+
+    /** Cells from the bottom of the field's drawing up to where people stand in the wheat. */
+    const WHEAT = 186;
+
+    /** The balloon's radius and the length of its rope, in cells. */
+    const LAUNCH = { radius: 13, rope: 24 };
+
+    /** The share of a screen that somebody scrolls until the balloon has left the picture. */
+    const CLIMBS = 0.82;
+
+    /** In screens: when the launch startles the pigeons, and when their roof is in the fog. */
+    const PIGEONS = { flyAt: 0.03, until: 0.7 };
+
+    /** The share of a screen that somebody scrolls until the wind has taken the lines below the words. */
+    const BLOWS_AWAY = 0.2;
+
+    /** Milliseconds that somebody has to be in another tab before the pigeons use it. */
+    const MOVES_AFTER = 3000;
+
+    const STEP = 1 / 120;
+
+    /** How long and how far a finger can be on the balloon without dragging it, and how fast its tap sends it off. */
+    const TAP = { ms: 350, px: 8 };
+
+    const KNOCK = 120;
+
+    /**
+     * As many taps in a row, each within so many seconds of the last, are too much for the balloon. Its load falls for a
+     * moment, with this `weight` in cells per second squared, until a new balloon fills up and catches it.
+     */
+    const POP = { taps: 3, within: 0.7, falls: 0.42, fills: 0.6, weight: 150 };
+
+    /** Cells per second that a gust gives the balloon and the parachute, next to where it blows. */
+    const BLOWN = 150;
+
+    /** Seconds until a call of the antenna gets an answer from the probe, and how far both can be seen, in cells. */
+    const CALLS = { answered: 0.75, reach: 30 };
+
+    /** Where the crew stands at the launch, in cells from its antenna, as LAUNCH_CREW in balloon.ts has it. */
+    const CREW_AT = { wide: [-46, 3], upright: [-4, 32] };
+
+    /** Cells above and below the place where the lower side of the cloud is no longer closed, in which it can rain from. */
+    const DRIPS = { above: 44, below: 42 };
+
+    /**
+     * The radius of the rainbow and the place of its middle as shares of the screen, how many cells below the cloud it
+     * begins, and the seconds until it comes and until there can be another one.
+     */
+    const RAINBOW = { wide: 0.34, upright: 0.56, at: 0.42, below: 12, waits: 0.7, apart: 4.5 };
+
+    /** Seconds that the crew hops for when something has been worth it. */
+    const HOPS = 1.6;
+
+    const isNear = (at: Point, { x, y }: Point, within: number) => Math.hypot(at.x - x, at.y - y) < within;
+
+    const swells = gsap.parseEase('back.out(1.8)');
+
+    /** The pull that brings the balloon home, and the drag that lets it swing past its place only once. */
+    const HOME = { pull: 30, drag: 6.4 };
+
+    /** Cells per second that the crew runs, and where each of them stops beside the probe. */
+    const RUN = 42;
+
+    const BESIDE = [-25, -13, 14];
+
+    /** The rope, and the shade beside it that shows it in front of a white cloud. */
+    const ROPE = { lit: '#e8eeff', shade: 'rgb(52 68 140 / 0.7)' };
+
+    /** Cells between the parachute and the last words in the sky at which they begin to make way for it. */
+    const PARTS = 22;
+
+    /** The line that the parachute comes down on, as a share of the screen. */
+    const comesDownAt = () => (isWide() ? 0.8 : 0.72);
+
+    const canvas = document.querySelector<HTMLCanvasElement>('[data-balloon]');
+
+    const axis = document.querySelector<HTMLElement>('[data-axis]');
+
+    const grip = document.querySelector<HTMLButtonElement>('[data-grip]');
+
+    const ctx = canvas?.getContext('2d');
+
+    const meadow = document.querySelector<HTMLElement>('[data-meadow]');
+
+    const town = document.querySelector<HTMLElement>('[data-town]');
+
+    const cueSign = document.querySelector<HTMLElement>('[data-cue-sign]');
+
+    const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
+
+    const field = document.querySelector<HTMLElement>('[data-field]');
+
+    const closing = document.querySelector<HTMLElement>('[data-ground] [data-sky-words]');
+
+    if (canvas && axis && grip && ctx && meadow && field) {
+        const still = prefersReducedMotion();
+        const { clamp, interpolate } = gsap.utils;
+        const smooth = gsap.parseEase('sine.inOut');
+        const climbs = gsap.parseEase('sine.in');
+        const shards = makeShards(150);
+        const hang = createPendulum();
+        const effects = createEffects();
+        const passenger = createPassenger();
+
+        const pigeons =
+            town && cueSign && greeting ? createPigeons(town, cueSign, greeting, passenger.join) : undefined;
+
+        const carrier = createCarrier();
+        const answers = createAnswers();
+        /** How far the balloon has been pulled from its place, in cells, and how fast it moves. */
+        const pull = { x: 0, y: 0, vx: 0, vy: 0 };
+        const crew = Array.from({ length: CREW_SIZE }, () => NaN);
+
+        let skywriter =
+            document.documentElement.dataset.sky === 'off'
+                ? undefined
+                : createSkywriter(
+                      [...document.querySelectorAll<HTMLElement>('[data-hero] mark')],
+                      still || view.y > view.height / 2,
+                  );
+
+        let pointer: Point | undefined;
+        let held: { x: number; y: number; pointer: number; from: Point; since: number } | undefined;
+        let cell = 3;
+        let columns = 1;
+        let rows = 1;
+        let axisAt = 0;
+        let landedAt: number | undefined;
+        let partyAt = -Infinity;
+        let lead = 0;
+        let lastKey = '';
+        let wasWriting = false;
+        let isEmpty = true;
+        let grabbed = { x: 0, y: 0, radius: 0 };
+        let taps = { count: 0, at: -Infinity };
+        let popped = { at: -Infinity, x: 0, y: 0, radius: 0 };
+        let excitedAt = -Infinity;
+        /** Whether what can be seen is the meadow at the end, and not the town. */
+        let isBelow = false;
+        /** Where the probe hangs, and the antenna on the ground while there is one, in cells. */
+        let probeAt: Point | undefined;
+        let antennaAt: Point | undefined;
+
+        const resize = () => {
+            cell = view.cell;
+            columns = canvas.width = Math.ceil(document.documentElement.clientWidth / cell);
+            canvas.style.width = `${columns * cell}px`;
+            canvas.height = Math.ceil(canvas.clientHeight / cell);
+            const line = axis.getBoundingClientRect();
+            rows = line.height / cell;
+            axisAt = line.left / cell;
+            lastKey = '';
+        };
+
+        const fill = (x: number, y: number, width: number, height: number, color: string) => {
+            ctx.fillStyle = color;
+            ctx.fillRect(Math.round(x), Math.round(y), width, height);
+        };
+
+        const paint = (x: number, y: number, color: string) => fill(x, y, 1, 1, color);
+
+        const print = (image: HTMLCanvasElement, x: number, y: number) =>
+            ctx.drawImage(image, Math.round(x), Math.round(y));
+
+        /** All of its shade comes first, so that it never lies on the rope where that leans. */
+        const drawTwine = (from: Point, to: Point) => {
+            drawLine(paint, from.x + 1, from.y, to.x + 1, to.y, ROPE.shade);
+            drawLine(paint, from.x, from.y, to.x, to.y, ROPE.lit);
+        };
+
+        const drawBalloon = ({ x, y, radius }: typeof grabbed, knot: Point) => {
+            const lit = envelope(radius, lightFrom({ x: x * cell, y: y * cell }));
+            drawTwine({ x, y: y + envelopeDrop(radius) }, knot);
+            ctx.drawImage(lit, Math.round(x - radius), Math.round(y - radius));
+        };
+
+        /** Everything that has been drawn takes on the colour of the evening and of the night. */
+        const dim = () => {
+            const { dusk, night } = sunlight();
+            ctx.globalCompositeOperation = 'source-atop';
+            fill(0, 0, canvas.width, canvas.height, `rgb(126 47 127 / ${(dusk * 0.2).toFixed(2)})`);
+            fill(0, 0, canvas.width, canvas.height, `rgb(10 18 52 / ${(night * 0.42).toFixed(2)})`);
+            ctx.globalCompositeOperation = 'source-over';
+        };
+
+        const drawParachute = ({ x, y }: Point, probe: Point) => {
+            for (const side of [-12, -5, 5, 12]) drawLine(paint, x + side, y, probe.x, probe.y, '#aebbe0');
+
+            drawCanopy(paint, Math.round(x), Math.round(y));
+            drawProbe(paint, probe.x, probe.y + PROBE_HEIGHT - 1);
+        };
+
+        /** How high one of the crew hops right now, in cells. */
+        const hopOf = (member: number) => {
+            const left = 1 - (gsap.ticker.time - excitedAt) / HOPS;
+
+            return left > 0 ? Math.round(Math.abs(Math.sin(left * 15 + member * 1.3)) * 4 * left ** 0.5) : 0;
+        };
+
+        let unsettled = 0;
+
+        /** The balloon floats back to its place once nobody holds it. */
+        const settle = (seconds: number, isFalling: boolean) => {
+            // Steps of one length bring it home in the same time on a slow screen as on a fast one.
+            unsettled += Math.min(seconds, 0.1);
+
+            for (; unsettled >= STEP; unsettled -= STEP) {
+                if (isFalling) {
+                    pull.vy += POP.weight * STEP;
+                    pull.y += pull.vy * STEP;
+                } else if (!held) {
+                    pull.vx += (-pull.x * HOME.pull - pull.vx * HOME.drag) * STEP;
+                    pull.vy += (-pull.y * HOME.pull - pull.vy * HOME.drag) * STEP;
+                    pull.x += pull.vx * STEP;
+                    pull.y += pull.vy * STEP;
+                }
+            }
+
+            if (!held && Math.hypot(pull.x, pull.y) < 0.2 && Math.hypot(pull.vx, pull.vy) < 1)
+                Object.assign(pull, { x: 0, y: 0, vx: 0, vy: 0 });
+        };
+
+        /** The balloon as it is, or what is left of one that somebody has popped and the new one that fills up below it. */
+        const drawAnyBalloon = (body: typeof grabbed, knot: Point, seconds: number) => {
+            const age = seconds - popped.at;
+
+            if (age < SHARD_SECONDS) drawShards(fill, shards, popped, age);
+
+            const filled = clamp01((age - POP.falls) / POP.fills);
+
+            if (filled === 0) return;
+
+            const radius = filled === 1 ? body.radius : Math.max(3, Math.round(body.radius * swells(filled)));
+            drawBalloon({ ...body, y: body.y + envelopeDrop(body.radius) - envelopeDrop(radius), radius }, knot);
+        };
+
+        /** The way up from the meadow and out of the picture, before the fog gets there. */
+        const climb = (away: number, seconds: number, delta: number) => {
+            const { radius, rope } = LAUNCH;
+            const onMeadow = rows - 7 - PROBE_HEIGHT - rope - envelopeDrop(radius);
+            const gone = climbs(clamp01(away / CLIMBS));
+            const sway = Math.round(Math.sin(seconds * 0.7) * clamp01(away * 6) * 1.2);
+            const outside = -envelopeDrop(radius) - rope - PROBE_HEIGHT - 8;
+
+            const body = {
+                x: axisAt + pull.x + sway,
+                y: interpolate(onMeadow, outside, gone) + pull.y - lead,
+                radius,
+            };
+
+            const swung = hang({ x: body.x - sway, y: body.y + envelopeDrop(radius) }, rope, delta, 0.8);
+            const knot = { x: swung.x + sway, y: swung.y };
+
+            const ground =
+                Math.round((bottomOf(meadow) + Number(meadow.dataset.land) * away * view.height) / cell) - 15;
+
+            if (away < PIGEONS.until) {
+                if (away > PIGEONS.flyAt) pigeons?.startle(seconds);
+
+                pigeons?.draw(paint, cell, seconds, pointer);
+            }
+
+            // The first fog covers whoever stays on the meadow.
+            if (away < 0.3)
+                drawLaunchCrew(
+                    paint,
+                    Math.round(axisAt),
+                    ground,
+                    !isWide(),
+                    lightFrom({ x: axisAt * cell, y: ground * cell }).x * -1.6,
+                    hopOf,
+                );
+
+            if (gone < 1) {
+                drawAnyBalloon(body, knot, seconds);
+                drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
+                passenger.draw(paint, { x: body.x, y: body.y - radius + 1 }, 'town', delta);
+            }
+
+            probeAt = gone < 1 ? knot : undefined;
+            antennaAt = away < 0.3 ? { x: axisAt + (isWide() ? 20 : -40), y: ground - 6 } : undefined;
+            grabbed = gone < 1 ? body : { x: 0, y: 0, radius: 0 };
+        };
+
+        /** The crew waits in the wheat, runs to wherever the probe comes down and throws confetti. */
+        const drawField = (probeX: number, ground: number, seconds: number, delta: number) => {
+            const landed = landedAt !== undefined;
+            const wait = probeX - (isWide() ? 78 : 50);
+
+            if (landed) drawFallenCanopy(paint, Math.round(probeX) + 3, Math.round(ground));
+
+            drawReceiver(paint, wait - 22, ground);
+            antennaAt = { x: wait - 22, y: ground - 13 };
+            let arrived = 0;
+
+            for (const [member, beside] of BESIDE.entries()) {
+                const home = wait + member * 15;
+                const goal = landed ? probeX + beside : home;
+                const at = Number.isNaN(crew[member]) || still ? goal : crew[member];
+                const step = clamp(-RUN * delta, RUN * delta, goal - at);
+                const running = Math.abs(goal - at) > 0.5;
+                crew[member] = at + step;
+
+                if (landed && !running) arrived++;
+
+                const glee = Math.max(0.25, 1 - (seconds - partyAt) / 6);
+
+                const hop = still
+                    ? 0
+                    : running
+                      ? Math.round(Math.abs(Math.sin(seconds * 14 + member * 2)) * 2)
+                      : landed
+                        ? Math.round(Math.abs(Math.sin(seconds * 6 + member * 1.1)) * 7 * glee)
+                        : 0;
+
+                const waves = !landed && member === 1 && Math.sin(seconds * 3) > 0.1;
+                const excited = running ? 0 : hopOf(member);
+                const cheers = (landed && !running) || waves || excited > 0;
+                drawPerson(paint, member, crew[member], ground, Math.max(hop, excited), cheers);
+            }
+
+            if (landed) drawProbe(paint, probeX, ground);
+
+            if (arrived === CREW_SIZE && partyAt < (landedAt ?? 0)) partyAt = seconds;
+
+            if (landed && !still) drawConfetti(paint, probeX, ground, seconds - partyAt);
+        };
+
+        const groundNow = () => bottomOf(field) / cell - WHEAT;
+
+        /** How close a parachute at this height is to the closing words, from 0 to 1 where it is among them. */
+        const amongWords = (y: number) => {
+            if (!closing) return 0;
+
+            const { y: top, height } = boxOf(closing);
+            const above = top / cell - y - CANOPY_LINES - PROBE_HEIGHT;
+            const apart = Math.max(0, above, y - CANOPY_RADIUS - (top + height) / cell);
+
+            return smooth(clamp01(1 - apart / PARTS));
+        };
+
+        /** The way down from the cloud into the wheat. */
+        const fall = (seconds: number, delta: number, cloudEnds: number) => {
+            const ground = groundNow();
+            const left = maxScroll() - view.y;
+            // It is on the ground a little before the page is, so that the last of the scrolling sees it land.
+            const share = smooth(1 - clamp01((left - view.height * 0.08) / (view.height * 1.35)));
+            const landsAt = ground - CANOPY_LINES - PROBE_HEIGHT + 1;
+
+            const away = interpolate(
+                cloudEnds / cell - 40,
+                ground - left / cell - CANOPY_LINES - PROBE_HEIGHT + 4,
+                share,
+            );
+
+            const home = columns * comesDownAt();
+
+            if (away >= landsAt || left < 2) landedAt ??= seconds;
+            else if (away < landsAt - 6) landedAt = undefined;
+
+            const body = { x: home + pull.x + Math.sin(seconds * 0.9) * 1.6, y: Math.min(away + pull.y, landsAt) };
+            const knot = hang(body, CANOPY_LINES, delta, 0.6);
+
+            antennaAt = undefined;
+
+            if (ground < rows + 30) drawField(home, ground, seconds, delta);
+
+            // In whole cells, so that the sky is not drawn again for less than one.
+            const [x, y] = [body.x, body.y].map(Math.round);
+            const strength = landedAt === undefined ? amongWords(y) : 0;
+            const middle = y + (CANOPY_LINES + PROBE_HEIGHT - CANOPY_RADIUS) / 2;
+            part(strength ? { x: x * cell, y: middle * cell, strength } : undefined);
+
+            if (landedAt === undefined) drawParachute(body, knot);
+
+            grabbed =
+                landedAt === undefined ? { ...body, radius: CANOPY_RADIUS } : { x: home, y: ground - 8, radius: 26 };
+
+            probeAt = landedAt === undefined ? knot : { x: home, y: ground - PROBE_HEIGHT };
+
+            if (landedAt === undefined) passenger.draw(paint, { x: body.x, y: body.y - 9 }, 'space', delta);
+            else passenger.draw(paint, { x: Math.round(home) - 40, y: ground - 1 }, 'ground', delta);
+        };
+
+        /** Without motion the balloon stands on the meadow and scrolls along with it, and the probe has landed. */
+        const stand = () => {
+            skywriter?.draw(paint, cell, columns, 0, 1);
+            const launch = Math.round(bottomOf(meadow) / cell) - 15;
+
+            if (launch > -20) {
+                const { radius, rope } = LAUNCH;
+                const knot = { x: axisAt, y: launch + 2 - PROBE_HEIGHT };
+                drawLaunchCrew(paint, Math.round(axisAt), launch, !isWide());
+                drawBalloon({ x: axisAt, y: knot.y - rope - envelopeDrop(radius), radius }, knot);
+                drawProbe(paint, knot.x, knot.y + PROBE_HEIGHT - 1);
+            }
+
+            landedAt = 0;
+            drawField(columns * comesDownAt(), groundNow(), 0, 0);
+        };
+
+        let lastSeconds = 0;
+        let lastScroll = view.y;
+        let speed = 0;
+        let gripSize = 0;
+
+        const clear = () => {
+            if (!isEmpty) ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            isEmpty = true;
+        };
+
+        const draw = (seconds: number) => {
+            const covered = hidesSky();
+            const flies = answers.isFlying() || carrier.isOut(seconds);
+            const time = still ? 0 : Math.floor(seconds * FRAMES_PER_SECOND) / FRAMES_PER_SECOND;
+
+            const lively =
+                flies ||
+                (!covered &&
+                    (held ||
+                        pull.x ||
+                        pull.y ||
+                        pull.vx ||
+                        pull.vy ||
+                        Math.abs(lead) > 0.1 ||
+                        Math.abs(speed) > 20 ||
+                        skywriter?.isFlying(seconds) ||
+                        seconds - partyAt < 4 ||
+                        seconds - popped.at < SHARD_SECONDS ||
+                        effects.isBusy() ||
+                        passenger.isFlying() ||
+                        seconds - excitedAt < HOPS));
+
+            const key = covered && !flies ? 'covered' : `${view.y} ${lively ? seconds : time}`;
+
+            if (key === lastKey) return;
+
+            const delta = Math.min(0.1, seconds - lastSeconds);
+            const now = (view.y - lastScroll) / Math.max(0.008, seconds - lastSeconds);
+            speed += (now - speed) * Math.min(1, delta * 9);
+            // It runs ahead of the page a little when the visitor scrolls fast, and settles when they stop.
+            lead += (clamp(-9, 9, speed * 0.0026) - lead) * Math.min(1, delta * 7);
+            lastSeconds = seconds;
+            lastScroll = view.y;
+            lastKey = key;
+            clear();
+            part(undefined);
+            const isAbove = flies || covered;
+
+            canvas.toggleAttribute('data-above', isAbove);
+
+            if (covered) {
+                grip.style.visibility = 'hidden';
+                passenger.hide();
+
+                if (!flies) return;
+            }
+
+            isEmpty = false;
+
+            if (still) {
+                stand();
+                effects.draw(paint, cell, print);
+            } else if (!covered) {
+                const away = awayFromTown();
+                const edges = cloudEdges();
+                settle(delta, seconds - popped.at < POP.falls);
+
+                isBelow = !edges || edges.top <= 0;
+
+                if (!isBelow) {
+                    if (away < BLOWS_AWAY || skywriter?.isFlying(seconds))
+                        skywriter?.draw(paint, cell, columns, seconds, 1 - away / BLOWS_AWAY);
+
+                    const isWriting = skywriter?.isFlying(seconds) ?? false;
+
+                    // Once the plane is gone the sentence shows what it says, for whoever never touches its last word.
+                    if (wasWriting && !isWriting && away < BLOWS_AWAY) letBreakOnce();
+
+                    wasWriting = isWriting;
+                    climb(away, seconds, delta);
+                } else {
+                    fall(seconds, delta, edges?.bottom ?? 0);
+                }
+
+                dim();
+                effects.draw(paint, cell, print);
+
+                const size = Math.max(44, (grabbed.radius * 2 + 4) * cell);
+
+                if (size !== gripSize) grip.style.width = grip.style.height = `${(gripSize = size)}px`;
+
+                grip.style.transform = `translate(${grabbed.x * cell - size / 2}px, ${grabbed.y * cell - size / 2}px)`;
+                grip.style.visibility = grabbed.radius ? 'visible' : 'hidden';
+            }
+
+            carrier.draw(paint, columns, seconds);
+            answers.draw(paint, fill, cell);
+        };
+
+        let lastMove = 0;
+
+        grip.addEventListener('pointerdown', (e) => {
+            if (e.button) return;
+
+            if (landedAt !== undefined) {
+                partyAt = gsap.ticker.time;
+
+                return;
+            }
+
+            grip.setPointerCapture(e.pointerId);
+            held = {
+                x: e.clientX / cell - pull.x,
+                y: e.clientY / cell - pull.y,
+                pointer: e.pointerId,
+                from: { x: e.clientX, y: e.clientY },
+                since: e.timeStamp,
+            };
+        });
+
+        const isOnTheWayUp = () => awayFromTown() < CLIMBS;
+
+        const pop = (now: number) => {
+            popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };
+            excitedAt = now;
+            Object.assign(pull, { vx: 0, vy: 0 });
+
+            if (awayFromTown() < PIGEONS.until) pigeons?.startle(now);
+        };
+
+        /** A tap knocks the balloon away from the finger. */
+        const knock = (from: Point) => {
+            const now = gsap.ticker.time;
+
+            if (now - popped.at < POP.falls + POP.fills) return;
+
+            passenger.fright();
+            taps = { count: now - taps.at < POP.within ? taps.count + 1 : 1, at: now };
+
+            if (taps.count >= POP.taps && isOnTheWayUp()) {
+                taps.count = 0;
+                pop(now);
+
+                return;
+            }
+
+            const away = { x: grabbed.x - from.x / cell, y: grabbed.y - from.y / cell };
+            const far = Math.max(1, Math.hypot(away.x, away.y));
+            pull.vx += (away.x / far) * KNOCK;
+            pull.vy += (away.y / far) * KNOCK * 0.6 - KNOCK * 0.3;
+        };
+
+        grip.addEventListener('pointermove', (e) => {
+            if (!held || held.pointer !== e.pointerId) return;
+
+            const x = e.clientX / cell - held.x;
+            const y = e.clientY / cell - held.y;
+            // The throw it is let go with, averaged so that one late event does not fling it.
+            const moved = Math.max(8, e.timeStamp - lastMove) / 1000;
+            pull.vx = pull.vx * 0.6 + ((x - pull.x) / moved) * 0.4;
+            pull.vy = pull.vy * 0.6 + ((y - pull.y) / moved) * 0.4;
+            pull.x = x;
+            pull.y = y;
+            lastMove = e.timeStamp;
+        });
+
+        grip.addEventListener('lostpointercapture', (e) => {
+            const isTap =
+                held !== undefined &&
+                e.timeStamp - held.since < TAP.ms &&
+                Math.hypot(e.clientX - held.from.x, e.clientY - held.from.y) < TAP.px;
+
+            held = undefined;
+
+            if (isTap) {
+                knock({ x: e.clientX, y: e.clientY });
+
+                return;
+            }
+
+            // Held still before letting go is not a throw.
+            if (e.timeStamp - lastMove > 90) Object.assign(pull, { vx: 0, vy: 0 });
+
+            const thrown = Math.hypot(pull.vx, pull.vy);
+
+            if (thrown > 260) Object.assign(pull, { vx: (pull.vx / thrown) * 260, vy: (pull.vy / thrown) * 260 });
+        });
+
+        grip.addEventListener('keydown', (e) => {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+
+            e.preventDefault();
+            pull.vx += e.key === 'ArrowLeft' ? -70 : 70;
+            pull.vy -= 12;
+        });
+        grip.addEventListener('click', (e) => {
+            if (e.detail === 0) knock({ x: grabbed.x * cell, y: (grabbed.y + grabbed.radius) * cell });
+        });
+
+        hear('copied', () => {
+            if (landedAt !== undefined) partyAt = gsap.ticker.time;
+        });
+
+        window.addEventListener(
+            'pointermove',
+            ({ clientX: x, clientY: y, pointerType }) => {
+                if (pointerType === 'mouse') pointer = { x, y };
+            },
+            { passive: true },
+        );
+        document.documentElement.addEventListener('pointerleave', () => (pointer = undefined));
+        window.addEventListener('pointerdown', ({ clientX: x, clientY: y }) => {
+            if (awayFromTown() < PIGEONS.until && pigeons?.isClose({ x, y }, cell)) pigeons.startle(gsap.ticker.time);
+        });
+
+        document.addEventListener('copy', () => {
+            const selection = getSelection();
+
+            if (still || !selection || selection.isCollapsed) return;
+
+            const { left, top, width } = selection.getRangeAt(0).getBoundingClientRect();
+            carrier.send({ x: (left + width / 2) / cell, y: top / cell }, gsap.ticker.time);
+        });
+
+        const inCells = ({ x, y }: Point): Point => ({ x: x / cell, y: y / cell });
+
+        /** The antenna calls, and the probe answers. Or the other way round. */
+        const call = (from: Point, to: Point | undefined) => {
+            effects.waves(from, CALLS.reach, '#ffffff');
+            excitedAt = gsap.ticker.time;
+
+            if (to) gsap.delayedCall(CALLS.answered, () => effects.waves(to, CALLS.reach, '#ffd76a'));
+        };
+
+        const isOnCrew = ({ x, y }: Point) => {
+            // Everybody stands on the same ground as the antenna.
+            if (!antennaAt || Math.abs(y - antennaAt.y) > 12) return false;
+
+            if (isBelow) return crew.some((own) => Math.abs(own - x) < 7);
+
+            const [from, to] = isWide() ? CREW_AT.wide : CREW_AT.upright;
+
+            return x > antennaAt.x + from && x < antennaAt.x + to;
+        };
+
+        const inFront = (at: Point) => {
+            const place = inCells(at);
+
+            if (probeAt && isNear(place, { ...probeAt, y: probeAt.y + 2 }, 6)) call(probeAt, antennaAt);
+            else if (antennaAt && isNear(place, antennaAt, 9)) call(antennaAt, probeAt);
+            else if (isOnCrew(place)) excitedAt = gsap.ticker.time;
+            else return false;
+
+            return true;
+        };
+
+        if (!still) {
+            letWordBreakAll(() => isOnTheWayUp() && pop(gsap.ticker.time));
+            answerTo('front', inFront);
+            answerTo('sky', (at) => {
+                letBlow(at);
+                tell('gust', at);
+
+                return true;
+            });
+
+            const startle = () => pigeons?.startle(gsap.ticker.time);
+
+            /** What a bell, a bird or a rocket comes from scrolls along with the page. */
+            const groundHere = () => (isBelow ? field : town);
+
+            hear('gust', (at) => {
+                const push = pushedBy(at, { x: grabbed.x * cell, y: grabbed.y * cell });
+                pull.vx += push.x * BLOWN;
+                pull.vy += push.y * BLOWN * 0.6;
+                effects.puff(inCells(at));
+
+                if (Math.hypot(push.x, push.y) > 0.7) passenger.fright();
+            });
+            hear('bell', (at) => {
+                effects.waves(inCells(at), 46, '#fff3c4', groundHere());
+                startle();
+            });
+
+            for (const what of ['splash', 'hoot', 'bang'] as const) hear(what, startle);
+
+            hear('hoot', (at) => effects.steam(inCells(at)));
+            hear('birds', (at) => effects.birds(inCells(at), groundHere()));
+            hear('seeds', (at) => {
+                if (isBelow) passenger.feed(inCells(at));
+                else pigeons?.feed(inCells(at), gsap.ticker.time);
+            });
+            hear('rocket', (at) => {
+                const from = inCells(at);
+
+                effects.rocket(from, Math.max(14, from.y - lettersEnd() + 8), town, () => {
+                    excitedAt = gsap.ticker.time;
+                    tell('bang', at);
+                });
+            });
+        }
+
+        const isUnderCloud = ({ y }: Point) => {
+            const edges = cloudEdges();
+
+            return (
+                edges !== undefined && y > edges.bottom - DRIPS.above * cell && y < edges.bottom + DRIPS.below * cell
+            );
+        };
+
+        let rainbowAt = -Infinity;
+
+        /** The cloud that everything is written on rains, and by day there is a rainbow after it. */
+        const rain = (at: Point) => {
+            const { time } = gsap.ticker;
+            const radius = Math.round(columns * (isWide() ? RAINBOW.wide : RAINBOW.upright));
+            const middle = { x: Math.round(columns * RAINBOW.at), y: Math.round(at.y / cell) + radius + RAINBOW.below };
+            const { y: scrolled } = view;
+
+            if (!still) effects.rain(inCells(at), field);
+
+            if (sunlight().night > 0.3 || time - rainbowAt < RAINBOW.apart) return;
+
+            rainbowAt = time;
+            gsap.delayedCall(still ? 0 : RAINBOW.waits, () => {
+                const y = middle.y - Math.round((view.y - scrolled) / cell);
+                effects.rainbow({ ...middle, y }, radius, !still, field);
+            });
+        };
+
+        answerTo('front', (at) => {
+            const rains = isUnderCloud(at);
+
+            if (rains) rain(at);
+
+            return rains;
+        });
+
+        let leftAt = Infinity;
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                leftAt = Date.now();
+            } else if (Date.now() - leftAt > MOVES_AFTER && awayFromTown() < PIGEONS.flyAt) {
+                pigeons?.moveToLetters();
+            }
+        });
+
+        resize();
+        window.addEventListener('resize', resize);
+        document.fonts.ready.then(resize, () => {});
+        gsap.ticker.add(draw);
+
+        // Without the clouds the browser underlines the words.
+        document.querySelector('canvas[data-sky]')?.addEventListener('webglcontextlost', () => {
+            skywriter = undefined;
+            resize();
+        });
+    }
+</script>

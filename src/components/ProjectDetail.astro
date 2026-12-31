@@ -4,19 +4,19 @@ import type { CollectionEntry } from 'astro:content';
 import AqtHealthEvidence from './AqtHealthEvidence.astro';
 import AqtSyncEvidence from './AqtSyncEvidence.astro';
 import FrontiersToSpaceEvidence from './FrontiersToSpaceEvidence.astro';
+import Link from './Link.astro';
 import ReconciliationDemo from './ReconciliationDemo.astro';
-import { bannerSizes } from '../lib/bannerSizes';
-import { opensNewTab } from '../lib/links';
-import { displayTitle, opticalIndent } from '../lib/displayTitle';
+import { pixelArtFor } from '../lib/pixelArt';
 
 interface Props {
-    project: CollectionEntry<'work'>['data'];
+    entry: CollectionEntry<'work'>;
     index: number;
-    total: number;
-    next: { title: string; wrap?: string[]; slug: string; accent: string };
+    next: CollectionEntry<'work'>;
 }
 
-const { project, index, total, next } = Astro.props;
+const { entry, index, next } = Astro.props;
+
+const project = entry.data;
 
 type Evidence = NonNullable<CollectionEntry<'work'>['data']['evidence']>;
 
@@ -30,176 +30,94 @@ const evidenceViews: Record<Evidence, { banner?: AstroComponent; sections: Astro
 
 const { banner: EvidenceBanner, sections: EvidenceSections } = project.evidence ? evidenceViews[project.evidence] : {};
 
-const title = displayTitle(project.title, project.wrap);
+const art = pixelArtFor(entry.id);
 
-const nextTitle = displayTitle(next.title, next.wrap);
+const nextArt = pixelArtFor(next.id);
 
-const LINE_STAGGER = 80;
-
-const FADE_STAGGER = 60;
-
-const fadeStart = 700 + (title.lines.length - 1) * LINE_STAGGER;
-
-const fadeDelay = (i: number) => `--intro-delay: ${fadeStart + i * FADE_STAGGER}ms`;
+const facts = [
+    { term: 'Scope', items: project.tasks },
+    { term: 'Stack', items: project.tags },
+];
 ---
 
-<div data-detail style={`--project: ${project.accent}`} class="relative overflow-x-clip">
-    {/* per-project glow */}
-    <div
-        class="pointer-events-none absolute top-0 -right-1/4 h-[60svh] w-[70%] rounded-full opacity-[0.1] blur-3xl"
-        style={`background: ${project.accent}`}
-        aria-hidden="true"
-    ></div>
-
-    <header class="section-x relative pt-28 pb-12 md:pt-40 md:pb-16">
-        <div class="intro-fade" style={fadeDelay(0)}>
-            <a href="/#work" class="link-line pressable touch-target meta inline-block text-fg">
-                <span aria-hidden="true">←</span> All Work
-            </a>
-        </div>
-
-        <div class="mt-10 flex items-baseline justify-between gap-4 md:mt-14">
-            <p class="intro-fade meta flex items-baseline gap-2" style={fadeDelay(1)}>
-                <span
-                    class="inline-block h-1.5 w-1.5 shrink-0 self-center rounded-full"
-                    style={`background: ${project.accent}`}
-                    aria-hidden="true"
-                ></span>
-                {project.subtitle}
-            </p>
-            <p class="intro-fade meta whitespace-nowrap" style={fadeDelay(2)}>
-                ©{project.year}
-                <span class="max-[359px]:hidden">
-                    {' '}
-                    · 0{index + 1}/0{total}
-                </span>
-            </p>
-        </div>
-
-        <h1 class="display mt-4 text-[clamp(2.25rem,11.5vw,11rem)]">
-            {title.lines.map((words, i) => (
-                <span class="block overflow-y-clip pb-[0.06em]">
-                    <span
-                        class="intro-rise block"
-                        style={`--intro-delay: ${100 + i * LINE_STAGGER}ms; ${opticalIndent(words[0].text)}`}
-                    >
-                        {words.map(({ text, outline }) => (
-                            <span class:list={{ 'display-outline': outline }}>{text}</span>
-                        ))}
-                    </span>
-                </span>
-            ))}
-        </h1>
-
-        <p class="intro-fade mt-8 max-w-2xl text-base leading-relaxed text-muted md:text-xl" style={fadeDelay(3)}>
-            {project.description}
-        </p>
-    </header>
-    {project.image && (
-        <div data-detail-banner class="section-x relative z-36 pt-2 pb-10 md:pb-16">
-            <div class="relative overflow-hidden rounded-2xl border border-line">
-                <div
-                    class="pointer-events-none absolute -top-1/3 -right-1/4 h-[70%] w-[70%] rounded-full opacity-[0.08] blur-3xl"
-                    style={`background: ${project.accent}`}
-                    aria-hidden="true"
-                />
-                <div class="relative aspect-[16/9] w-full">
-                    <Picture
-                        src={project.image}
-                        formats={['avif', 'webp']}
-                        quality={project.imageQuality}
-                        alt={project.imageAlt ?? `${project.title} — ${project.subtitle}`}
-                        widths={project.imageWidths}
-                        sizes={bannerSizes(project.image.width, project.image.height)}
-                        priority
-                        style={`object-position: ${project.imagePosition}`}
-                        class="absolute inset-x-0 -top-[8%] h-[116%] w-full object-cover"
+<div style={`--project: ${project.accent}`}>
+    {/* Around the height at which the home page passes the project, so the sky stays where it was. */}
+    <header data-detail-head data-utc={`11:${10 + index * 7}`} class="head relative">
+        <canvas data-detail-stage class="stage" aria-hidden="true"></canvas>
+        <div class="section-x relative flex min-h-svh items-center py-24">
+            <div class="max-w-xl lg:max-w-[min(34rem,42vw)] max-lg:landscape:max-w-[45vw]">
+                {art && (
+                    <img
+                        data-project-art={entry.id}
+                        src={art.src}
+                        width={art.width}
+                        height={art.height}
+                        alt=""
+                        class="pixels art"
                     />
+                )}
+                <h1 class="display text-[clamp(2.25rem,5.4vw,5rem)]">{project.title}</h1>
+                <p class="mt-4 text-lg text-muted">
+                    {project.subtitle}, {project.year}
+                </p>
+                <p class="mt-5 text-[1.0625rem] leading-relaxed">{project.description}</p>
+                <div class="mt-7 flex flex-wrap gap-x-7 gap-y-3 pointer-coarse:gap-y-5">
+                    {project.links.map((link) => (
+                        <Link href={link.href} external={link.external} class="link touch-target font-bold">
+                            {link.label}
+                        </Link>
+                    ))}
+                    <a href="/#work" class="link touch-target">
+                        All work
+                    </a>
                 </div>
             </div>
+        </div>
+    </header>
+
+    {project.image && (
+        <figure class="section-x relative z-10">
+            <Picture
+                src={project.image}
+                formats={['avif', 'webp']}
+                quality={project.imageQuality}
+                alt={project.imageAlt ?? `${project.title}, ${project.subtitle}`}
+                widths={project.imageWidths}
+                sizes="(min-width: 1568px) 1472px, (min-width: 768px) calc(100vw - 6rem), calc(100vw - 2.5rem)"
+                priority
+                style={`object-position: ${project.imagePosition}`}
+                class="aspect-[16/9] w-full object-cover"
+            />
             {(project.imageCaption || project.imageCredit) && (
-                <p class="mt-4 flex flex-wrap justify-between gap-x-6 gap-y-1 font-mono text-xs leading-relaxed text-muted">
+                <figcaption class="meta mt-4 flex flex-wrap justify-between gap-x-8 gap-y-2">
                     <span>{project.imageCaption}</span>
                     {project.imageCredit && (
-                        <a
-                            href={project.imageCredit.href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            class="link-line touch-target text-fg/85"
-                        >
-                            {project.imageCredit.label} <span aria-hidden="true">↗</span>
-                            <span class="sr-only">(opens in new tab)</span>
-                        </a>
+                        <Link href={project.imageCredit.href} class="link touch-target">
+                            {project.imageCredit.label}
+                        </Link>
                     )}
-                </p>
+                </figcaption>
             )}
-        </div>
+        </figure>
     )}
     {EvidenceBanner && (
-        <div class="section-x relative pt-2 pb-10 md:pb-16">
+        <div class="section-x relative z-10">
             <EvidenceBanner />
         </div>
     )}
 
-    <div
-        data-detail-body
-        class="section-x relative grid gap-12 border-t border-line py-16 md:py-24 lg:grid-cols-[minmax(16rem,1fr)_2fr] lg:gap-8"
-    >
-        <aside class="lg:sticky lg:top-28 lg:self-start">
-            <dl class="space-y-8">
-                <div data-detail-para>
-                    <dt class="meta mb-2">Scope</dt>
-                    <dd class="overflow-hidden">
-                        {/* Each item carries its own separator; pulling the list left clips the one starting each line. */}
-                        <ul class="-ml-6 flex flex-wrap font-mono text-sm leading-relaxed text-fg/85">
-                            {project.tasks.map((task) => (
-                                <li class="relative pl-6 whitespace-nowrap">
-                                    <span aria-hidden="true" class="absolute left-0 w-6 text-center text-muted">
-                                        ·
-                                    </span>
-                                    {task}
-                                </li>
-                            ))}
-                        </ul>
-                    </dd>
+    <div class="section-x section-y relative z-10 grid gap-x-8 gap-y-14 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        <dl class="flex flex-wrap gap-x-16 gap-y-8 lg:block lg:space-y-9">
+            {facts.map(({ term, items }) => (
+                <div>
+                    <dt class="text-muted">{term}</dt>
+                    {items.map((item) => (
+                        <dd class="mt-1 text-lg">{item}</dd>
+                    ))}
                 </div>
-                <div data-detail-para>
-                    <dt class="meta mb-3">Stack</dt>
-                    <dd>
-                        <ul class="flex flex-wrap gap-2">
-                            {project.tags.map((tag) => (
-                                <li class="rounded-full border border-line px-3 py-1 font-mono text-[0.625rem] tracking-[0.14em] text-fg/70 uppercase">
-                                    {tag}
-                                </li>
-                            ))}
-                        </ul>
-                    </dd>
-                </div>
-                {project.links.length > 0 && (
-                    <div data-detail-para>
-                        <dt class="meta mb-3">Links</dt>
-                        <dd class="flex flex-col items-start gap-3 pointer-coarse:gap-7">
-                            {project.links.map((link) => (
-                                <a
-                                    href={link.href}
-                                    target={opensNewTab(link) ? '_blank' : undefined}
-                                    rel={opensNewTab(link) ? 'noopener noreferrer' : undefined}
-                                    class="link-line pressable touch-target font-mono text-xs tracking-[0.14em] text-fg uppercase"
-                                >
-                                    {link.label} <span aria-hidden="true">{opensNewTab(link) ? '↗' : '→'}</span>
-                                    {opensNewTab(link) && <span class="sr-only">(opens in new tab)</span>}
-                                </a>
-                            ))}
-                        </dd>
-                    </div>
-                )}
-            </dl>
-        </aside>
-
-        <div
-            data-detail-prose
-            class="max-w-xl space-y-6 [&_code]:rounded [&_code]:border [&_code]:border-line [&_code]:bg-bg-raise [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.85em] [&>p]:text-base [&>p]:leading-relaxed [&>p]:text-fg/85 md:[&>p]:text-lg"
-        >
+            ))}
+        </dl>
+        <div class="max-w-2xl space-y-6 text-lg leading-relaxed [&_code]:bg-panel [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:text-[0.9em]">
             <slot />
         </div>
     </div>
@@ -207,105 +125,142 @@ const fadeDelay = (i: number) => `--intro-delay: ${fadeStart + i * FADE_STAGGER}
     {EvidenceSections && <EvidenceSections />}
 
     <a
-        href={`/work/${next.slug}`}
-        data-detail-next
-        class="group section-x relative block overflow-hidden border-t border-line py-16 focus-visible:-outline-offset-4 md:py-24"
+        href={`/work/${next.id}`}
+        data-utc="12:26"
+        class="next section-x section-y relative z-10 flex flex-wrap items-center gap-x-14 gap-y-8 focus-visible:-outline-offset-4"
     >
-        <div
-            class="pointer-events-none absolute -top-1/2 -right-1/4 h-[140%] w-[60%] rounded-full opacity-0 blur-3xl transition-opacity duration-500 group-hover:opacity-[0.12] group-focus-visible:opacity-[0.12]"
-            style={`background: ${next.accent}`}
-            aria-hidden="true"
-        ></div>
-        <p class="meta relative mb-4">Next Project</p>
-        <p class="display relative text-[clamp(1.9rem,8vw,7rem)] transition-colors duration-300 group-hover:text-accent group-focus-visible:text-accent">
-            {nextTitle.lines.map((words, j) => (
-                <Fragment>
-                    {j > 0 && (nextTitle.joiner || <wbr />)}
-                    {words.map(({ text, outline }, k) => {
-                        const word = (
-                            <span
-                                class:list={{ 'display-outline': outline }}
-                                style={j === 0 && k === 0 ? opticalIndent(text) : undefined}
-                            >
-                                {text}
-                            </span>
-                        );
-                        if (j < nextTitle.lines.length - 1 || k < words.length - 1) return word;
-                        // Bind only the last word to the arrow so a long title can still wrap.
-                        return (
-                            <span class="whitespace-nowrap">
-                                {word}
-                                <span
-                                    aria-hidden="true"
-                                    class="ml-[0.15em] inline-block align-baseline text-[0.55em] transition-transform duration-300 ease-out-strong group-hover:translate-x-[0.1em] group-hover:-translate-y-[0.1em] group-focus-visible:translate-x-[0.1em] group-focus-visible:-translate-y-[0.1em]"
-                                >
-                                    →
-                                </span>
-                            </span>
-                        );
-                    })}
-                </Fragment>
-            ))}
-        </p>
+        {nextArt && (
+            <img
+                src={nextArt.src}
+                width={nextArt.width}
+                height={nextArt.height}
+                alt=""
+                class="pixels h-40 w-auto md:h-52"
+            />
+        )}
+        <span>
+            <span class="block text-lg text-muted">Next project</span>
+            <span class="big-link display mt-3 block text-[clamp(2.25rem,8vw,7rem)]">{next.data.title}</span>
+        </span>
     </a>
 </div>
 
-<script>
-    import { gsap, ScrollTrigger, offscreen, prefersReducedMotion } from '../lib/gsap';
+<style>
+    .stage {
+        display: none;
+        position: absolute;
+        top: 0;
+        width: 100%;
+        height: 100svh;
+        pointer-events: none;
+    }
 
-    const root = document.querySelector<HTMLElement>('[data-detail]');
+    .art {
+        width: auto;
+        max-width: 80%;
+        height: min(16rem, 34svh);
+        margin-bottom: 2.5rem;
+        object-fit: contain;
+        object-position: left;
+    }
 
-    if (root && !prefersReducedMotion()) {
-        const banner = root.querySelector<HTMLElement>('[data-detail-banner]');
+    /* Swaps the image for the canvas once that can draw it. On a phone the image keeps its place above the text. */
+    .head[data-staged] .stage {
+        display: block;
+    }
 
-        if (banner) {
-            const [frame] = offscreen([...banner.children]);
+    .head[data-staged] .art {
+        visibility: hidden;
+    }
 
-            if (frame) {
-                gsap.from(frame, {
-                    opacity: 0,
-                    y: 48,
-                    duration: 1,
-                    ease: 'power3.out',
-                    scrollTrigger: { trigger: banner, start: 'top 90%', once: true },
-                });
-            }
-
-            gsap.fromTo(
-                banner.querySelector('img'),
-                { yPercent: -6 },
-                {
-                    yPercent: 6,
-                    ease: 'none',
-                    scrollTrigger: { trigger: banner, start: 'top bottom', end: 'bottom top', scrub: true },
-                },
-            );
+    @media (orientation: landscape) {
+        .head[data-staged] .art {
+            position: absolute;
         }
+    }
 
-        const revealItems = offscreen([
-            ...root.querySelectorAll('[data-detail-para]'),
-            ...root.querySelectorAll('[data-detail-prose] > *'),
-            ...root.querySelectorAll('[data-detail-reveal]'),
-            ...root.querySelectorAll('[data-detail-next]'),
-        ]);
+    .next:focus-visible .big-link {
+        text-decoration-color: currentColor;
+    }
 
-        gsap.set(revealItems, { opacity: 0, y: 32 });
-        ScrollTrigger.batch(revealItems, {
-            start: 'top 88%',
-            once: true,
-            onEnter: (batch) => gsap.to(batch, { opacity: 1, y: 0, duration: 0.9, stagger: 0.1 }),
+    @media (hover: hover) and (pointer: fine) {
+        .next:hover .big-link {
+            text-decoration-color: currentColor;
+        }
+    }
+</style>
+
+<script>
+    import { ScrollTrigger } from 'gsap/ScrollTrigger';
+    import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { actFor } from '../lib/acts';
+    import { createPicture, readArt, type Frame } from '../lib/picture';
+    import { isWide } from '../lib/layout';
+
+    gsap.registerPlugin(ScrollTrigger);
+
+    // Deep links land before the reveal scripts load, so their target is already painted.
+    // Leave anything on screen in place instead of hiding it and fading it back in.
+    const offscreen = (selector: string) =>
+        [...document.querySelectorAll(selector)].filter((el) => !ScrollTrigger.isInViewport(el));
+
+    const head = document.querySelector<HTMLElement>('[data-detail-head]');
+
+    const canvas = head?.querySelector<HTMLCanvasElement>('[data-detail-stage]');
+
+    const image = head?.querySelector<HTMLImageElement>('[data-project-art]');
+
+    // The page opens with its picture whole, as the home page left it.
+    const stage = async (surface: HTMLCanvasElement, source: HTMLImageElement) => {
+        const art = await readArt(source);
+        head?.toggleAttribute('data-staged', true);
+        const picture = createPicture(surface, { art, act: actFor(source.dataset.projectArt ?? '', art) });
+
+        if (!picture) return;
+
+        let pointer: { x: number; y: number } | undefined;
+        let shown = '';
+
+        const frame = (): Frame => {
+            const { clientWidth: width, clientHeight: height } = surface;
+
+            const room = isWide()
+                ? { x: width * 0.72, width: width * 0.4, height: height * 0.7 }
+                : { x: width / 2, width: width * 0.78, height: height * 0.36 };
+
+            const drawn = picture.boxIn({ ...room, top: 0 });
+
+            return { ...room, top: height * (isWide() ? 0.52 : 0.28) - drawn.height / 2 };
+        };
+
+        head?.addEventListener('pointermove', ({ clientX: x, clientY: y, pointerType }) => {
+            if (pointerType === 'mouse') pointer = { x, y };
+
+            if (x > window.innerWidth * 0.52) picture.play();
         });
 
-        // Focus can scroll an item only into the bottom strip below the batch start, which would leave a focused link invisible.
-        root.addEventListener('focusin', ({ target }) => {
-            if (!(target instanceof Node)) return;
-            gsap.set(
-                revealItems.filter((item) => item.contains(target)),
-                { opacity: 1, y: 0, overwrite: true },
-            );
+        head?.addEventListener('pointerleave', () => (pointer = undefined));
+
+        window.addEventListener('resize', () => {
+            picture.resize();
+            shown = '';
         });
 
-        for (const plot of offscreen([...root.querySelectorAll<HTMLElement>('[data-plot-line]')])) {
+        gsap.ticker.add((seconds) => {
+            const { left, top, bottom } = surface.getBoundingClientRect();
+            const key = `${pointer && top} ${pointer?.x} ${pointer?.y} ${picture.isActing() ? seconds : ''}`;
+
+            if (bottom <= 0 || key === shown) return;
+
+            shown = key;
+            picture.draw(frame(), pointer && { x: pointer.x - left, y: pointer.y - top });
+        });
+    };
+
+    if (!prefersReducedMotion()) {
+        if (canvas && image) stage(canvas, image).catch(() => {});
+
+        for (const plot of offscreen('[data-plot-line]')) {
             gsap.fromTo(
                 plot,
                 { clipPath: 'inset(-5% 100% -5% 0)' },
@@ -318,14 +273,14 @@ const fadeDelay = (i: number) => `--intro-delay: ${fadeStart + i * FADE_STAGGER}
             );
         }
 
-        for (const terminal of offscreen([...root.querySelectorAll<HTMLElement>('[data-terminal]')])) {
-            gsap.from(terminal.querySelectorAll('[data-terminal-line]'), {
-                opacity: 0,
-                x: -8,
-                duration: 0.5,
-                stagger: 0.12,
-                delay: 0.15,
-                scrollTrigger: { trigger: terminal, start: 'top 80%', once: true },
+        for (const terminal of offscreen('[data-terminal]')) {
+            const lines = terminal.querySelectorAll('[data-terminal-line]');
+            gsap.set(lines, { autoAlpha: 0 });
+            ScrollTrigger.create({
+                trigger: terminal,
+                start: 'top 80%',
+                once: true,
+                onEnter: () => gsap.to(lines, { autoAlpha: 1, duration: 0.01, stagger: 0.35, delay: 0.2 }),
             });
         }
     }

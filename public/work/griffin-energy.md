@@ -1,4 +1,4 @@
-# Griffin Energy — Product Concept
+# Griffin Energy, an energy drink concept in Blender
 
 **Year:** 2020  
 **Scope:** Product design, frontend, and 3D modeling  

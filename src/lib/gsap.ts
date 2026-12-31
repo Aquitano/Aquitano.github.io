@@ -1,16 +1,9 @@
 import { gsap } from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { onSmoothScroll } from './lenis';
-import { prefersReducedMotion, supportsHover } from './media';
-
-gsap.registerPlugin(ScrollTrigger);
 
 gsap.defaults({ ease: 'power3.out', duration: 0.8 });
 
-onSmoothScroll(() => ScrollTrigger.update());
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-// Deep links land before the reveal scripts load, so their target is already painted.
-// Leave anything on screen in place instead of hiding it and fading it back in.
-const offscreen = <T extends Element>(els: T[]) => els.filter((el) => !ScrollTrigger.isInViewport(el));
+const clamp01 = gsap.utils.clamp(0, 1);
 
-export { gsap, ScrollTrigger, offscreen, prefersReducedMotion, supportsHover };
+export { gsap, clamp01, prefersReducedMotion };

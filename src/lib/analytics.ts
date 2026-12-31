@@ -169,7 +169,7 @@ export function trackSectionViews() {
                     }
 
                     observer.unobserve(target);
-                    track('section_viewed', { section: target.dataset.minimap ?? 'unknown' });
+                    track('section_viewed', { section: target.dataset.section ?? 'unknown' });
                 };
 
                 timers.set(target, setTimeout(count, 1000));
@@ -178,7 +178,7 @@ export function trackSectionViews() {
         { rootMargin: '0px 0px -50% 0px' },
     );
 
-    for (const section of document.querySelectorAll('[data-minimap]')) observer.observe(section);
+    for (const section of document.querySelectorAll('[data-section]')) observer.observe(section);
 }
 
 // Autocapture misses the click that triggers the SDK load. track() waits for the SDK, and these

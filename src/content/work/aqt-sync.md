@@ -1,8 +1,9 @@
 ---
 title: aqt-sync
-subtitle: Encrypted File Sync
+subtitle: Encrypted file sync in Go
 year: '2026'
 description: 'Self-hosted, zero-knowledge file and folder sync written in Go. The client encrypts contents and filenames before upload, FastCDC chunking means only changed chunks are re‑sent, and tracked folders sync two‑way with snapshots and conflict handling. Git history can be pushed to an encrypted remote.'
+summary: 'To test recovery, I started a fresh server from a backup. I restored the files on a clean client and compared them byte for byte.'
 tags:
     - Go
     - SQLite

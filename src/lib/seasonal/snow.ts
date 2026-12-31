@@ -1,43 +1,43 @@
-import { gsap, prefersReducedMotion } from '../gsap';
+import { currentReading } from '../flight';
+import { clamp01, gsap, prefersReducedMotion } from '../gsap';
+import { view } from '../view';
+import { pixelIcon } from './sprite';
 import { createStage, cssVar, everyFrame, random } from './stage';
 
-type Flake = { x: number; y: number; vx: number; vy: number; phase: number; size: number };
+type Flake = { x: number; y: number; vx: number; vy: number; phase: number };
 
-type Layer = { near: number; radius: number; alpha: number; share: number; flakes: Flake[] };
+type Layer = { near: number; size: number; alpha: number; share: number; flakes: Flake[] };
 
-export const icon = `
-<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M8 1.5v13M2.37 4.75l11.26 6.5M2.37 11.25l11.26-6.5" />
-    <path d="M9.9 4.4 8 2.8 6.1 4.4M6.1 11.6 8 13.2l1.9-1.6M12.07 7.85l.43-2.45-2.33-.85M10.17 11.45l2.33-.85-.43-2.45M3.93 8.15l-.43 2.45 2.33.85M5.83 4.55 3.5 5.4l.43 2.45" />
-</svg>`;
+export const icon = pixelIcon([
+    '....#....',
+    '.#..#..#.',
+    '..#.#.#..',
+    '...###...',
+    '#########',
+    '...###...',
+    '..#.#.#..',
+    '.#..#..#.',
+    '....#....',
+]);
 
-const REPEL_RADIUS = 110;
+const REPEL_RADIUS = 36;
 
-const clampScroll = gsap.utils.clamp(-60, 60);
+const clampScroll = gsap.utils.clamp(-20, 20);
 
-const flakeCount = (width: number, height: number) => gsap.utils.clamp(40, 120, Math.round((width * height) / 12_000));
+const flakeCount = (width: number, height: number) => gsap.utils.clamp(50, 260, Math.round((width * height) / 700));
 
-/** A flake with a soft edge, drawn once and stamped for every flake. */
-function flakeSprite(color: string) {
-    const sprite = document.createElement('canvas');
-    sprite.width = sprite.height = 32;
-    const ctx = sprite.getContext('2d');
+/** It only snows below the clouds, so the flakes are gone before the page gets to its body copy. */
+const overTheTown = () => clamp01(1.6 - currentReading().altitude / 1000);
 
-    if (ctx) {
-        const glow = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-        glow.addColorStop(0, color);
-        glow.addColorStop(0.35, color);
-        glow.addColorStop(1, 'transparent');
-        ctx.fillStyle = glow;
-        ctx.fillRect(0, 0, 32, 32);
-    }
-
-    return sprite;
-}
+/** Behind the text of a page without the town it thins to half once the first screen is gone. */
+const behindText = () => 1 - 0.5 * clamp01(view.y / view.height);
 
 export function start(signal: AbortSignal) {
+    const hasTown = document.querySelector('[data-hero]') !== null;
+    const strength = hasTown ? overTheTown : behindText;
+    const zIndex = hasTown ? '4' : '-1';
     // 100lvh keeps the canvas from resizing whenever a mobile URL bar shows or hides.
-    const stage = createStage(document.body, signal, { position: 'fixed', zIndex: '-1', height: '100lvh' });
+    const stage = createStage(document.body, signal, { position: 'fixed', zIndex, height: '100lvh' });
 
     if (!stage) return;
 
@@ -46,9 +46,9 @@ export function start(signal: AbortSignal) {
 
     // Three depths: far flakes are smaller, fainter and slower.
     const layers: Layer[] = [
-        { near: 0.4, radius: 0.9, alpha: 0.35, share: 0.5, flakes: [] },
-        { near: 0.7, radius: 1.5, alpha: 0.55, share: 0.3, flakes: [] },
-        { near: 1, radius: 2.3, alpha: 0.6, share: 0.2, flakes: [] },
+        { near: 0.4, size: 1, alpha: 0.5, share: 0.5, flakes: [] },
+        { near: 0.7, size: 1, alpha: 0.95, share: 0.35, flakes: [] },
+        { near: 1, size: 2, alpha: 0.95, share: 0.15, flakes: [] },
     ];
 
     const populate = (total: number, width: number, height: number) => {
@@ -56,43 +56,35 @@ export function start(signal: AbortSignal) {
             const count = Math.round(total * layer.share);
 
             while (layer.flakes.length < count) {
-                layer.flakes.push({
-                    x: random(0, width),
-                    y: random(0, height),
-                    vx: 0,
-                    vy: 0,
-                    phase: random(0, 7),
-                    size: random(0.6, 1.4),
-                });
+                layer.flakes.push({ x: random(0, width), y: random(0, height), vx: 0, vy: 0, phase: random(0, 7) });
             }
 
             layer.flakes.length = count;
         }
     };
 
-    const sprite = flakeSprite(color);
-
-    const paint = (scaleX: number, scaleY: number, strength = 1) => {
+    const paint = (scaleX: number, scaleY: number) => {
         ctx.clearRect(0, 0, stage.width, stage.height);
+        ctx.fillStyle = color;
 
-        for (const { radius, alpha, flakes } of layers) {
-            ctx.globalAlpha = alpha * strength;
+        for (const { size, alpha, flakes } of layers) {
+            ctx.globalAlpha = alpha * strength();
 
-            // The sprite's solid core is about a third of its width, so it is stamped at three times the flake's size.
-            for (const { x, y, size } of flakes) {
-                const d = radius * size * 6;
-                ctx.drawImage(sprite, x * scaleX - d / 2, y * scaleY - d / 2, d, d);
-            }
+            for (const { x, y } of flakes) ctx.fillRect(Math.round(x * scaleX), Math.round(y * scaleY), size, size);
         }
     };
 
     // Reduced motion gets a still frame. Flakes live in 0-1 coordinates so a resize rescales them instead of reshuffling.
     if (prefersReducedMotion()) {
+        const draw = () => paint(stage.width, stage.height);
+
         stage.onResize = () => {
             if (!layers[0].flakes.length) populate(flakeCount(stage.width, stage.height) / 2, 1, 1);
 
-            paint(stage.width, stage.height);
+            draw();
         };
+
+        window.addEventListener('scroll', draw, { passive: true, signal });
 
         return;
     }
@@ -104,8 +96,8 @@ export function start(signal: AbortSignal) {
     window.addEventListener(
         'pointermove',
         (e) => {
-            pointerX = e.clientX;
-            pointerY = e.clientY;
+            pointerX = e.clientX / stage.cell;
+            pointerY = e.clientY / stage.cell;
         },
         { passive: true, signal },
     );
@@ -113,13 +105,16 @@ export function start(signal: AbortSignal) {
     document.documentElement.addEventListener('pointerleave', () => (pointerX = -Infinity), { signal });
 
     let skipped = 0;
+    let falling = true;
 
     // Slow snow looks the same at half the frame rate, which halves its cost. Scrolling moves the flakes with the
     // page, so every frame is drawn while the page moves.
     everyFrame(signal, (time, frameDt) => {
         const { width, height } = stage;
+        const wasFalling = falling;
+        falling = strength() > 0;
 
-        if (!width) return;
+        if (!width || (!falling && !wasFalling)) return;
 
         if (!skipped && window.scrollY === lastScrollY) {
             skipped = frameDt;
@@ -133,7 +128,7 @@ export function start(signal: AbortSignal) {
         populate(flakeCount(width, height), width, height);
 
         // Flakes sit in the page rather than on the glass, so scrolling carries them along, near ones further.
-        const scrolled = clampScroll(window.scrollY - lastScrollY);
+        const scrolled = clampScroll((window.scrollY - lastScrollY) / stage.cell);
         lastScrollY = window.scrollY;
         const damping = Math.exp(-2.5 * dt);
 
@@ -144,25 +139,24 @@ export function start(signal: AbortSignal) {
                 const distance = Math.hypot(dx, dy);
 
                 if (distance < REPEL_RADIUS && distance > 0) {
-                    const force = (1 - distance / REPEL_RADIUS) * 900 * dt;
+                    const force = (1 - distance / REPEL_RADIUS) * 300 * dt;
                     flake.vx += (dx / distance) * force;
                     flake.vy += (dy / distance) * force;
                 }
 
                 flake.vx *= damping;
                 flake.vy *= damping;
-                flake.x += (Math.sin(time * 0.7 + flake.phase) * 16 * near + flake.vx) * dt;
-                flake.y += (5 + 50 * near + flake.vy) * dt - scrolled * near * 0.4;
+                flake.x += (Math.sin(time * 0.7 + flake.phase) * 5 * near + flake.vx) * dt;
+                flake.y += (3 + 16 * near + flake.vy) * dt - scrolled * near * 0.4;
 
-                if (flake.y > height + 4) Object.assign(flake, { y: -4, x: random(0, width) });
-                else if (flake.y < -4) Object.assign(flake, { y: height + 4, x: random(0, width) });
+                if (flake.y > height + 2) Object.assign(flake, { y: -2, x: random(0, width) });
+                else if (flake.y < -2) Object.assign(flake, { y: height + 2, x: random(0, width) });
 
-                if (flake.x > width + 4) flake.x = -4;
-                else if (flake.x < -4) flake.x = width + 4;
+                if (flake.x > width + 2) flake.x = -2;
+                else if (flake.x < -2) flake.x = width + 2;
             }
         }
 
-        // Past the first screen the snow thins to half, so it stays out of the way of body copy.
-        paint(1, 1, 1 - 0.5 * Math.min(1, window.scrollY / window.innerHeight));
+        paint(1, 1);
     });
 }

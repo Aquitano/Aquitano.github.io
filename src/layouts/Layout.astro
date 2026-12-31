@@ -1,18 +1,19 @@
 ---
-import archivoDisplay from '../assets/fonts/archivo-display.woff2?url';
+import b612Bold from '../assets/fonts/b612-latin-700-normal.woff2?url';
+import b612 from '../assets/fonts/b612-latin-400-normal.woff2?url';
+import jersey from '../assets/fonts/jersey-10-latin-400-normal.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import Sky from '../components/Sky.astro';
 import SeasonToggle from '../components/SeasonToggle.astro';
 
-export interface Props {
+interface Props {
     title?: string;
     description?: string;
-    ogTitle?: string;
     image?: { src: string; alt: string };
     noindex?: boolean;
-    preloadFont?: boolean;
 }
 
 const defaultKeywords = [
@@ -30,11 +31,9 @@ const defaultKeywords = [
 
 const {
     title = `${site.name} | ${site.role}`,
-    description = 'Software engineer and CS student in Passau, Germany. Backend systems, data pipelines and distributed systems in Go, Java and Kotlin.',
-    ogTitle,
+    description = 'I build backend systems in Go, Java and Kotlin. At Cloudflare I added compaction to an analytics pipeline that handles 100 million events a second.',
     image,
     noindex = false,
-    preloadFont = true,
 } = Astro.props;
 
 const baseURL = Astro.site ?? Astro.url;
@@ -45,7 +44,7 @@ const homeURL = new URL('/', baseURL);
 
 const ogImageURL = new URL(image?.src ?? '/og-default.png', baseURL);
 
-const ogImageAlt = image?.alt ?? `${site.name} — ${site.role}`;
+const ogImageAlt = image?.alt ?? `${site.name}, ${site.role}`;
 
 const sitemapURL = new URL('/sitemap-index.xml', baseURL);
 
@@ -65,7 +64,7 @@ const jsonLd = {
             url: homeURL.toString(),
             alternateName: 'Aquitano',
             jobTitle: site.role,
-            description: 'Software engineer and computer science student in Passau, Germany.',
+            description: 'I study computer science in Passau, Germany. I build backend systems in Go, Java and Kotlin.',
             knowsAbout: ['Backend engineering', 'Distributed systems', 'Data pipelines', 'Go', 'Java', 'Kotlin'],
             address: {
                 '@type': 'PostalAddress',
@@ -96,26 +95,37 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
+        {/* The pages share one sky, so moving between them only swaps what stands in front of it. Inline, because
+            Chromium drops the transition when it reveals the page before it has read this rule from the stylesheet. */}
+        <style is:inline>
+            @media (prefers-reduced-motion: no-preference) {
+                @view-transition {
+                    navigation: auto;
+                }
+            }
+        </style>
+
         <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
-        {preloadFont && <link rel="preload" href={archivoDisplay} as="font" type="font/woff2" crossorigin />}
-        <slot name="head" />
+        <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href={b612Bold} as="font" type="font/woff2" crossorigin />
+        <link rel="preload" href={jersey} as="font" type="font/woff2" crossorigin />
 
         <meta name="generator" content={Astro.generator} />
-        <meta name="theme-color" content="#0a0a0b" />
+        <meta name="theme-color" content="#1946bb" />
         <meta name="color-scheme" content="dark" />
 
         <title>{title}</title>
         {!noindex && <link rel="canonical" href={canonicalURL.toString()} />}
-        {description && <meta name="description" content={description} />}
+        <meta name="description" content={description} />
         <meta name="robots" content={`${noindex ? 'noindex' : 'index'}, follow`} />
 
-        <meta property="og:title" content={ogTitle ?? title} />
+        <meta property="og:title" content={title} />
         <meta property="og:type" content="website" />
         <meta property="og:image" content={ogImageURL.toString()} />
         <meta property="og:url" content={canonicalURL.toString()} />
-        {description && <meta property="og:description" content={description} />}
+        <meta property="og:description" content={description} />
         <meta property="og:locale" content="en_US" />
         <meta property="og:site_name" content={site.name} />
         <meta property="og:image:url" content={ogImageURL.toString()} />
@@ -135,10 +145,11 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <script is:inline type="application/ld+json" set:html={safeJsonLd}></script>
     </head>
 
-    <body class="min-h-svh bg-bg text-fg antialiased">
+    <body class="min-h-svh antialiased">
+        <Sky />
         <a
             href="#main-content"
-            class="sr-only rounded-full bg-accent px-4 py-2 font-mono text-xs text-black focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-100 focus:px-4 focus:py-2"
+            class="sr-only bg-fg font-bold text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:px-4 focus:py-2"
         >
             Skip to content
         </a>
@@ -154,76 +165,72 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
                 document.getElementById(location.hash.slice(1))?.scrollIntoView();
             }
         </script>
-        <div class="grain" aria-hidden="true"></div>
 
         <script>
-            import { initLayout } from '../lib/initLayout';
+            import { initSmoothScroll } from '../lib/lenis';
 
-            initLayout();
+            initSmoothScroll();
+        </script>
+        <script>
+            import { shadeLetters } from '../lib/shade';
+
+            shadeLetters();
+        </script>
+        <script>
+            import { initAnalytics, trackLinkClicks, trackSectionViews } from '../lib/analytics';
+
+            initAnalytics();
+
+            trackSectionViews();
+
+            trackLinkClicks();
+        </script>
+        <script>
+            import { seasonForThisPage, seasons } from '../lib/seasons';
+
+            const season = seasonForThisPage();
+
+            // Read from the pill when the tab hides, so switching the season off also retires its title.
+            const awayTitle = () =>
+                season && document.querySelector('[data-season-toggle]')?.getAttribute('aria-pressed') === 'true'
+                    ? seasons[season].awayTitle
+                    : '[ still shipping ] — TB';
+
+            // Restore the title the current page shipped with, not a hardcoded home title.
+            const onPageTitle = document.title;
+
+            // Navigating away also hides the page; swapping then would save the joke title into history.
+            let leaving = false;
+
+            window.addEventListener('pagehide', () => (leaving = true));
+
+            window.addEventListener('pageshow', () => {
+                leaving = false;
+                document.title = onPageTitle;
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (leaving) return;
+                document.title = document.hidden ? awayTitle() : onPageTitle;
+            });
+
+            const signature = [
+                '%cThomas Breindl%c  Software Engineer\n',
+                '%cYou opened the console. Good instinct.\n',
+                'Hand-built with Astro, GSAP, Tailwind and one fragment shader.\n',
+                `Some days bring extras. Preview one with ?season=${Object.keys(seasons).join('|')}\n`,
+                'Like the build? %ccontact@thomasbreindl.me',
+            ].join('');
+
+            const type = 'B612, system-ui, sans-serif';
+
+            console.log(
+                signature,
+                `color:#ff8a4c;font:700 15px/1.5 ${type}`,
+                `color:#6a9ff6;font:400 12px/1.7 ${type}`,
+                `color:#6a9ff6;font:400 12px/1.7 ${type}`,
+                `color:#ff8a4c;font:400 12px/1.7 ${type}`,
+            );
         </script>
     </body>
 </html>
-
-<style>
-    /* The noise tile repeats every 160px, so a one-tile overscan and sub-tile jumps give every distinct offset. */
-    .grain {
-        position: fixed;
-        inset: -160px;
-        /* Under the header and fixed controls, so case-study captures can sit above the noise. */
-        z-index: 35;
-        pointer-events: none;
-        opacity: 0.1;
-        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-        animation: grain-jitter 0.7s steps(1, end) infinite paused;
-    }
-
-    /* Jitter and promote only while the page moves; an idle page would otherwise hold a full-screen GPU layer. */
-    :global(html.lenis-scrolling) .grain {
-        will-change: transform;
-        animation-play-state: running;
-    }
-
-    @keyframes grain-jitter {
-        0% {
-            transform: translate(0, 0);
-        }
-
-        12.5% {
-            transform: translate(-60px, -90px);
-        }
-
-        25% {
-            transform: translate(90px, -30px);
-        }
-
-        37.5% {
-            transform: translate(-40px, 70px);
-        }
-
-        50% {
-            transform: translate(70px, 100px);
-        }
-
-        62.5% {
-            transform: translate(-100px, 40px);
-        }
-
-        75% {
-            transform: translate(30px, -70px);
-        }
-
-        87.5% {
-            transform: translate(-70px, 110px);
-        }
-
-        100% {
-            transform: translate(0, 0);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .grain {
-            animation: none;
-        }
-    }
-</style>

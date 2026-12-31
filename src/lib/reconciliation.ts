@@ -24,7 +24,7 @@ export const reconciliationRules = [
         label: 'Sleep',
         result: 'Keep the night and nap.',
         policy: 'Withings ranks first. Keep all its sessions for the same UTC start date.',
-        axis: ['Night session', 'Nap · same UTC start date'],
+        axis: ['Night session', 'Nap, same UTC start date'],
         tracks: [
             {
                 provider: 'Google Health',

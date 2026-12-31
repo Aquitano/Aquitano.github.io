@@ -1,0 +1,436 @@
+---
+import Dates from './Dates.astro';
+import Demo from './Demo.astro';
+import { demos, headings, jobs } from '../lib/data';
+---
+
+<section id="experience" data-section="Experience" data-stop="Jobs" data-utc="08:59" class="jobs">
+    <h2 data-heading class="part-name pixel section-x">
+        {headings.jobs}
+    </h2>
+    <ol>
+        {jobs.map(({ id, company, role, dates, value, result, compared, did }) => {
+            const demo = demos.get(id);
+            return (
+                <li id={id} data-stop={company} class="job">
+                    {/* Without a script it opens as well. */}
+                    <details data-job class="hole">
+                        <summary class="row section-x pixel">
+                            <span class="who">
+                                <h3 class="name">{company}</h3>
+                                <span class="role">{role}</span>
+                            </span>
+                            <span class="value">{value}</span>
+                            <span class="result">
+                                {result}
+                                {compared && <>, {compared}</>}
+                            </span>
+                            <span class="dates">
+                                <Dates dates={dates} />
+                            </span>
+                            <span class="opens key" aria-hidden="true" />
+                        </summary>
+                        <div data-answers="puff" class="inside section-x">
+                            <ul class="did pixel shaded">
+                                {did.map((text) => (
+                                    <li>{text}</li>
+                                ))}
+                            </ul>
+                            {demo && <Demo id={id} demo={demo} />}
+                        </div>
+                    </details>
+                </li>
+            );
+        })}
+    </ol>
+</section>
+
+<style>
+    .jobs {
+        --row: max(60 * var(--dot), (100svh - var(--header) - 98 * var(--dot)) / 4);
+        padding-bottom: calc(40 * var(--dot));
+    }
+
+    .part-name {
+        --wide: 119;
+    }
+
+    /* The dates and what the number counts take 302 dots with all gaps, and the name with its number takes the rest, in as
+       large a type as that allows. The longest of them are 113 of its pixels long. */
+    .job {
+        --fits: min(3 * var(--dot), round(down, (100vw - 2 * var(--gutter) - 302 * var(--dot)) / 113, 1px));
+        --big: var(--fits);
+        position: relative;
+        scroll-margin-top: calc(var(--header) + 10 * var(--dot));
+    }
+
+    /* A dotted line in the shade of the cloud */
+    .job::before,
+    .job:last-child::after {
+        content: '';
+        position: absolute;
+        inset: 0 var(--gutter) auto;
+        height: var(--cell);
+        background: repeating-linear-gradient(
+            90deg,
+            var(--cloud-shade) 0 var(--cell),
+            transparent 0 calc(3 * var(--cell))
+        );
+    }
+
+    .job:last-child::after {
+        inset: auto var(--gutter) 0;
+    }
+
+    /* The hole is shut until the row opens. */
+    details {
+        --number: var(--ember);
+        --aside: var(--ink-soft);
+        color: var(--ink);
+    }
+
+    details::before {
+        clip-path: inset(50% 0);
+    }
+
+    details::after {
+        clip-path: inset(100% 0 0);
+    }
+
+    details[open]::before,
+    details[open]::after {
+        clip-path: inset(0);
+    }
+
+    details[open] {
+        --number: #ffd75e;
+        --aside: #dbe5fd;
+        color: #fff;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        details:hover::before,
+        details:hover::after {
+            clip-path: inset(0);
+        }
+
+        details:hover {
+            --number: #ffd75e;
+            --aside: #dbe5fd;
+            color: #fff;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        details::before,
+        details::after {
+            transition: clip-path 120ms steps(5);
+        }
+
+        details[open]::before,
+        details[open]::after {
+            transition: clip-path 240ms steps(8);
+        }
+
+        /* The letters turn white once there is sky behind them, and dark again before it has gone. */
+        details[open] :is(.row, .value, .role, .dates) {
+            transition:
+                color 0s 90ms,
+                padding 160ms steps(4),
+                min-height 160ms steps(4);
+        }
+    }
+
+    @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        details:hover::before,
+        details:hover::after {
+            transition: clip-path 240ms steps(8);
+        }
+
+        details:hover :is(.row, .value, .role, .dates) {
+            transition: color 0s 90ms;
+        }
+    }
+
+    .row {
+        position: relative;
+        display: grid;
+        /* The longest role reaches below the number, and the two together leave it 184 dots at least. */
+        grid-template-columns:
+            calc(70 * var(--big)) max(43 * var(--big), 184 * var(--dot) - 70 * var(--big)) minmax(0, 1fr)
+            calc(140 * var(--dot)) auto;
+        align-content: center;
+        align-items: center;
+        column-gap: calc(10 * var(--dot));
+        min-height: var(--row);
+        padding-block: calc(8 * var(--dot));
+        list-style: none;
+        cursor: pointer;
+        line-height: calc(16 * var(--dot));
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    .row::-webkit-details-marker {
+        display: none;
+    }
+
+    .row:focus-visible {
+        outline-offset: calc(-3 * var(--dot));
+    }
+
+    .name,
+    .value {
+        --size: var(--big);
+        font-size: calc(var(--size) * 56 / 3);
+        line-height: calc(12 * var(--size));
+        white-space: nowrap;
+    }
+
+    .value {
+        color: var(--number);
+    }
+
+    .role,
+    .dates {
+        color: var(--aside);
+    }
+
+    /* The number stands on the same line as the name. */
+    .who,
+    .value {
+        align-self: first baseline;
+    }
+
+    .role {
+        display: block;
+        white-space: nowrap;
+        padding-bottom: calc(3 * var(--dot));
+    }
+
+    .dates {
+        text-align: right;
+    }
+
+    .result {
+        text-wrap-style: balance;
+    }
+
+    /* A key with a plus of seven pixels, whose upright part goes once the row is open */
+    .opens {
+        --key: #ffd75e;
+        --key-foot: #d99a1c;
+        --deep-by: calc(2 * var(--size));
+        position: relative;
+        width: calc(17 * var(--dot));
+        height: calc(17 * var(--dot));
+        padding: 0;
+    }
+
+    .opens::before,
+    .opens::after {
+        content: '';
+        position: absolute;
+        inset: calc(6 * var(--dot)) calc(5 * var(--dot)) calc(8 * var(--dot));
+        background: currentColor;
+    }
+
+    .opens::after {
+        inset: calc(4 * var(--dot)) calc(7 * var(--dot)) calc(6 * var(--dot));
+    }
+
+    details[open] .opens::after {
+        display: none;
+    }
+
+    .row:active .opens {
+        --deep-by: var(--size);
+        translate: 0 var(--dot);
+    }
+
+    /* The clouds drift in the room below everything that has to be read. */
+    .inside {
+        /* The row, the picture and its keys fit on one screen, except on a phone held sideways. */
+        --most-tall: max(40svh, 15rem);
+        scroll-margin-top: var(--header);
+        background: url('../assets/cloud/hole-clouds.png') 100% calc(100% - 7 * var(--cell)) / calc(480 * var(--cell))
+            calc(20 * var(--cell)) repeat-x;
+        image-rendering: pixelated;
+        display: grid;
+        grid-template-columns: minmax(0, 45fr) minmax(0, 52fr);
+        align-items: start;
+        justify-content: space-between;
+        column-gap: 3%;
+        padding-block: calc(8 * var(--dot)) calc(32 * var(--dot));
+    }
+
+    .did {
+        display: grid;
+        gap: calc(12 * var(--dot));
+        line-height: calc(17 * var(--dot));
+        text-wrap-style: pretty;
+    }
+
+    .did li {
+        position: relative;
+        padding-left: calc(12 * var(--dot));
+    }
+
+    .did li::before {
+        content: '';
+        position: absolute;
+        top: calc(7 * var(--dot));
+        left: 0;
+        width: calc(4 * var(--dot));
+        height: calc(4 * var(--dot));
+        background: #ffd75e;
+    }
+
+    @supports (interpolate-size: allow-keywords) {
+        details {
+            interpolate-size: allow-keywords;
+        }
+
+        details::details-content {
+            height: 0;
+            overflow: clip;
+        }
+
+        details[open]::details-content {
+            height: auto;
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+            details::details-content {
+                transition:
+                    height 320ms steps(14),
+                    content-visibility 320ms allow-discrete;
+            }
+        }
+    }
+
+    /* On a low screen the rows close up, so that all four can be seen at once below the heading. */
+    @media (orientation: landscape) and (min-width: 68.01rem) and (max-height: 50rem) {
+        .jobs {
+            --row: calc((100svh - var(--header) - 90 * var(--dot)) / 4);
+        }
+
+        .job {
+            --big: min(
+                var(--fits),
+                max(2 * var(--dot), round(down, (var(--row) - 27 * var(--dot)) / 12, var(--device)))
+            );
+        }
+
+        .row {
+            /* The edge of the hole hangs down to where the letters begin. */
+            padding-block: calc(7.5 * var(--dot)) calc(0.5 * var(--dot));
+        }
+    }
+
+    /* Where there is less room a row is a block: the name with its number, and below them what the number counts. */
+    @media (orientation: portrait), (max-width: 68rem) {
+        .jobs {
+            --row: max(66 * var(--dot), (100svh - var(--header) - 72 * var(--dot)) / 4);
+        }
+
+        .row {
+            padding-block: calc(5 * var(--dot));
+            grid-template-columns: 1fr auto;
+            row-gap: calc(1 * var(--dot));
+        }
+
+        .job {
+            --big: calc(2 * var(--dot));
+        }
+
+        /* The edge of the hole hangs down to where the letters begin. */
+        details[open] .row {
+            --hangs: calc(6 * var(--cell));
+            min-height: calc(var(--row) + var(--hangs));
+            padding-top: calc(5 * var(--dot) + var(--hangs));
+        }
+
+        .value {
+            text-align: right;
+        }
+
+        .who {
+            display: contents;
+        }
+
+        .result,
+        .role,
+        .dates {
+            grid-column: 1 / -1;
+        }
+
+        .role {
+            order: 1;
+            padding: 0;
+        }
+
+        .dates {
+            order: 2;
+            padding-right: calc(22 * var(--dot));
+            text-align: left;
+        }
+
+        .opens {
+            position: absolute;
+            right: var(--gutter);
+            bottom: calc(9 * var(--dot));
+        }
+
+        .inside {
+            grid-template-columns: minmax(0, 1fr);
+            row-gap: calc(20 * var(--dot));
+            padding-top: calc(8 * var(--dot));
+            /* The row above it gets higher by this while it opens. */
+            scroll-margin-bottom: calc(6 * var(--cell));
+        }
+
+        /* It comes right below the number that it changes. */
+        .did {
+            order: 1;
+        }
+    }
+
+    @media (orientation: portrait) and (min-width: 40rem) {
+        .job {
+            --big: calc(3 * var(--dot));
+        }
+    }
+</style>
+
+<script>
+    import { bringIntoView } from '../lib/lenis';
+
+    /** The row that a link leads to. The section around all of them has none of its own. */
+    const rowAt = (hash: string) =>
+        document.getElementById(hash.slice(1))?.querySelector<HTMLDetailsElement>(':scope > [data-job]');
+
+    const openRow = () => {
+        const row = rowAt(location.hash);
+
+        if (row) row.open = true;
+    };
+
+    openRow();
+
+    window.addEventListener('hashchange', openRow);
+
+    // Whoever opens a row sees all of it, down to its end.
+    for (const row of document.querySelectorAll<HTMLDetailsElement>('[data-job]')) {
+        row.querySelector('summary')?.addEventListener('click', () => {
+            const inside = row.querySelector<HTMLElement>('.inside');
+
+            if (inside && !row.open) requestAnimationFrame(() => bringIntoView(inside));
+        });
+    }
+
+    for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
+        const row = rowAt(link.hash);
+
+        if (row) link.addEventListener('click', () => (row.open = true));
+    }
+</script>

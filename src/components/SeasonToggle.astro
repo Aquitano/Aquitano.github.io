@@ -1,17 +1,41 @@
+---
+/** The other pages have text all the way down, so there it stays behind at the top instead of floating over that. */
+const floats = Astro.url.pathname === '/';
+---
+
 <button
     data-season-toggle
     type="button"
     aria-pressed="false"
-    class="season-toggle corner-pill group fixed right-4 bottom-4 z-40 flex cursor-pointer items-center gap-2 rounded-full border border-line bg-bg-raise/80 p-3 text-muted backdrop-blur-sm hover:border-fg/25 hover:text-fg pointer-coarse:top-20 pointer-coarse:bottom-auto pointer-fine:px-3 pointer-fine:py-2 short:top-20 short:bottom-auto"
+    class:list={[
+        'season-toggle pixel corner-pill flex cursor-pointer items-center gap-2 bg-deep p-3 pointer-fine:px-3 pointer-fine:py-1.5',
+        floats
+            ? 'fixed bottom-3 z-40 portrait:left-(--inset) landscape:right-(--inset)'
+            : 'absolute top-(--header) right-(--gutter) z-20',
+    ]}
 >
     <span data-season-icon aria-hidden="true" class="season-icon relative grid size-4.5 place-items-center"></span>
-    <span
-        data-season-label
-        class="meta sr-only transition-colors duration-200 group-hover:text-fg pointer-fine:not-sr-only"
-    ></span>
+    <span data-season-label class="sr-only pointer-fine:not-sr-only"></span>
 </button>
 
 <style>
+    .season-toggle {
+        --inset: 0.75rem;
+    }
+
+    /* Beside the shortcuts button, which touch screens only get while the shortcuts are off. */
+    @media (width >= 48rem) and (pointer: fine) {
+        .season-toggle {
+            --inset: 5rem;
+        }
+    }
+
+    @media (width >= 48rem) {
+        :global(body:has([data-kbd-hint][data-off])) .season-toggle {
+            --inset: 5rem;
+        }
+    }
+
     .season-icon :global(svg) {
         width: 100%;
         height: 100%;
@@ -29,9 +53,8 @@
         margin: auto;
         width: 1.125rem;
         height: 1.5px;
-        border-radius: 9999px;
         background: currentColor;
-        box-shadow: 0 0 0 1.5px var(--bg-raise);
+        box-shadow: 0 0 0 1.5px var(--deep);
         rotate: -45deg;
         scale: 0 1;
         transition: scale 150ms var(--ease-out-strong);
@@ -47,3 +70,77 @@
         }
     }
 </style>
+
+<script>
+    import { track } from '../lib/analytics';
+    import {
+        isPreview,
+        isSwitchedOff,
+        rememberSwitch,
+        seasonForThisPage,
+        seasons,
+        type Season,
+        type SeasonConfig,
+        type SeasonalEffect,
+    } from '../lib/seasons';
+
+    const mount = (season: Season, effect: SeasonalEffect, toggle: HTMLButtonElement) => {
+        const config: SeasonConfig = seasons[season];
+        const { label } = config;
+        let running: AbortController | undefined;
+        let shown = false;
+
+        const show = (delay: number) => {
+            if (shown) return;
+
+            shown = true;
+            setTimeout(() => toggle.classList.add('is-shown'), delay);
+        };
+
+        const turn = (on: boolean, onLoad: boolean) => {
+            running?.abort();
+            running = on ? new AbortController() : undefined;
+
+            if (running) effect.start(running.signal, { onLoad, reveal: () => show(0) });
+
+            toggle.setAttribute('aria-pressed', String(on));
+            toggle.title = `${label}: ${on ? 'on' : 'off'}`;
+        };
+
+        const icon = toggle.querySelector('[data-season-icon]');
+        const name = toggle.querySelector('[data-season-label]');
+
+        if (icon) icon.innerHTML = effect.icon;
+
+        name?.replaceChildren(label);
+
+        toggle.setAttribute('aria-label', `Seasonal effect: ${label}`);
+
+        const onAtLoad = isPreview() || !isSwitchedOff(season);
+        turn(onAtLoad, true);
+        toggle.addEventListener('click', () => {
+            const on = toggle.getAttribute('aria-pressed') !== 'true';
+            turn(on, false);
+
+            if (!isPreview()) rememberSwitch(season, on);
+
+            track('seasonal_effects_toggled', { season, enabled: on });
+        });
+
+        // Waits out the hero intro so the pill arrives after the page has settled. A surprise waits for its reveal,
+        // unless the visitor switched it off before and it never plays.
+        if (!config.surprise || !onAtLoad) show(1600);
+    };
+
+    const season = seasonForThisPage();
+
+    const toggle = document.querySelector<HTMLButtonElement>('[data-season-toggle]');
+
+    if (season && toggle) {
+        // A chunk that fails to load (offline, or a deploy replaced it) only costs the visitor the seasonal extras.
+        seasons[season].loadEffect().then(
+            (effect) => mount(season, effect, toggle),
+            () => {},
+        );
+    }
+</script>
