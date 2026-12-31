@@ -106,7 +106,7 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
     .card {
         --notch: calc(3 * var(--cell));
         /* One pixel of its drawing. That is 640 of them wide and has to reach from edge to edge. */
-        --grain: max(var(--cell), round(up, 100vw / 640, var(--device)));
+        --grain: max(var(--cell), round(up, 100vw / 640 - var(--slack), var(--device)));
         /* A larger drawing goes lower, so that what floats in it stays below the words. */
         --sinks: calc(140 * (var(--grain) - var(--cell)));
         position: sticky;
