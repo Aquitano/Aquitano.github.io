@@ -199,14 +199,15 @@ export const open = async (
     const errors: string[] = [];
     page.on('pageerror', ({ message }) => errors.push(message));
     await page.clock.install({ time: new Date(date) });
+    // The page loads while its time stands still, so that every frame of the opening is seen.
+    await page.clock.pauseAt(new Date(new Date(date).getTime() + 1000));
     await page.addInitScript(watch);
 
     if (!draws) await page.addInitScript(drawNothing);
 
     await page.goto(url + path);
     await page.waitForFunction(() => document.documentElement.dataset.sky !== undefined);
-    await page.clock.pauseAt(new Date(new Date(date).getTime() + 60_000));
-    await pass(page, 1000);
+    await pass(page, 4000);
 
     return { page, errors };
 };

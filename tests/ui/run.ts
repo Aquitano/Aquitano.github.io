@@ -107,7 +107,7 @@ const properties = {
         const links = () =>
             opened.page.evaluate(() =>
                 [...document.querySelectorAll('[data-header-links] > a')].map((link) => ({
-                    hangs: getComputedStyle(link).rotate !== 'none',
+                    hangs: Math.abs(parseFloat(getComputedStyle(link).rotate)) > 1,
                     isGone: link.getBoundingClientRect().top > innerHeight,
                 })),
             );
