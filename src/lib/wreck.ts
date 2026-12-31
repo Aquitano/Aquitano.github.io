@@ -1,6 +1,7 @@
 import { SplitText } from 'gsap/SplitText';
 import { gsap } from './gsap';
 import { letBreak } from './loose';
+import { tell } from './world';
 
 const TYPED = 'break';
 
@@ -23,7 +24,7 @@ const seen = (selector: string) =>
 let wreck: gsap.core.Timeline | undefined;
 
 /** Everything on the screen falls onto a heap at its lower edge and climbs back to where it was. */
-const letAllBreak = (onBreak: () => void) => {
+const letAllBreak = () => {
     if (wreck?.isActive()) return;
 
     // The heading above may be pressing one of the names down, and what is split comes back as it was.
@@ -33,7 +34,7 @@ const letAllBreak = (onBreak: () => void) => {
     const falls = parts.map((part) => window.innerHeight - part.getBoundingClientRect().bottom);
 
     letBreak();
-    onBreak();
+    tell('wreck', { x: 0, y: window.innerHeight });
 
     wreck = gsap
         .timeline({
@@ -59,7 +60,7 @@ const letAllBreak = (onBreak: () => void) => {
 };
 
 /** Whoever types the last word of the tagline gets what it says. */
-export function letWordBreakAll(onBreak: () => void) {
+export function letWordBreakAll() {
     let typed = '';
 
     // Before the shortcuts hear of it, because the last letter of the word is one of them.
@@ -73,7 +74,7 @@ export function letWordBreakAll(onBreak: () => void) {
             if (typed !== TYPED) return;
 
             e.stopImmediatePropagation();
-            letAllBreak(onBreak);
+            letAllBreak();
         },
         { capture: true },
     );

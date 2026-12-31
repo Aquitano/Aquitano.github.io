@@ -2,7 +2,7 @@ import packets from '../data/flight.json';
 import { maxScroll } from './places';
 import { view } from './view';
 
-type Reading = Pick<(typeof packets)[number], 'time' | 'altitude'>;
+type Reading = (typeof packets)[number];
 
 const records: Reading[] = packets;
 

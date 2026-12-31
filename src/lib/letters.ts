@@ -14,20 +14,31 @@ let words: Hangs[] = [];
 /** Sky.astro says in every frame which words the clouds spell. */
 export const spellOut = (now: Hangs[]) => (words = now.filter(({ scatter }) => scatter < APART));
 
-/** Whether a cell is behind a letter of cloud. Whatever flies there passes behind it. */
-export const isBehindLetter = (x: number, y: number) =>
-    words.some(({ word, x: left, y: top }) => {
-        const column = Math.round(x - left) + WORDS_EDGE;
-        const row = Math.round(y - top) + WORDS_EDGE;
+const covers = ({ word, x: left, y: top }: Hangs, x: number, y: number) => {
+    const column = Math.round(x - left) + WORDS_EDGE;
+    const row = Math.round(y - top) + WORDS_EDGE;
 
-        return (
-            column >= 0 &&
-            row >= 0 &&
-            column < word.columns &&
-            row < word.rows &&
-            word.texels[(row * word.columns + column) * 2] > SEEN
-        );
-    });
+    return (
+        column >= 0 &&
+        row >= 0 &&
+        column < word.columns &&
+        row < word.rows &&
+        word.texels[(row * word.columns + column) * 2] > SEEN
+    );
+};
+
+/** Whether a cell is behind a letter of cloud. Whatever flies there passes behind it. */
+export const isBehindLetter = (x: number, y: number) => words.some((hangs) => covers(hangs, x, y));
+
+/** The words that reach into some rows: whether a cell is behind one of them, and a key for how they hang there. */
+export const lettersIn = (top: number, bottom: number) => {
+    const close = words.filter(({ word, y }) => y - WORDS_EDGE - 1 <= bottom && y - WORDS_EDGE + word.rows + 1 >= top);
+
+    return {
+        hide: (x: number, y: number) => close.some((hangs) => covers(hangs, x, y)),
+        key: close.map(({ word, x, y }) => [word.width, x, y]).join(),
+    };
+};
 
 /** The last row in cells that a word takes up, or 0 without any. */
 export const lettersEnd = () => Math.max(0, ...words.map(({ word, y }) => y + word.ink.bottom));

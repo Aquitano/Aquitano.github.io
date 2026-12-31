@@ -84,7 +84,9 @@ const facts = [
                 alt={project.imageAlt ?? `${project.title}, ${project.subtitle}`}
                 widths={project.imageWidths}
                 sizes="(min-width: 1568px) 1472px, (min-width: 768px) calc(100vw - 6rem), calc(100vw - 2.5rem)"
-                priority
+                loading="lazy"
+                decoding="sync"
+                data-later
                 style={`object-position: ${project.imagePosition}`}
                 class="aspect-[16/9] w-full object-cover"
             />

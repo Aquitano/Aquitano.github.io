@@ -8,4 +8,14 @@ interface Props extends HTMLAttributes<'img'> {
 const { image, ...rest } = Astro.props;
 ---
 
-<img data-lit src={image.src} width={image.width} height={image.height} alt="" class="land-sheet pixels" {...rest} />
+<img
+    data-lit
+    data-later
+    loading="lazy"
+    src={image.src}
+    width={image.width}
+    height={image.height}
+    alt=""
+    class="land-sheet pixels"
+    {...rest}
+/>

@@ -1,9 +1,7 @@
 import { clamp01, gsap } from './gsap';
 import { isBehindLetter } from './letters';
-import { bayer, paintOn, type Paint } from './pixels';
+import { bayer, paintOn, type Paint, type Print } from './pixels';
 import type { Point } from './world';
-
-type Print = (image: HTMLCanvasElement, x: number, y: number) => void;
 
 /** Something that somebody has set off. `follows` is what it stays with when the page scrolls. */
 type Effect = {

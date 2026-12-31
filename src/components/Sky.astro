@@ -17,6 +17,15 @@
 </style>
 
 <script>
+    // On a slow line the rest would only keep the largest scripts of the page waiting. It comes while they work.
+    // oxlint-disable-next-line import/no-unassigned-import -- this is what the rest waits for
+    import '../lib/sky';
+    import { askForTheRest } from '../lib/rest';
+
+    askForTheRest();
+</script>
+
+<script>
     import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
     import { fogTop, hidesSky } from '../lib/cloud';
     import { currentReading, flight, measureFlight } from '../lib/flight';
@@ -26,12 +35,12 @@
     import { fallenBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
-    import { drawWords, type Word } from '../lib/skyWords';
+    import { drawWords, thicken, type Word } from '../lib/skyWords';
     import { courseAt, coursePlaces, measureCourse, scrollFor } from '../lib/stops';
     import { hangBefore, sunlight } from '../lib/sun';
     import { readCell, readView, view } from '../lib/view';
     import { gustsNow, isGusty } from '../lib/wind';
-    import { OPENS_IN, whenCalm } from '../lib/opening';
+    import { OPENS_IN, waitFor, whenCalm } from '../lib/opening';
 
     type Heading = { el: HTMLElement; words: Word[] };
 
@@ -43,6 +52,15 @@
      * seconds from so many cells further left, and they close up on the way.
      */
     const ARRIVES = { takes: 0.5, from: 44, scatter: 0.8 };
+
+    /**
+     * How much the light changes, of all there is, until the sky is drawn again for that alone. The day that passes by itself
+     * changes it in every frame by less than anybody sees, and it comes along whenever the clouds move.
+     */
+    const UNSEEN = 0.01;
+
+    /** Seconds without scrolling until the page counts as resting. */
+    const RESTS_AFTER = 0.3;
 
     /** From the corner of a word down to the top of its capitals, in font sizes. */
     const CAPS = 0.2;
@@ -58,6 +76,9 @@
      * right below the header.
      */
     const STAYS_WHOLE = 80;
+
+    /** What the words are written in. It comes with the stylesheet. */
+    const TYPE = '700 1em B612';
 
     const root = document.documentElement;
 
@@ -150,6 +171,7 @@
         let rows = 1;
         let header = 64;
         let shown = '';
+        let litBy: number[] = [];
 
         const resize = () => {
             cell = view.cell;
@@ -168,15 +190,24 @@
 
         let written = '';
 
-        const write = () => {
-            if (lost.signal.aborted) return;
-
+        /** The words have their places from here on. Nobody sees them before their clouds are done. */
+        const layOut = (those: Heading[]) => {
             forgetPlaces();
             written = sizeOfWords();
 
-            for (const heading of headings) heading.words = drawWords(heading.el, cell);
+            for (const heading of those) heading.words = drawWords(heading.el, cell);
+        };
 
-            sky.take(headings.flatMap(({ words }) => words));
+        /** `laidOut` are the headings whose words have their places already. */
+        const write = (laidOut: Heading[] = []) => {
+            if (lost.signal.aborted) return;
+
+            layOut(headings.filter((heading) => !laidOut.includes(heading)));
+            const words = headings.flatMap((heading) => heading.words);
+
+            for (const word of words) thicken(word);
+
+            sky.take(words);
 
             shown = '';
         };
@@ -237,8 +268,13 @@
 
         let lastSeconds = 0;
         let isHidden = false;
+        let moved = { y: view.y, at: 0 };
 
         const paint = (seconds: number) => {
+            if (moved.y !== view.y) moved = { y: view.y, at: seconds };
+
+            if (sky.finish(seconds - moved.at > RESTS_AFTER && !isGusty())) shown = '';
+
             if (hidesSky()) {
                 isHidden = true;
 
@@ -274,7 +310,7 @@
             const perSecond = isGusty() || intro.seconds < OPENS_IN ? 60 : FRAMES_PER_SECOND;
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
-            const state = {
+            const places = {
                 seconds: still ? 20 : 20 + Math.floor(seconds * perSecond) / perSecond,
                 km,
                 rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
@@ -291,32 +327,51 @@
                     y: Math.round(y / cell),
                     radius: radius / cell,
                     shown: Math.round(seen * 64) / 64,
-                    strength,
-                    behind,
-                    reddened,
                 },
-                moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell), strength: moon.strength },
-                dusk,
-                night,
+                moon: { x: Math.round(moon.x / cell), y: Math.round(moon.y / cell) },
             };
 
-            const key = JSON.stringify([state, spellings.flat().map(({ word: _, ...place }) => place)]);
+            const light = [strength, behind, reddened, moon.strength, dusk, night];
+            const key = JSON.stringify([places, spellings.flat().map(({ word: _, ...place }) => place)]);
 
-            if (key === shown) return;
+            if (key === shown && light.every((share, i) => Math.abs(share - litBy[i]) < UNSEEN)) return;
 
             shown = key;
-            sky.render({ ...state, headings: spellings });
+            litBy = light;
+            sky.render({
+                ...places,
+                headings: spellings,
+                sun: { ...places.sun, strength, behind, reddened },
+                moon: { ...places.moon, strength: moon.strength },
+                dusk,
+                night,
+            });
             tint(skyColor(km, { dusk, night }, behind * strength));
         };
 
         resize();
         // Drawing the words takes longer than anything else here, so that it happens once and not again for the same font.
-        const isTooEarly = document.fonts.status === 'loading';
+        const isTooEarly = !document.fonts.check(TYPE);
+        const showsWords = intro.seconds > 0;
 
-        if (!isTooEarly) write();
+        const first = headings.filter(({ el }) => boxOf(el).y < view.height);
+
+        if (!isTooEarly && showsWords) write();
+        else if (!isTooEarly) layOut(first);
 
         paint(0);
         root.dataset.sky = 'on';
+
+        if (!isTooEarly && !showsWords) {
+            const thickened = new Promise<void>((done) => {
+                setTimeout(() => {
+                    write(first);
+                    done();
+                });
+            });
+
+            waitFor(thickened);
+        }
 
         window.addEventListener(
             'resize',
@@ -329,14 +384,15 @@
         );
 
         if (isTooEarly) {
-            document.fonts.ready.then(write, write);
+            const loaded = () => write();
+            document.fonts.load(TYPE).then(loaded, loaded);
             // Without its font the headline is still better than none.
-            whenCalm(() => document.fonts.status === 'loading' && write());
+            whenCalm(() => !document.fonts.check(TYPE) && write());
         }
 
         if (headings.length) {
             // Programmers' Day rewrites the name while it plays.
-            const observer = new MutationObserver(write);
+            const observer = new MutationObserver(() => write());
             observer.observe(headings[0].el, { childList: true, characterData: true, subtree: true });
             lost.signal.addEventListener('abort', () => observer.disconnect());
 
@@ -346,6 +402,7 @@
         }
 
         gsap.ticker.add(paint);
+        whenCalm(() => gsap.delayedCall(OPENS_IN, () => !lost.signal.aborted && sky.prepare()));
 
         // The clouds come back with the next page, not with the context.
         canvas.addEventListener('webglcontextlost', () => {

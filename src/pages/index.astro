@@ -23,12 +23,12 @@ const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${h
         <Hero />
         {/* The page is written on a cloud, which the visitor goes up into and comes out of at its lower end. */}
         <div data-cloud data-answers="puff" class="cloud">
-            <div class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
+            <div data-later class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
             <Jobs />
             <Agents />
             <Projects work={work} />
             <Stack />
-            <div class="bank under" style={bank(bankUnder)} aria-hidden="true"></div>
+            <div data-later class="bank under" style={bank(bankUnder)} aria-hidden="true"></div>
         </div>
         <p data-operate-status role="status" class="sr-only"></p>
     </main>
@@ -72,13 +72,8 @@ const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${h
 </style>
 
 <script>
-    import { letHeadingsAnswer } from '../lib/headings';
-    import { letSceneryPlayAlong } from '../lib/scenery';
-    import { setUpToys } from '../lib/toys';
+    import { waitFor } from '../lib/opening';
 
-    setUpToys();
-
-    letHeadingsAnswer();
-
-    letSceneryPlayAlong();
+    // Nothing of it is on the first screen, and the sky does not have to wait for it.
+    waitFor(import('../lib/below').then(({ setUpBelow }) => setUpBelow()));
 </script>

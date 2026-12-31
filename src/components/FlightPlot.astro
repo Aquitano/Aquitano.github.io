@@ -1,11 +1,15 @@
 ---
-import measurements from '../data/flight.json';
+import air from '../data/air.json';
+import packets from '../data/flight.json';
 
 interface Props {
     metric?: 'altitude' | 'temperature' | 'pressure';
 }
 
 const { metric = 'altitude' } = Astro.props;
+
+/** The home page flies with the altitude alone, so that what else was measured has a file of its own. */
+const measurements = packets.map((packet, i) => Object.assign({}, packet, air[i]));
 
 const scales = {
     altitude: {

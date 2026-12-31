@@ -104,7 +104,6 @@
     import { view } from '../lib/view';
     import { letBlow, part, pushedBy } from '../lib/wind';
     import { answerTo, hear, tell, type Point } from '../lib/world';
-    import { letWordBreakAll } from '../lib/wreck';
 
     const FRAMES_PER_SECOND = 24;
 
@@ -288,6 +287,9 @@
         /** Everything that has been drawn takes on the colour of the evening and of the night. */
         const dim = () => {
             const { dusk, night } = sunlight();
+
+            if (!dusk && !night) return;
+
             ctx.globalCompositeOperation = 'source-atop';
             fill(0, 0, canvas.width, canvas.height, `rgb(126 47 127 / ${(dusk * 0.2).toFixed(2)})`);
             fill(0, 0, canvas.width, canvas.height, `rgb(10 18 52 / ${(night * 0.42).toFixed(2)})`);
@@ -495,7 +497,7 @@
 
         /** Without motion the balloon stands on the meadow and scrolls along with it, and the probe has landed. */
         const stand = () => {
-            skywriter?.draw(paint, cell, columns, 0, 1);
+            skywriter?.draw(paint, print, cell, columns, 0, 1);
             const launch = Math.round(bottomOf(meadow) / cell) - 15;
 
             if (launch > -20) {
@@ -582,7 +584,7 @@
 
                 if (!isBelow) {
                     if (away < BLOWS_AWAY || skywriter?.isFlying(seconds))
-                        skywriter?.draw(paint, cell, columns, seconds, 1 - away / BLOWS_AWAY);
+                        skywriter?.draw(paint, print, cell, columns, seconds, 1 - away / BLOWS_AWAY);
 
                     const isWriting = skywriter?.isFlying(seconds) ?? false;
 
@@ -768,7 +770,7 @@
         };
 
         if (!still) {
-            letWordBreakAll(() => isOnTheWayUp() && pop(gsap.ticker.time));
+            hear('wreck', () => isOnTheWayUp() && pop(gsap.ticker.time));
             answerTo('front', inFront);
             answerTo('sky', (at) => {
                 letBlow(at);

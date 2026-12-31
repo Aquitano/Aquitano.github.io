@@ -4,7 +4,7 @@ export type Point = { x: number; y: number };
  * What happens in the world and where on the screen, in CSS pixels. Whoever causes it does not know who else takes note,
  * so a pebble in the river can wake the pigeons on a roof that it knows nothing of.
  */
-type Happening = 'gust' | 'bell' | 'splash' | 'seeds' | 'rocket' | 'bang' | 'birds' | 'hoot' | 'copied';
+type Happening = 'gust' | 'bell' | 'splash' | 'seeds' | 'rocket' | 'bang' | 'birds' | 'hoot' | 'copied' | 'wreck';
 
 type Reaction = (at: Point) => void;
 

@@ -43,8 +43,8 @@ const setUp = (root: HTMLElement): Demo | undefined => {
     /** The share of it that is in sight. */
     let seen = 0;
     let isDrawn = false;
-    /** Its row has just opened, and it plays once as soon as somebody can see it. */
-    let isNew = false;
+    /** Its row has just opened, and it plays once as soon as somebody can see it. A link opens a row before this runs. */
+    let isNew = row.open && !calm;
     /** Somebody waits for how it ends. */
     let isAsked = false;
 
