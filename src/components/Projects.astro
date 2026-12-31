@@ -106,7 +106,7 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
     .card {
         --notch: calc(3 * var(--cell));
         /* One pixel of its drawing. That is 640 of them wide and has to reach from edge to edge. */
-        --grain: max(var(--cell), round(up, 100vw / 640, var(--device)));
+        --grain: max(var(--cell), round(up, 100vw / 640 - var(--slack), var(--device)));
         /* A larger drawing goes lower, so that what floats in it stays below the words. */
         --sinks: calc(140 * (var(--grain) - var(--cell)));
         position: sticky;
@@ -178,6 +178,8 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
     .title .big-link {
         display: block;
         margin-bottom: calc(min(0, -1 * var(--up)) * var(--size));
+        /* A pixel higher than that of other links, or it would lie on the words below. */
+        text-underline-offset: calc((1 + var(--up)) * var(--size));
     }
 
     /* Otherwise the shade of the letters would underline them all the time. */
@@ -186,6 +188,8 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
     }
 
     .aside {
+        /* In front of the name, whose selection is taller than its line. */
+        position: relative;
         margin-top: calc(4 * var(--dot));
         color: #dbe5fd;
     }
@@ -194,6 +198,13 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
         margin-top: calc(9 * var(--dot));
         line-height: calc(17 * var(--dot));
         text-wrap-style: pretty;
+    }
+
+    /* In type this large Chromium leaves single words on the last line in spite of that. */
+    @media (min-width: 140rem) and (min-height: 78rem) {
+        .summary {
+            text-wrap-style: balance;
+        }
     }
 
     .links {

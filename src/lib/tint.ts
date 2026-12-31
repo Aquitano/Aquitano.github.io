@@ -1,5 +1,5 @@
 import { toRgb, type Rgb } from './pixels';
-import { DUSK, RAMP } from './sky';
+import { DUSK, RAMP } from './air';
 
 /** Each step of the light pulls the drawing's own colours towards the sky's, by how bright they are. */
 export const TINTS = {

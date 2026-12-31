@@ -65,7 +65,6 @@ export const agents = {
 /** Who waits on the ground. */
 export const facts = {
     student: 'I study computer science in Passau, Germany.',
-    languages: 'German, native · English, C1',
 };
 
 export type Job = {
@@ -92,8 +91,8 @@ export const jobs: Job[] = [
         result: 'of events kept in outage tests',
         compared: 'previously 51%',
         did: [
-            'I added compaction to an analytics pipeline that handles 100 million events a second. It combines event summaries when downstream systems fail.',
-            "I built Docker tests that force pipeline failures and wrote what became my team's standard Cloudflare Workers integration.",
+            'Our analytics pipeline handles 100 million events a second. While downstream systems are down, the compaction I built merges event summaries, so more of them fit in the buffer.',
+            "I built the Docker tests that force these failures. I also wrote what became my team's standard integration. It lets teams inside Cloudflare use the pipeline from their Workers.",
         ],
     },
     {
@@ -104,9 +103,10 @@ export const jobs: Job[] = [
         value: '40%',
         result: 'less code for the same health insurance rules',
         did: [
-            'I rewrote about 31,000 lines of COBOL in Java with Quarkus. I used Jakarta Batch to process records in chunks.',
-            'I built a library that maps binary COBOL records to Java objects, replacing handwritten parsers.',
-            'I designed an ID allocation scheme that reserves blocks from database sequences, so parallel batch workers never contend on per-record sequence access.',
+            'I rewrote about 31,000 lines of COBOL in Java with Quarkus.',
+            'Our tests compared the results of both versions. We also changed inputs on purpose, to see whether the tests would notice.',
+            'I built a library that turns binary COBOL records into Java objects. It replaced the handwritten parsers.',
+            'Parallel batch workers need unique IDs. I let each one reserve a block of them, so they no longer meet at the database for every record.',
         ],
     },
     {
@@ -118,8 +118,8 @@ export const jobs: Job[] = [
         result: 'to first response in production',
         compared: 'down by half',
         did: [
-            'I used JMS to queue noncritical provider calls in ActiveMQ. About 95% of requests got a response within that time.',
-            "I tracked each provider's performance with Prometheus and Grafana in a system handling 1.5 million events a day.",
+            'Responses waited for calls to providers, even for noncritical ones. I moved those into an ActiveMQ queue. Now 95% of requests get a first response within about 150 ms.',
+            'The system handles 1.5 million events a day. I tracked how each provider performs with Prometheus and Grafana.',
         ],
     },
     {
@@ -130,8 +130,8 @@ export const jobs: Job[] = [
         value: '5,000',
         result: 'bulk edits checked in under a second',
         did: [
-            'I wrote a Java tool that exports SAP Sales Cloud records to Excel and checks every bulk edit before it is applied.',
-            'I built an internal idea database with SAP Fiori Elements to streamline proposal and workflow management.',
+            'People edited records in Excel and often broke the HTML in them by accident. My Java tool finds that before SAP Sales Cloud applies the edits.',
+            'I built an internal idea database with SAP Fiori Elements, to manage proposals and workflows.',
         ],
     },
 ];
@@ -163,18 +163,21 @@ export const demos = new Map<string, Demo>([
             does: 'Run the outage test',
             ways: { before: 'Without compaction', after: 'With compaction' },
             labels: [{ says: 'Buffer', x: 27, y: 100 }],
-            tells: [{ x: 109, y: 100 }],
+            tells: [
+                { x: 100, y: -5 },
+                { x: 109, y: 100 },
+            ],
             shows: 'In outage tests, the pipeline kept 51% of events without compaction and 77% with it.',
         },
     ],
     [
         'itestra',
         {
-            does: 'Pick a file',
-            ways: { before: 'COBOL', after: 'Java' },
+            does: 'Pick any file to rewrite it',
+            ways: { before: 'All in COBOL', after: 'All in Java' },
             slides: { names: 'Files in Java', most: 10 },
-            labels: [],
-            tells: [{ x: 80, y: -2 }],
+            labels: [{ says: 'Same results in the tests', x: 80, y: 109 }],
+            tells: [{ x: 80, y: -5 }],
             shows: 'The Java version has 40% less code than the COBOL version and follows the same rules.',
         },
     ],
@@ -184,12 +187,14 @@ export const demos = new Map<string, Demo>([
             does: 'Send a request',
             ways: { before: 'Without queue', after: 'With queue' },
             labels: [
-                { says: 'Provider', x: 141, y: 82 },
+                { says: 'Provider', x: 143, y: 82 },
+                { says: 'Server', x: 130, y: 26 },
                 { says: '150 ms', x: 80, y: 103 },
+                { says: '300 ms', x: 143, y: 103 },
             ],
             tells: [
+                { x: 80, y: -5 },
                 { x: 28, y: 52 },
-                { x: 138, y: 103 },
                 { x: 98, y: 82 },
             ],
             shows: 'With the queue, the first response comes before the provider call has run. Without it, the response waits for that call.',
@@ -198,11 +203,14 @@ export const demos = new Map<string, Demo>([
     [
         '4process',
         {
-            does: 'Draw on the table',
-            key: 'Add wrong edits',
+            does: 'Draw broken cells into the table',
+            key: 'Add some for me',
             labels: [],
-            tells: [{ x: 62, y: 66 }],
-            shows: 'The check goes through 5,000 edits in under a second and flags the wrong ones.',
+            tells: [
+                { x: 62, y: 64 },
+                { x: 62, y: 79 },
+            ],
+            shows: 'The check goes through 5,000 edits in under a second and flags every cell whose HTML is broken.',
         },
     ],
 ]);

@@ -19,9 +19,10 @@ export async function readArt(image: HTMLImageElement): Promise<Art> {
 
     for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-            const [red, green, blue, alpha] = data.subarray((y * width + x) * 4);
+            const i = (y * width + x) * 4;
 
-            if (alpha >= 128) pixels.push({ x: x - width / 2, y, color: `rgb(${red} ${green} ${blue})` });
+            if (data[i + 3] >= 128)
+                pixels.push({ x: x - width / 2, y, color: `rgb(${data[i]} ${data[i + 1]} ${data[i + 2]})` });
         }
     }
 
@@ -110,9 +111,11 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
     let print: { size: number; image: HTMLCanvasElement } | undefined;
 
     const resize = () => {
+        // Read before anything is written, or the browser lays out the page twice.
+        const { clientWidth, clientHeight } = canvas;
         scale = Math.min(2, window.devicePixelRatio || 1);
-        canvas.width = Math.round(canvas.clientWidth * scale);
-        canvas.height = Math.round(canvas.clientHeight * scale);
+        canvas.width = Math.round(clientWidth * scale);
+        canvas.height = Math.round(clientHeight * scale);
         print = undefined;
     };
 

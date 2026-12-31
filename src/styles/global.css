@@ -31,6 +31,7 @@
     --bg: #03040f;
     --day: #1d54d2;
     --fg: #ffffff;
+    --ring: var(--fg);
     --muted: #dbe5fd;
     --line: rgb(255 255 255 / 0.24);
     --panel: rgb(255 255 255 / 0.07);
@@ -52,17 +53,19 @@
     /* The least by which a pixel of the pixel art can grow and still end at a pixel of the screen */
     --device: 1px;
 
+    /* 1440 pixels by 480 are a hair less than 3 in Firefox, and rounded down they would be 2. It counts in 60ths of a
+       pixel, so that this cannot be any smaller. */
+    --slack: 0.02px;
+
     /* One pixel of the page's pixel art. A screen shows at least 480 by 270 of them, and one held upright 270 by 270.
        The fewer there are, the less room the landscapes leave for the sky and its words. */
-    --cell: max(2px, round(down, min(100vw / 480, 100svh / 270), var(--device)));
+    --cell: max(2px, round(down, min(100vw / 480, 100svh / 270) + var(--slack), var(--device)));
 
     /* One pixel of its small type. A screen has room for 640 of them side by side and 360 one below the other, and one
        held upright for 260 and 426. They are as large as that allows, in whole pixels of the screen. */
     --dot: max(4px / 3, round(min(100vw / 640, 100svh / 360), 1px));
 
-    /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
-    --shade-x: -1;
-    --shade-y: 1;
+    /* What a solid letter throws to its lower left */
     --shade: rgb(8 14 60 / 0.62);
 
     --header: 4rem;
@@ -94,14 +97,14 @@
 
 @media (min-resolution: 1.5dppx) {
     :root {
-        --dot: max(4px / 3, round(down, min(100vw / 640, 100svh / 360), 0.5px));
+        --dot: max(4px / 3, round(down, min(100vw / 640, 100svh / 360) + var(--slack), 0.5px));
     }
 }
 
 @media (orientation: portrait) {
     :root {
-        --cell: max(2px, round(down, min(100vw, 100svh) / 270, var(--device)));
-        --dot: max(4px / 3, round(down, min(100vw / 260, 100svh / 426), 0.5px));
+        --cell: max(2px, round(down, min(100vw, 100svh) / 270 + var(--slack), var(--device)));
+        --dot: max(4px / 3, round(down, min(100vw / 260, 100svh / 426) + var(--slack), 0.5px));
         --gutter: calc(14 * var(--dot));
         --header: min(4rem, 9svh);
     }
@@ -109,7 +112,7 @@
 
 @media (orientation: portrait) and (min-width: 40rem) and (max-resolution: 1.49dppx) {
     :root {
-        --dot: round(down, min(100vw / 260, 100svh / 426), 1px);
+        --dot: round(down, min(100vw / 260, 100svh / 426) + var(--slack), 1px);
     }
 }
 
@@ -260,13 +263,15 @@ html:not([data-sky]) body {
     background: #1d54d2;
 }
 
-html:not([data-sky]) body:not(:has([data-hero])) {
+html:not([data-sky]) body:not([data-home]) {
     background: linear-gradient(#0a1234, #0f2466 70%, #1d54d2);
 }
 
 @layer base {
     p,
     li {
+        /* Firefox does not know the other one and would leave single words on the last line. */
+        text-wrap-style: balance;
         text-wrap-style: pretty;
     }
 
@@ -292,21 +297,49 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
 /* The evening sky that the home page opens with, until Sky.astro has drawn the same one. */
 @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-    html:not([data-sky]) body:has([data-hero]) {
-        background: linear-gradient(#582276, #642679 20svh, #702a7c 31svh, #8f347c 41svh, #b24374 52svh, #d65b68 62svh);
+    html:not([data-sky]) body[data-home] {
+        background: linear-gradient(
+            #582276,
+            #642679 20svh,
+            #702a7c 31svh,
+            #8f347c 41svh,
+            #b24374 52svh,
+            #d65b68 62svh,
+            #ea735d 71svh
+        );
+    }
+}
+
+@media (scripting: enabled) {
+    html[data-night]:not([data-sky]) body[data-home] {
+        background: linear-gradient(#03040f, #060a1f 20svh, #0a1234 45svh, #0f2466 71svh);
     }
 }
 
 ::selection {
-    background: var(--accent);
+    /* Safari makes a colour without any transparency much paler, and then the letters are hard to read. */
+    background: rgb(from var(--accent) r g b / 0.99);
     color: var(--bg);
+    /* Firefox would keep the dark shade behind the letters, which are dark here as well. */
+    text-shadow: none;
+}
+
+/* A selection that goes past a picture would paint all of it, and in Safari also the room between two blocks. */
+:is(html, body, main, section, [data-cloud], .stack, img, canvas, svg)::selection {
+    background: transparent;
 }
 
 @layer base {
     /* Sections that only receive focus from jump shortcuts (tabindex="-1") don't get a ring. */
-    :where(a, button, [tabindex]:not([tabindex='-1'])):focus-visible {
-        outline: var(--dot) solid var(--fg);
+    :where(a, button, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+        outline: var(--dot) solid var(--ring);
         outline-offset: calc(2 * var(--dot));
+    }
+
+    /* White would be lost on the cloud. */
+    [data-cloud],
+    [data-header][data-on-cloud] {
+        --ring: currentColor;
     }
 
     :where([tabindex='-1']):focus-visible {
@@ -393,9 +426,9 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         text-decoration-color: currentColor;
     }
 
-    /* Solid letters stand in the light of the page like everything else. */
+    /* The light on solid letters stays where it is. Text that changes with the sun is hard to read. */
     .shaded {
-        text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
+        text-shadow: calc(-1 * var(--size)) var(--size) var(--shade);
     }
 
     /* A key, lit from above in whole pixels. It stays down while what it does is going on, and turns yellow if it is one
@@ -412,17 +445,31 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         clip-path: polygon(
             0 var(--size),
             var(--size) var(--size),
-            var(--size) 0,
-            calc(100% - var(--size)) 0,
+            var(--size) calc(-1 * var(--reach, 0px)),
+            calc(100% - var(--size)) calc(-1 * var(--reach, 0px)),
             calc(100% - var(--size)) var(--size),
             100% var(--size),
             100% calc(100% - var(--size)),
             calc(100% - var(--size)) calc(100% - var(--size)),
-            calc(100% - var(--size)) 100%,
-            var(--size) 100%,
+            calc(100% - var(--size)) calc(100% + var(--reach, 0px)),
+            var(--size) calc(100% + var(--reach, 0px)),
             var(--size) calc(100% - var(--size)),
             0 calc(100% - var(--size))
         );
+    }
+
+    /* A finger may land a little above it or below it. */
+    @media (pointer: coarse) {
+        button.key {
+            --reach: 0.5rem;
+            position: relative;
+        }
+
+        button.key::after {
+            content: '';
+            position: absolute;
+            inset: calc(-1 * var(--reach)) 0;
+        }
     }
 
     @media (hover: hover) and (pointer: fine) {
@@ -472,6 +519,16 @@ html:not([data-sky]) body:not(:has([data-hero])) {
             url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
             url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
                 #1d54d2;
+    }
+
+    /* Some seasons play at night, above the cloud and below it. */
+    :root[data-night] .hole::before {
+        background:
+            url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
+            linear-gradient(#454f80 0 0),
+            url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
+                #1d54d2;
+        background-blend-mode: normal, multiply, normal;
     }
 
     .hole::after {
@@ -565,7 +622,7 @@ html:not([data-sky]) body:not(:has([data-hero])) {
 
     /* The name of a part of the home page, as large as it fits. `--wide` is its length in pixels of the type. */
     .part-name {
-        --size: min(5 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / var(--wide, 62), 0.25px));
+        --size: min(4 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / var(--wide, 62), 0.25px));
         width: fit-content;
         padding-block: calc(min(22 * var(--dot), 3.4svh)) calc(10 * var(--dot));
         color: var(--ink);
@@ -584,6 +641,20 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         font-weight: 700;
         letter-spacing: -0.04em;
         line-height: 1;
+    }
+
+    /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
+       flashes first and nothing moves when their font arrives. If the script fails, they come back by themselves. */
+    @media (scripting: enabled) {
+        html:not([data-sky]) [data-sky-words] {
+            animation: wait-for-sky 3s step-end;
+        }
+    }
+
+    @keyframes wait-for-sky {
+        from {
+            visibility: hidden;
+        }
     }
 
     /* The sky writes these headings in clouds, at the place and size they have here. */
@@ -673,36 +744,51 @@ html:not([data-sky]) body:not(:has([data-hero])) {
         }
     }
 
-    /* Floating corner buttons: hidden until a script adds .is-shown, and .is-away steps them aside past the hero. */
+    /* Floating corner buttons, all of one height: hidden until a script adds .is-shown, and .is-away steps them aside past the hero. */
     .corner-pill {
-        opacity: 0;
+        --pill: calc(22 * var(--dot));
+        height: var(--pill);
+        min-width: var(--pill);
+        align-items: center;
+        justify-content: center;
+        background: var(--deep);
+        color: var(--fg);
         visibility: hidden;
-        transform: translateY(10px);
+        translate: 0 calc(100% + 1rem);
         pointer-events: none;
         transition:
-            opacity 450ms var(--ease-out-strong),
-            transform 450ms var(--ease-out-strong),
-            visibility 450ms,
-            color 200ms;
+            translate 180ms steps(6),
+            visibility 0s 180ms;
+    }
+
+    @media (pointer: coarse) {
+        .corner-pill {
+            --pill: 2.75rem;
+        }
     }
 
     .corner-pill.is-shown {
-        opacity: 1;
         visibility: visible;
-        transform: none;
+        translate: 0 0;
         pointer-events: auto;
+        transition: translate 180ms steps(6);
     }
 
     .corner-pill.is-away:not(:focus-visible) {
-        opacity: 0;
-        transform: translateY(10px);
+        visibility: hidden;
+        translate: 0 calc(100% + 1rem);
         pointer-events: none;
+        transition:
+            translate 180ms steps(6),
+            visibility 0s 180ms;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .corner-pill {
-            transition: opacity 200ms linear;
-            transform: none;
+        .corner-pill,
+        .corner-pill.is-shown,
+        .corner-pill.is-away:not(:focus-visible) {
+            translate: 0 0;
+            transition: none;
         }
     }
 }

@@ -1,6 +1,7 @@
 import { SplitText } from 'gsap/SplitText';
 import { sendAnswer } from './answers';
 import { gsap, prefersReducedMotion } from './gsap';
+import { play } from './sounds';
 import { drawThing } from './things';
 import { view } from './view';
 import type { Point } from './world';
@@ -103,7 +104,17 @@ const visit: Play = (letters, heading, calm) => {
         timeline
             .add(leap(me, from, { x, y }, high, takes), at)
             .set(me, { scale }, at + takes / 2)
-            .call(() => sendAnswer('dust', place.x, place.y + scrolled - window.scrollY), undefined, at + takes)
+            .call(
+                () => {
+                    play(
+                        'tick',
+                        stops.findIndex((stop) => stop.name === name),
+                    );
+                    sendAnswer('dust', place.x, place.y + scrolled - window.scrollY);
+                },
+                undefined,
+                at + takes,
+            )
             .set(name, { y: pixelOf(name) }, at + takes)
             .set(name, { clearProps: 'transform' }, at + takes + 0.11);
         from = { x, y };
@@ -162,6 +173,7 @@ const toss: Play = (letters, heading, calm) => {
         timeline
             .to(letter, { y: pixel, duration: 0.09, ease: 'steps(1)' }, begins)
             .set(thing, { autoAlpha: 1 }, begins + 0.1)
+            .call(play, ['toss', i], begins + 0.1)
             .add(leap(thing, HOME, falls, TOSS.high * cell, TOSS.flies), begins + 0.1)
             .to(letter, { y: -pixel * 1.5, duration: 0.05, ease: 'steps(1)' }, begins + 0.1)
             .to(letter, { y: 0, duration: 0.2, ease: 'steps(3)' }, begins + 0.17);
@@ -201,6 +213,7 @@ const push: Play = (letters, heading, calm) => {
         const begins = (i - 1) * STACKS.each;
         timeline
             .to(letters.slice(0, i), { y: `+=${sinks(i)}`, ...moves }, begins)
+            .call(play, ['clunk', i], begins + STACKS.leap)
             .add(leap(letters[i], HOME, slot(i), high, STACKS.leap), begins);
     }
 
@@ -210,13 +223,14 @@ const push: Play = (letters, heading, calm) => {
         const begins = turns + (last - i) * STACKS.each;
         timeline
             .add(leap(letters[i], slot(i), HOME, high, STACKS.leap), begins)
+            .call(play, ['tick', last - i], begins + STACKS.leap)
             .to(letters.slice(0, i), { y: `-=${sinks(i)}`, ...moves }, begins + STACKS.leap - STACKS.sinks);
     }
 
     return timeline;
 };
 
-const BUILDS = { word: 0.75, falls: 0.12, waits: 0.3, mends: 0.3 };
+const BUILDS = { types: 0.07, word: 0.75, falls: 0.12, waits: 0.3, mends: 0.3 };
 
 /** "Working with agents": all words are built side by side. One letter is upside down, and the review puts it right. */
 const build: Play = (letters, heading, calm) => {
@@ -247,10 +261,13 @@ const build: Play = (letters, heading, calm) => {
         );
     }
 
+    for (let at = 0.1; at < timeline.duration(); at += BUILDS.types) timeline.call(play, ['type'], at);
+
     return timeline
         .to(wrong, { y: -5 * pixel, duration: BUILDS.mends / 2, ease: 'steps(4)' }, `+=${BUILDS.waits}`)
         .set(wrong, { rotation: 0, color: 'inherit' })
-        .to(wrong, { y: 0, duration: BUILDS.mends / 2, ease: 'steps(4)' });
+        .to(wrong, { y: 0, duration: BUILDS.mends / 2, ease: 'steps(4)' })
+        .call(play, ['copied']);
 };
 
 const PLAYS = new Map([
@@ -265,10 +282,10 @@ export function letHeadingsAnswer() {
     const calm = prefersReducedMotion();
 
     for (const heading of document.querySelectorAll<HTMLElement>('[data-heading]')) {
-        const play = PLAYS.get(heading.closest<HTMLElement>('[data-stop]')?.dataset.stop ?? '');
+        const answer = PLAYS.get(heading.closest<HTMLElement>('[data-stop]')?.dataset.stop ?? '');
         let playing: gsap.core.Timeline | undefined;
 
-        if (!play) continue;
+        if (!answer) continue;
 
         // A second click would select one of its words.
         heading.addEventListener('mousedown', (e) => {
@@ -286,7 +303,7 @@ export function letHeadingsAnswer() {
                 heading.removeAttribute('style');
             };
 
-            playing = gsap.timeline({ onComplete: restore }).add(play(letters, heading, calm));
+            playing = gsap.timeline({ onComplete: restore }).add(answer(letters, heading, calm));
         });
     }
 }

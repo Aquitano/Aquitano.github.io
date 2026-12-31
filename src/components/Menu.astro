@@ -51,6 +51,10 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         ))}
         <span data-menu-marker class="marker"></span>
     </div>
+    <button data-sounds type="button" role="switch" aria-checked="true" class="sounds">
+        <span>Sounds</span>
+        <span aria-hidden="true" class="state"></span>
+    </button>
 </nav>
 
 <style>
@@ -59,10 +63,10 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         --frame: calc(4 * var(--size));
         /* All of it fits below the header where a row can get that low, and scrolls where it cannot. */
         --room: calc(100dvh - var(--header) - 1rem - 2 * var(--frame));
-        --row: clamp(15 * var(--size), var(--room) / 16, 19 * var(--size));
+        --row: clamp(15 * var(--size), var(--room) / 17, 19 * var(--size));
         --at: calc(14.5 * var(--size));
         inset: calc(var(--header) + 0.25rem) 3rem auto auto;
-        width: min(184 * var(--size), 100vw - 1.5rem);
+        width: min(190 * var(--size), 100vw - 1.5rem);
         max-height: calc(100dvh - var(--header) - 0.75rem);
         margin: 0;
         padding: 0;
@@ -200,6 +204,31 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         }
     }
 
+    .sounds {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        min-height: var(--row);
+        padding: 0 calc(8 * var(--size)) 0 calc(28 * var(--size));
+        line-height: calc(15 * var(--size));
+        cursor: pointer;
+    }
+
+    .sounds:focus-visible {
+        outline-offset: calc(-2 * var(--size));
+    }
+
+    .state::before {
+        content: 'On';
+        color: #ffcf40;
+    }
+
+    .sounds[aria-checked='false'] .state::before {
+        content: 'Off';
+        color: inherit;
+    }
+
     .marker {
         position: absolute;
         top: 0;
@@ -237,11 +266,16 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
 
 <script>
     import { gsap, prefersReducedMotion } from '../lib/gsap';
+    import { letSound } from '../lib/sounds';
     import { stopAt, stopsOnPage } from '../lib/stops';
 
     const menu = document.querySelector<HTMLElement>('#menu');
 
     const marker = menu?.querySelector<HTMLElement>('[data-menu-marker]');
+
+    const sounds = menu?.querySelector<HTMLButtonElement>('[data-sounds]');
+
+    if (sounds) letSound(sounds);
 
     const links = [...(menu?.querySelectorAll<HTMLAnchorElement>('[data-menu-row]') ?? [])];
 

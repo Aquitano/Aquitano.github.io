@@ -90,7 +90,6 @@ const doneIcon = pixelPath([
     {onHome && (
         <div class="tells pixel z-10">
             <p>{facts.student}</p>
-            <p class="languages">{facts.languages}</p>
         </div>
     )}
     <div class="meadow section-x pixel z-10">
@@ -130,7 +129,7 @@ const doneIcon = pixelPath([
             </span>
             <span class="board pixel">Privacy</span>
         </a>
-        <a href="#main-content" data-tethered class="tethered">
+        <a href="#main-content" data-tethered data-seconds="2.4" class="tethered">
             <span class="picture" style={`--w: ${balloon.width}; --h: ${balloon.height}`}>
                 <LandImage image={balloon} />
             </span>
@@ -196,6 +195,8 @@ const doneIcon = pixelPath([
         /* The address and the icon behind it take 197 of these. */
         --size: min(2 * var(--cell), (100vw - 2 * var(--gutter)) / 197);
         --side: var(--chalk-shade, #9db4e6);
+        /* Which way the letters throw their shade. src/lib/shade.ts turns it away from the light. */
+        --shade-x: -1;
         position: relative;
         display: block;
         color: var(--chalk, #fff);
@@ -225,6 +226,14 @@ const doneIcon = pixelPath([
         height: calc(17 * var(--size));
         background: url('../assets/land/lamp.png') 0 0 / calc(12 * var(--size)) 100%;
         image-rendering: pixelated;
+    }
+
+    /* Padding would move what is placed around the letters. */
+    @media (pointer: coarse) {
+        .address {
+            margin-block: -0.375rem;
+            border-block: 0.375rem solid transparent;
+        }
     }
 
     .address-text {
@@ -364,14 +373,14 @@ const doneIcon = pixelPath([
     }
 
     /* One of them is him. He says this left of where the parachute comes down, and only one of them speaks at a time.
-       Between their heads and the address on the hill are 41 rows of the drawing, and it takes 50 pixels of the type.
-       The longest line makes it 186 pixels of the type wide, and it keeps to the margin on a narrow phone. */
+       Between their heads and the address on the hill are 41 rows of the drawing, and it takes 37 pixels of the type.
+       Its two lines fit into 186 pixels of the type, and it keeps to the margin on a narrow phone. */
     .tells {
-        --size: min(var(--dot), 41 * var(--cell) / 50);
+        --size: min(var(--dot), 41 * var(--cell) / 37);
         --tail: calc(5 * var(--size));
         position: absolute;
         right: min(27.5vw, 100vw - var(--gutter) - 186 * var(--size));
-        width: min-content;
+        width: calc(186 * var(--size));
         bottom: calc(var(--meadow) + 56 * var(--cell) + var(--tail));
         padding: calc(2 * var(--size)) calc(6 * var(--size)) calc(3 * var(--size));
         line-height: calc(13 * var(--size));
@@ -381,11 +390,6 @@ const doneIcon = pixelPath([
         right: calc(3 * var(--size));
         height: var(--tail);
         clip-path: polygon(0 0, 100% 0, 100% 100%, 67% 100%, 67% 67%, 33% 67%, 33% 33%, 0 33%);
-    }
-
-    .tells .languages {
-        color: #56618c;
-        white-space: nowrap;
     }
 
     .bubble:not(:empty) + .tells {
@@ -454,6 +458,14 @@ const doneIcon = pixelPath([
     .hut {
         display: block;
         width: fit-content;
+    }
+
+    /* Between two boards is only so much room. */
+    @media (pointer: coarse) {
+        .guide-link {
+            padding: var(--cell) calc(2 * var(--cell));
+            margin: calc(-1 * var(--cell)) calc(-2 * var(--cell));
+        }
     }
 
     /* The boards point both ways, like on every signpost. */
@@ -567,6 +579,18 @@ const doneIcon = pixelPath([
     }
 
     /* Without its balloon the board falls to the ground. */
+    .tethered[data-loose] .picture {
+        visibility: hidden;
+    }
+
+    :global(.rider) {
+        position: fixed;
+        z-index: 45;
+        max-width: none;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+
     .tethered[data-loose] .sign {
         translate: 0 calc(4 * var(--cell));
     }
@@ -716,6 +740,9 @@ const doneIcon = pixelPath([
     import { copyText } from '../lib/email';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { pushedBy } from '../lib/wind';
+    import { jumpUnderWay } from '../lib/lenis';
+    import { play } from '../lib/sounds';
+    import { view } from '../lib/view';
     import { hear, tell } from '../lib/world';
 
     const SHOWN_MS = 2400;
@@ -776,21 +803,83 @@ const doneIcon = pixelPath([
         );
     });
 
-    /** The balloon lets go and leaves through the top of the screen, while the page follows it up. */
-    const takeOff = () => {
-        if (!tethered || !balloon || prefersReducedMotion() || gsap.isTweening(balloon)) return;
+    /** Seconds until the balloon has come up to where it rides along, and that it takes from there out of the screen. */
+    const RIDES = { joins: 1, leaves: 0.95 };
 
-        const { left, top, height } = balloon.getBoundingClientRect();
+    /** How close to the top the page is when the balloon flies on, in screens. The last of the way is slow. */
+    const ARRIVED = 0.8;
+
+    /** Where it is on the way, as a share of the screen's height, and how far it swings to both sides, in cells. */
+    const AT = { high: 0.36, swings: 6 };
+
+    /**
+     * The balloon lets go and takes the visitor along: it stays on the screen while the page passes by, and flies on once
+     * the page has arrived. It is a copy in front of everything else, in the light of its own burner.
+     */
+    const takeOff = ({ metaKey, ctrlKey, shiftKey, altKey }: MouseEvent) => {
+        const drawing = balloon?.querySelector('img');
+
+        if (!tethered || !balloon || !drawing || prefersReducedMotion()) return;
+
+        if (metaKey || ctrlKey || shiftKey || altKey || tethered.hasAttribute('data-loose')) return;
+
+        const { cell } = view;
+        // A gust may still be bending it, and then the space that it takes up is not its size.
+        gsap.killTweensOf(balloon);
+        gsap.set(balloon, { clearProps: 'transform' });
+        const { left, top, width, height } = balloon.getBoundingClientRect();
+        // In whole cells, like everything else that flies here
+        const inCells = gsap.utils.unitize(gsap.utils.snap(cell), 'px');
+        const rider = new Image(drawing.width, drawing.height);
+        const swing = { x: 0 };
+        rider.src = drawing.currentSrc || drawing.src;
+        rider.alt = '';
+        rider.className = 'rider';
+        Object.assign(rider.style, { left: `${left}px`, top: `${top}px`, width: `${width}px`, height: `${height}px` });
+        document.body.append(rider);
         tethered.toggleAttribute('data-loose', true);
-        gsap.set(balloon, { position: 'fixed', left, top });
-        gsap.timeline({
+        play('launch');
+
+        const swings = gsap.to(swing, {
+            x: -AT.swings,
+            duration: 0.8,
+            ease: 'sine.inOut',
+            repeat: -1,
+            yoyo: true,
+            onUpdate: () => void gsap.set(rider, { x: inCells(swing.x * cell) }),
+        });
+
+        const leave = () => {
+            gsap.to(rider, {
+                y: -top - height - cell,
+                duration: RIDES.leaves,
+                ease: 'power1.in',
+                modifiers: { y: inCells },
+                overwrite: 'auto',
+                onComplete: () => {
+                    swings.kill();
+                    rider.remove();
+                    tethered.removeAttribute('data-loose');
+                },
+            });
+        };
+
+        gsap.to(rider, {
+            y: view.height * AT.high - top,
+            duration: RIDES.joins,
+            ease: 'power2.inOut',
+            modifiers: { y: inCells },
             onComplete: () => {
-                gsap.set(balloon, { clearProps: 'all' });
-                tethered.removeAttribute('data-loose');
+                const wait = () => {
+                    if (jumpUnderWay() && view.y > view.height * ARRIVED) return;
+
+                    gsap.ticker.remove(wait);
+                    leave();
+                };
+
+                gsap.ticker.add(wait);
             },
-        })
-            .to(balloon, { y: -top - height, duration: 1.7, ease: 'power1.in' })
-            .to(balloon, { x: -height / 5, duration: 0.85, ease: 'sine.inOut', repeat: 1, yoyo: true }, 0);
+        });
     };
 
     tethered?.addEventListener('click', takeOff);

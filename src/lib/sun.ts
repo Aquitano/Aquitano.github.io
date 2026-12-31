@@ -1,6 +1,7 @@
 import { UPPER_RIGHT } from './balloon';
 import { currentReading, flight } from './flight';
 import { clamp01, gsap, prefersReducedMotion } from './gsap';
+import { between, DARK_ENOUGH, DIPS, duskAt, eased, nightAt, radiusOf, shownBelow, TOUCHES } from './light';
 import { OPENS_IN, whenCalm } from './opening';
 import { awayFrom, boxOf, type Box } from './places';
 import { courseAt } from './stops';
@@ -8,10 +9,6 @@ import { view } from './view';
 import type { Point } from './world';
 
 const { clamp, interpolate } = gsap.utils;
-
-const eased = (share: number) => share * share * (3 - 2 * share);
-
-const between = ({ from, to }: { from: number; to: number }, at: number) => clamp01((at - from) / (to - from));
 
 /** Seconds the sun takes to catch up with the pointer. */
 const FOLLOWS = 0.35;
@@ -22,31 +19,14 @@ const FOLLOWS = 0.35;
  */
 const TRAILS = 0.6;
 
-/** How far down the screen the sun is when dusk begins and when it is complete, and the same for the night. */
-const SETS = { from: 0.34, to: 0.6 };
-
-const DARKENS = { from: 0.66, to: 0.92 };
-
-/** The radius of the sun as a share of the screen's width, and the least and the most of it in cells. `--sun` is the same. */
-const DISK = { share: 0.042, least: 14, most: 27 };
-
 /** It never climbs into the header, whose links have to be read against the sky. */
 const HIGHEST = 0.14;
 
 /** How much of a screen a sun that nobody holds sinks into the fog, and after how much of the way to the page's cloud. */
 const SINKS = { by: 0.16, until: 0.5 };
 
-/** How much further the sun goes down at night, so that it is gone where there is no town in front of it. */
-const DIPS = 0.3;
-
-/** The moon waits until it is this dark. */
-const DARK_ENOUGH = 0.3;
-
 /** How high the moon stands at night, as a share of the screen. */
 const MOON = { rises: 0.72, stands: 0.545 };
-
-/** Share of the screen's width within which a word beside the sun already takes some of its light. */
-const TOUCHES = 0.07;
 
 /** How far the letters are from the middle of the sun when it begins to turn red and when it is all red, in its radius. */
 const REDDENS = { from: 1.35, to: 1.1 };
@@ -117,7 +97,7 @@ const overTheField = (): Point => {
     return { x, y };
 };
 
-const radiusNow = () => clamp(DISK.least * view.cell, DISK.most * view.cell, view.width * DISK.share);
+const radiusNow = () => radiusOf(view.width, view.cell);
 
 /** This file hears of a new size before Sky.astro has measured the page again, so it waits for the frame that follows. */
 const onceResized = (react: () => void) => window.addEventListener('resize', () => gsap.ticker.add(react, true, true));
@@ -127,7 +107,7 @@ const header = document.querySelector<HTMLElement>('[data-header]');
 const headerHeight = () => (header ? boxOf(header).height : 64);
 
 /** How much of the disk can show, from 0 to 1, before the header would cut it. */
-const shownAt = ({ y }: Point) => between({ from: 0.15, to: 0.95 }, (y - headerHeight()) / radiusNow());
+const shownAt = ({ y }: Point) => shownBelow(headerHeight(), y, radiusNow());
 
 /** How much of its light a sun that the page brings or takes has on the screen, from 0 to 1. */
 const litAt = ({ y }: Point) => {
@@ -147,7 +127,7 @@ const settle = () => {
     Object.assign(trail, at);
 };
 
-const season = { night: 0 };
+const season = { night: root.hasAttribute('data-night') ? 1 : 0 };
 
 /** How firmly the visitor holds the sun, from 0 to 1. */
 const hold = { share: 0 };
@@ -159,7 +139,7 @@ const readLight = () => {
     const rest = falls ? overTheField() : overTheTown();
     const sunk = falls || still ? 0 : view.height * SINKS.by * eased(clamp01(course / SINKS.until));
     const low = trail.y / view.height;
-    const night = eased(between(DARKENS, low)) * held;
+    const night = nightAt(low) * held;
 
     const sun = {
         x: interpolate(rest.x, at.x, held),
@@ -189,7 +169,7 @@ const readLight = () => {
         strength: hero ? seen * (1 - season.night) : 0,
         behind: behind || 0,
         reddened,
-        dusk: eased(between(SETS, low)) * (1 - Math.max(night, season.night) * 0.85) * held,
+        dusk: duskAt(low, Math.max(night, season.night)) * held,
         night: Math.max(night, season.night),
         moon: {
             ...moon,
@@ -324,12 +304,11 @@ if (hero && !still) {
     let isOpening = true;
 
     /** The day stands still while the visitor is on the way. */
-    const wait = () => alone.paused(window.scrollY > window.innerHeight * 0.1);
+    const wait = () => void alone.paused(view.y > view.height * 0.1);
 
     whenCalm(() => {
         gsap.delayedCall(OPENS_IN, () => (isOpening = false));
-        wait();
-        window.addEventListener('scroll', wait, { passive: true });
+        gsap.ticker.add(wait);
     });
 
     const holdOn = gsap.quickTo(hold, 'share', { duration: FOLLOWS, ease: 'power2.out' });
@@ -343,7 +322,7 @@ if (hero && !still) {
         isTaken = true;
         alone.kill();
         // Once it is paused and runs again, even a killed timeline would take the sun back.
-        window.removeEventListener('scroll', wait);
+        gsap.ticker.remove(wait);
         gsap.fromTo(
             [pulls.x.tween, pulls.y.tween, holdOn.tween],
             { timeScale: FIRST_TAKE.speed },
@@ -398,5 +377,5 @@ if (hero && !still) {
 
 // Some seasons need a dark sky, wherever the sun is.
 new MutationObserver(() => {
-    gsap.to(season, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 1.2 });
+    gsap.to(season, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 2.4 });
 }).observe(root, { attributeFilter: ['data-night'] });

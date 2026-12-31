@@ -6,10 +6,7 @@ export const SHOWS_FROM = 0.17;
 
 type Letter = { char: string; x: number; baseline: number; top: number };
 
-/** A letter of a word that can come apart: which one it is, and how far it is from the first one in cells. */
-type Loose = { letter: number; left: number };
-
-type Written = { letters: Letter[]; marked: boolean; loose?: Loose };
+type Written = { letters: Letter[]; marked: boolean };
 
 /**
  * Where the browser laid out each letter, in cells from the heading's corner, as one list for each word. Every letter of
@@ -31,7 +28,6 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
         const marked = node.parentElement?.closest('mark') !== null;
         const comesApart = node.parentElement?.closest('[data-breaks]') !== null;
         let word: Written | undefined;
-        let first = 0;
 
         for (let i = 0; i < node.data.length; i++) {
             const char = node.data[i];
@@ -46,13 +42,7 @@ function wordsOf(heading: HTMLElement, cell: number, ctx: CanvasRenderingContext
             const { left, top, bottom } = range.getBoundingClientRect();
             const x = (left - box.left) / cell;
 
-            if (!word) {
-                first = x;
-                words.push((word = { letters: [], marked, loose: comesApart ? { letter: 0, left: 0 } : undefined }));
-            } else if (word.loose) {
-                const loose = { letter: word.loose.letter + 1, left: x - first };
-                words.push((word = { letters: [], marked, loose }));
-            }
+            if (!word || comesApart) words.push((word = { letters: [], marked }));
 
             const middle = ((top + bottom) / 2 - box.top) / cell;
             word.letters.push({
@@ -166,7 +156,6 @@ export type Word = {
     size: number;
     /** It catches the light of the sun more than the words around it. */
     marked: boolean;
-    loose?: Loose;
 };
 
 const showsOf = (texels: Uint8Array, columns: number, rows: number) => {
@@ -222,18 +211,18 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
     const height = size * 1.3;
     const rows = Math.ceil(height) + WORDS_EDGE * 2;
 
-    const words = wordsOf(heading, cell, ctx).map(({ letters, marked, loose }) => {
+    const words = wordsOf(heading, cell, ctx).map(({ letters, marked }) => {
         const [{ x, top: y }] = letters;
         const last = letters[letters.length - 1];
         const width = last.x + ctx.measureText(last.char).width - x;
 
-        return { letters, marked, loose, x, y, width, columns: Math.ceil(width) + WORDS_EDGE * 2 };
+        return { letters, marked, x, y, width, columns: Math.ceil(width) + WORDS_EDGE * 2 };
     });
 
     // One surface for all of them, because a new size takes longer than the letters.
     resize(Math.max(1, ...words.map(({ columns }) => columns)), rows);
 
-    return words.map(({ letters, marked, loose, x, y, width, columns }) => {
+    return words.map(({ letters, marked, x, y, width, columns }) => {
         write(letters, x - WORDS_EDGE, y - WORDS_EDGE);
 
         const cover = inkOf(ctx, columns, rows);
@@ -260,7 +249,6 @@ export function drawWords(heading: HTMLElement, cell: number): Word[] {
             shows: [0, 0, 0, 0],
             size,
             marked,
-            loose,
         };
     });
 }

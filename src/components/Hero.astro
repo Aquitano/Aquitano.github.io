@@ -6,6 +6,7 @@ import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
 import Evening from './Evening.astro';
+import FirstSky from './FirstSky.astro';
 import LandImage from './LandImage.astro';
 import Marked from './Marked.astro';
 import { breaks, cue, greeting, taglineHalves } from '../lib/data';
@@ -49,6 +50,8 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             {/* Where a season can put a line of its own */}
             <p data-hero-status class="hero-status"></p>
         </div>
+        {/* It has to know where the sun rests. */}
+        <FirstSky />
         <div aria-hidden="true">
             {LAYERS.map(({ image, evening, bottom, sinks, rises }) =>
                 rises ? (
@@ -107,11 +110,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
        words as it does further up, so that there it only has to move. */
     .hero-words {
         --wide: calc(100vw - 2 * var(--gutter));
+        --above: calc(var(--header) + 1svh);
         --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
         --leading: 1.13;
         --lines: 6;
         --type: min(var(--wide) / 7.15, var(--sky-height) / 7.6);
-        padding: calc(var(--header) + 1svh) var(--gutter) 0;
+        padding: var(--above) var(--gutter) 0;
         font-size: var(--type);
     }
 
@@ -124,6 +128,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
     .statement-part {
         display: block;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        :global(html[data-sky]:not([data-sky='off'])) [data-breaks] {
+            cursor: pointer;
+        }
     }
 
     /* The sun rests below the last line, halfway down to the hills or half behind them, and never behind a word. */
@@ -192,6 +202,14 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         }
     }
 
+    /* The first line leaves room for the links beside it, and stands as far from the top of the screen as from its side.
+       Without a script the header has more in it. */
+    @media (orientation: landscape) and (scripting: enabled) {
+        .hero-words {
+            --above: calc(var(--gutter) - 0.12em);
+        }
+    }
+
     /* A phone held sideways: the town sinks behind the river until the sky has room for the words. */
     @media (orientation: landscape) and (max-height: 30rem) {
         .hero-stage :is(.land, .river) {
@@ -243,29 +261,16 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             background: none;
         }
     }
-
-    /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
-       flashes first and nothing moves when their font arrives. If the script fails, they come back by themselves. */
-    @media (scripting: enabled) {
-        :global(html:not([data-sky])) .statement {
-            animation: wait-for-sky 3s step-end;
-        }
-    }
-
-    @keyframes wait-for-sky {
-        from {
-            visibility: hidden;
-        }
-    }
 </style>
 
 <script>
     import { awayFromTown, hidesSky } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createGround, placeIn, placeOf, type Ground } from '../lib/grounds';
-    import { letBreak } from '../lib/loose';
+    import { wordAt } from '../lib/letters';
+    import { letBreak, letCrack, letMend, poke } from '../lib/loose';
     import { boxOf, isInside } from '../lib/places';
-    import { waitFor } from '../lib/opening';
+    import { waitFor, whenCalm } from '../lib/opening';
     import { sunlight } from '../lib/sun';
     import { landColor } from '../lib/tint';
     import { createLand, createShine, type Land } from '../lib/town';
@@ -283,6 +288,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     };
 
     const SHINES_PER_SECOND = 12;
+
+    /**
+     * The town wakes up once the page is calm. In so many seconds the evening reaches the lamps, which go on one by one, and
+     * the light reaches the river. No lamp goes on before `lampsFrom` of the evening is there.
+     */
+    const WAKES = { lamps: 2.6, lampsFrom: 0.37, river: 0.9 };
 
     /** Seconds in which nobody does anything until the boat comes, how fast it goes and how often it rocks, in cells and seconds. */
     const BOAT = { waits: 25, speed: 14, rocks: 1.1, funnel: { x: 0.6 } };
@@ -396,7 +407,7 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                     const hasHouses = isTown || image.hasAttribute('data-field');
                     const grown = land && hasHouses ? await answerIn(image, land, isTown) : undefined;
 
-                    return { isAbove: stage.contains(image), show: land?.show, shade: grown?.shade };
+                    return { isAbove: stage.contains(image), show: land?.show, wake: land?.wake, shade: grown?.shade };
                 }),
             );
 
@@ -438,6 +449,24 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 };
             };
 
+            const wakeUp = (share: number) => {
+                for (const { wake } of lands) wake?.(share);
+            };
+
+            // At night everybody is awake already.
+            if (!prefersReducedMotion() && !document.documentElement.hasAttribute('data-night')) {
+                const evening = { share: WAKES.lampsFrom };
+                wakeUp(evening.share);
+                whenCalm(() =>
+                    gsap.to(evening, {
+                        share: 1,
+                        duration: WAKES.lamps,
+                        ease: 'sine.in',
+                        onUpdate: () => wakeUp(evening.share),
+                    }),
+                );
+            }
+
             gsap.ticker.add(lightUp(true, () => !stage.style.visibility));
             gsap.ticker.add(lightUp(false, () => ground !== null && boxOf(ground).y < view.height));
         };
@@ -474,7 +503,10 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         const glitter = async () => {
             const shine = river && (await createShine(river));
             const still = prefersReducedMotion();
+            const path = { share: still ? 1 : 0 };
             let drawn = '';
+
+            if (!still) whenCalm(() => gsap.to(path, { share: 1, duration: WAKES.river, ease: 'none' }));
 
             gsap.ticker.add((time) => {
                 const { x, strength, dusk, behind, night, moon } = sunlight();
@@ -489,7 +521,9 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 shine?.({
                     x: byMoon ? moon.x : x,
                     // Between the two there is a moment without a light on the water.
-                    strength: byMoon ? (night - 0.5) * 1.5 : strength * (0.4 + evening * 0.45) * (1 - night * 2),
+                    strength:
+                        path.share *
+                        (byMoon ? (night - 0.5) * 1.5 : strength * (0.4 + evening * 0.45) * (1 - night * 2)),
                     colors: byMoon ? SHINES.night : evening > 0.35 ? SHINES.dusk : SHINES.day,
                     seconds,
                 });
@@ -499,9 +533,26 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         glitter().catch(() => {});
 
         if (!prefersReducedMotion()) {
-            for (const word of document.querySelectorAll('[data-breaks]')) {
-                word.addEventListener('pointerenter', letBreak);
+            for (const word of document.querySelectorAll<HTMLElement>('[data-breaks]')) {
+                word.addEventListener('pointerenter', ({ pointerType }) => {
+                    if (pointerType === 'mouse') letCrack();
+                });
+                word.addEventListener('pointerleave', ({ pointerType }) => {
+                    if (pointerType === 'mouse') letMend();
+                });
             }
+
+            answerTo('front', ({ x, y }, target) => {
+                const word = stage.contains(target.closest('[data-sky-words]'))
+                    ? wordAt(x / view.cell, y / view.cell)
+                    : undefined;
+
+                if (target.closest('[data-breaks]')) letBreak();
+                else if (word === undefined) return false;
+                else poke(word);
+
+                return true;
+            });
 
             const boat = stage.querySelector<HTMLElement>('[data-boat]');
 

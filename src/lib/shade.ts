@@ -5,26 +5,28 @@ import { view } from './view';
 /** From here on to one side the light no longer counts as coming from straight above. */
 const ASIDE = 0.12;
 
-/** Turns the shade of solid letters away from the sun or the moon, in whole pixels. */
-export function shadeLetters() {
-    // On the root they would restyle everything on the page.
-    const letters = [...document.querySelectorAll<HTMLElement>('.shaded, [data-copy-email]')];
-    let shown = '';
+/** Seconds that the light has to stay on a side until the shade turns. A pointer that quickly comes and goes does not shake it. */
+const STAYS = 0.4;
 
-    gsap.ticker.add(() => {
-        const { x, y } = lightFrom({ x: view.width / 2, y: view.height / 2 });
+/** Turns the shade of the address on the hill away from the sun or the moon. Text that is there to be read keeps its own. */
+export function shadeAddress() {
+    const address = document.querySelector<HTMLElement>('[data-copy-email]');
+
+    if (!address) return;
+
+    // The stylesheet begins with this side.
+    let shown = -1;
+    let next = { across: shown, since: 0 };
+
+    gsap.ticker.add((time) => {
+        const { x } = lightFrom({ x: view.width / 2, y: view.height / 2 });
         const across = Math.abs(x) < ASIDE ? 0 : -Math.sign(x);
-        // Straight from the side there is still the light of the sky above.
-        const down = y > ASIDE ? -1 : 1;
-        const key = `${across} ${down}`;
 
-        if (key === shown) return;
+        if (across !== next.across) next = { across, since: time };
 
-        shown = key;
+        if (across === shown || time - next.since < STAYS) return;
 
-        for (const { style } of letters) {
-            style.setProperty('--shade-x', String(across));
-            style.setProperty('--shade-y', String(down));
-        }
+        shown = across;
+        address.style.setProperty('--shade-x', String(across));
     });
 }

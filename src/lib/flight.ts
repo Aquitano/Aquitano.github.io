@@ -53,6 +53,9 @@ function readingAt(time: number): Reading {
     return { time, altitude: mix(from.altitude, to.altitude, share) };
 }
 
+/** How high it was at a UTC wall clock on the day of the flight, in kilometres. */
+export const heightAt = (clock: string) => readingAt(atClock(clock)).altitude / 1000;
+
 type Waypoint = { y: number; time: number };
 
 let waypoints: Waypoint[] = [];

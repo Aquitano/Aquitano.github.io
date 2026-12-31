@@ -1,3 +1,14 @@
+---
+interface Props {
+    /** How high in the air the page begins, in kilometres. */
+    km: number;
+}
+
+const { km } = Astro.props;
+---
+
+{/* The page opens with the picture that src/lib/firstSky.ts paints here, until the other one is drawn. */}
+<canvas data-first-sky data-km={km} aria-hidden="true"></canvas>
 <canvas data-sky aria-hidden="true"></canvas>
 
 <style>
@@ -14,6 +25,10 @@
            leaves it out mirrored top to bottom, where nothing covers the hole. */
         transform: rotate(0.0001deg);
     }
+
+    :global(html[data-sky]) [data-first-sky] {
+        display: none;
+    }
 </style>
 
 <script>
@@ -27,12 +42,13 @@
 
 <script>
     import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
-    import { fogTop, hidesSky } from '../lib/cloud';
+    import { SECONDS, riseAt } from '../lib/air';
+    import { awayFromTown, fogTop, hidesSky } from '../lib/cloud';
     import { currentReading, flight, measureFlight } from '../lib/flight';
     import { isWide } from '../lib/layout';
     import { jumpUnderWay, stopGlide } from '../lib/lenis';
     import { spellOut } from '../lib/letters';
-    import { fallenBy } from '../lib/loose';
+    import { displacedBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { drawWords, thicken, type Word } from '../lib/skyWords';
@@ -59,6 +75,15 @@
      */
     const UNSEEN = 0.01;
 
+    /**
+     * Seconds that the sky takes to come along when the page scrolls. Its clouds form and pass by with the height, and after a
+     * quick way down and up again they are still where they were. The words come apart and close up sooner.
+     */
+    const TRAILS = { climb: 0.9, words: 0.22 };
+
+    /** So many screens in one frame are a jump, like that of the Back button. The words are there as soon as the page is. */
+    const JUMP = 0.4;
+
     /** Seconds without scrolling until the page counts as resting. */
     const RESTS_AFTER = 0.3;
 
@@ -71,6 +96,9 @@
     /** How far above the fog a word is when it begins to come apart and when it is gone, in screens. */
     const DROWNS = { from: 0.24, to: 0.02 };
 
+    /** How far away from the town, in screens, the fog may take what is that close to it already. */
+    const DROWNS_AFTER = 0.05;
+
     /**
      * Pixels from the top and from the end of a page within which that does not happen. There a heading can come to rest
      * right below the header.
@@ -79,6 +107,15 @@
 
     /** What the words are written in. It comes with the stylesheet. */
     const TYPE = '700 1em B612';
+
+    /** Runs it on its own, so that the page can draw between it and the next one. */
+    const inOwnTask = (run: () => void) =>
+        new Promise<void>((done) => {
+            setTimeout(() => {
+                run();
+                done();
+            });
+        });
 
     const root = document.documentElement;
 
@@ -198,12 +235,13 @@
             for (const heading of those) heading.words = drawWords(heading.el, cell);
         };
 
-        /** `laidOut` are the headings whose words have their places already. */
-        const write = (laidOut: Heading[] = []) => {
+        const wordsNow = () => headings.flatMap((heading) => heading.words);
+
+        const write = () => {
             if (lost.signal.aborted) return;
 
-            layOut(headings.filter((heading) => !laidOut.includes(heading)));
-            const words = headings.flatMap((heading) => heading.words);
+            layOut(headings);
+            const words = wordsNow();
 
             for (const word of words) thicken(word);
 
@@ -212,12 +250,30 @@
             shown = '';
         };
 
-        /** Each word at its place, with the letters of the last one of the tagline wherever they have fallen. */
+        /** The same without a long pause for the page, after `laidOut`, whose words have their places already. */
+        const writeInSteps = async (laidOut: Heading[]) => {
+            await inOwnTask(() => layOut(headings.filter((heading) => !laidOut.includes(heading))));
+            const words = wordsNow();
+
+            await Promise.all(words.map((word) => inOwnTask(() => thicken(word))));
+
+            // Another size or another name has written all of them again.
+            if (lost.signal.aborted || wordsNow().some((word, i) => word !== words[i])) return;
+
+            sky.take(words);
+            shown = '';
+        };
+
+        /** The words of the first screen, which can come loose. */
+        const sentence = () => headings.filter(({ el }) => hero?.contains(el)).flatMap(({ words }) => words);
+
+        /** Each word at its place, or wherever it has fallen. */
         const spell = ({ el, words }: Heading, scatterOf: (word: Word) => number): Spelling[] => {
             const { x, y } = boxOf(el);
+            const all = sentence();
 
             return words.map((word) => {
-                const fallen = word.loose ? fallenBy(word.loose.letter) : { x: 0, y: 0, turn: 0 };
+                const fallen = displacedBy(all.includes(word) ? all.length - 1 - all.indexOf(word) : Infinity);
 
                 const left = leftFor(el, word.y);
                 const taken = scatterOf(word);
@@ -233,6 +289,32 @@
             });
         };
 
+        /** Where the sky has come to: its height in kilometres, and how many screens away from the town. */
+        const trail = { km: NaN, away: 0 };
+
+        let lastAway = 0;
+
+        const trailBehind = (delta: number) => {
+            const km = currentReading().altitude / 1000;
+            const away = awayFromTown();
+
+            const follow = (value: number, goal: number, within: number) => {
+                const rest = (value - goal) * Math.exp(-delta / within);
+
+                return Math.abs(rest) < 0.001 ? goal : goal + rest;
+            };
+
+            // Nobody has seen it on the way.
+            const isThere = still || isHidden || Number.isNaN(trail.km);
+            const jumps = Math.abs(away - lastAway) > JUMP;
+            lastAway = away;
+            trail.km = isThere ? km : follow(trail.km, km, TRAILS.climb);
+            trail.away = isThere || jumps ? away : follow(trail.away, away, TRAILS.words);
+
+            // In steps of about a cell on the way, or the last of it would have the sky drawn in every frame for seconds.
+            return trail.km === km ? km : Math.round(trail.km * 100) / 100;
+        };
+
         /** The words that the clouds spell right now, and how far the wind has taken each of them apart. */
         const spelled = (): Spelling[][] =>
             headings.flatMap((heading) => {
@@ -243,7 +325,8 @@
                 if (!still && hero?.contains(heading.el)) {
                     // The fog takes the words back, line by line from below.
                     const drowned = ({ y, height }: Word) =>
-                        view.y ? shareOf(DROWNS, (fogTop() - top - (y + height) * cell) / view.height) : 0;
+                        clamp01(trail.away / DROWNS_AFTER) *
+                        shareOf(DROWNS, (fogTop(trail.away) - top - (y + height) * cell) / view.height);
 
                     const spellings = spell(heading, drowned);
 
@@ -281,13 +364,12 @@
                 return;
             }
 
-            const { altitude } = currentReading();
-            const km = altitude / 1000;
-            const spellings = spelled();
-            spellOut(spellings.flat());
             // The light has changed for as long as nobody could see it.
             const delta = isHidden ? seconds - lastSeconds : Math.min(0.1, seconds - lastSeconds);
             lastSeconds = seconds;
+            const km = trailBehind(delta);
+            const spellings = spelled();
+            spellOut(spellings.flat());
             isHidden = false;
 
             const words = spellings.flat().map((spelling) => {
@@ -311,9 +393,9 @@
             const { x, y, radius, shown: seen, strength, behind, reddened, dusk, night, moon } = sunlight();
 
             const places = {
-                seconds: still ? 20 : 20 + Math.floor(seconds * perSecond) / perSecond,
+                seconds: SECONDS + (still ? 0 : Math.floor(seconds * perSecond) / perSecond),
                 km,
-                rise: Math.min(km, 3) * 90 + Math.max(0, km - 3) * 48,
+                rise: riseAt(km),
                 horizon: horizonAt(km),
                 // Case studies have small text all the way across it.
                 earth: hero ? 1 : 0.45,
@@ -362,16 +444,7 @@
         paint(0);
         root.dataset.sky = 'on';
 
-        if (!isTooEarly && !showsWords) {
-            const thickened = new Promise<void>((done) => {
-                setTimeout(() => {
-                    write(first);
-                    done();
-                });
-            });
-
-            waitFor(thickened);
-        }
+        if (!isTooEarly && !showsWords) waitFor(writeInSteps(first));
 
         window.addEventListener(
             'resize',

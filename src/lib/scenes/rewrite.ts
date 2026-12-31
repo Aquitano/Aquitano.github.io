@@ -5,10 +5,13 @@ const LINES = { files: 10, before: 31, after: 186 };
 
 const FILE = { x: 11, across: 14, line: 3, width: 11 };
 
-const GROUND = 101;
+const GROUND = 100;
+
+/** Taller than the others, for what the ticks below the files say. */
+const SIZE = { columns: STAGE.columns, rows: 118 };
 
 /** Seconds that one file takes, and until the next one begins when all of them change. */
-const REWRITES = { file: 0.55, next: 0.05 };
+const REWRITES = { file: 0.8, next: 0.22 };
 
 const COBOL = ['#58b09a', '#7fd0b0', '#58b09a'];
 
@@ -38,12 +41,19 @@ export const createRewrite = (calm: boolean): Scene => {
     /** How far a file is from its old language to its new one. */
     const changedBy = ({ changed }: File, now: number) => (calm ? 1 : clamp01((now - changed) / REWRITES.file));
 
-    const change = (file: File, isJava: boolean, now: number) => {
-        if (file.isJava !== isJava) Object.assign(file, { isJava, changed: now });
+    /** How much of a file can be seen in Java, from 0 to 1. */
+    const javaIn = (file: File, now: number) => (file.isJava ? changedBy(file, now) : 1 - changedBy(file, now));
+
+    /** A file that is still at it turns around where it is, and one that waits for its turn need not wait any longer. */
+    const change = (file: File, isJava: boolean, now: number, wait = 0) => {
+        const share = changedBy(file, now);
+
+        if (file.isJava === isJava) file.changed = Math.min(file.changed, now + wait);
+        else Object.assign(file, { isJava, changed: now + (share === 1 ? wait : (share - 1) * REWRITES.file) });
     };
 
     const changeAll = (isJava: boolean, now: number) => {
-        for (const [index, file] of files.entries()) change(file, isJava, now + index * REWRITES.next);
+        for (const [index, file] of files.entries()) change(file, isJava, now, index * REWRITES.next);
     };
 
     const countJava = () => files.filter(({ isJava }) => isJava).length;
@@ -56,7 +66,7 @@ export const createRewrite = (calm: boolean): Scene => {
         const left = FILE.x + index * FILE.across;
         const count = leftOf(index);
         const share = changedBy(file, now);
-        const java = file.isJava ? share : 1 - share;
+        const java = javaIn(file, now);
 
         for (let line = count; line < LINES.before; line++) {
             fill(left, GROUND - FILE.line * (line + 1), 5 + chanceOf(index * 9 + line) * 6, 2, 'rgb(3 4 15 / 0.22)');
@@ -92,7 +102,7 @@ export const createRewrite = (calm: boolean): Scene => {
     };
 
     return {
-        size: STAGE,
+        size: SIZE,
         choose: (way, now) => changeAll(way === 'after', now),
         way: () => {
             if (files.every((file) => file.isJava)) return 'after';
@@ -104,7 +114,7 @@ export const createRewrite = (calm: boolean): Scene => {
 
             if (!file) return;
 
-            strokes = !file.isJava;
+            strokes = javaIn(file, now) < 0.5;
             change(file, strokes, now);
         },
         sweep: (now, at) => {
@@ -122,7 +132,15 @@ export const createRewrite = (calm: boolean): Scene => {
         },
         stands: countJava,
         isBusy: (now) => files.some((file) => changedBy(file, now) < 1),
-        tells: () => [inJava()],
+        tells: (now) => {
+            const written = files.map((file) => javaIn(file, now));
+
+            if (written.every((java) => java === 1)) return ['Java: 40% less code'];
+
+            if (written.every((java) => java === 0)) return ['COBOL: about 31,000 lines'];
+
+            return [`${written.filter((java) => java === 1).length} of ${files.length} files in Java`];
+        },
         says: inJava,
         draw: (fill, now) => {
             fill(FILE.x - 2, GROUND, LINES.files * FILE.across, 1, COLORS.soft);

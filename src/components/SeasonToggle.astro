@@ -8,7 +8,7 @@ const floats = Astro.url.pathname === '/';
     type="button"
     aria-pressed="false"
     class:list={[
-        'season-toggle pixel corner-pill flex cursor-pointer items-center gap-2 bg-deep p-3 pointer-fine:px-3 pointer-fine:py-1.5',
+        'season-toggle pixel corner-pill flex cursor-pointer items-center gap-2 px-3',
         floats
             ? 'fixed bottom-3 z-40 portrait:left-(--inset) landscape:right-(--inset)'
             : 'absolute top-(--header) right-(--gutter) z-20',
@@ -19,6 +19,11 @@ const floats = Astro.url.pathname === '/';
 </button>
 
 <style>
+    /* Inside, because a white ring around it would be lost on the cloud. */
+    .season-toggle:focus-visible {
+        outline-offset: calc(-2 * var(--size));
+    }
+
     .season-toggle {
         --inset: 0.75rem;
     }
@@ -26,13 +31,13 @@ const floats = Astro.url.pathname === '/';
     /* Beside the shortcuts button, which touch screens only get while the shortcuts are off. */
     @media (width >= 48rem) and (pointer: fine) {
         .season-toggle {
-            --inset: 5rem;
+            --inset: calc(1.25rem + var(--pill));
         }
     }
 
     @media (width >= 48rem) {
         :global(body:has([data-kbd-hint][data-off])) .season-toggle {
-            --inset: 5rem;
+            --inset: calc(1.25rem + var(--pill));
         }
     }
 

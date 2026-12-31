@@ -1,6 +1,7 @@
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
 import { gsap, prefersReducedMotion } from './gsap';
+import { boxOf } from './places';
 import { stopAt, stopsOnPage } from './stops';
 import { readView, view } from './view';
 
@@ -119,7 +120,7 @@ function followAnchor(e: MouseEvent) {
 
     if (link.hash !== location.hash) history.pushState(null, '', link.hash);
 
-    scrollToTarget(target);
+    scrollToTarget(target, { seconds: Number(link.dataset.seconds) || undefined });
     focusOn(target);
 }
 
@@ -179,17 +180,20 @@ export function targetScrollY() {
 function glideTo(
     instance: Lenis,
     top: number,
-    { immediate = false, place }: { immediate?: boolean; place?: HTMLElement } = {},
+    { immediate = false, place, seconds }: { immediate?: boolean; place?: HTMLElement; seconds?: number } = {},
 ) {
     const userData = {};
     const destination = clamp(0, instance.limit, top);
-    const duration = jumpSeconds(Math.abs(destination - window.scrollY));
+    const duration = seconds ?? jumpSeconds(Math.abs(destination - window.scrollY));
     jumps.set(userData, { top: destination, place });
     instance.scrollTo(destination, { immediate, duration, easing: jumpEase, userData });
 }
 
 /** Without Lenis, as under reduced motion, the browser goes there at once. */
-export function scrollToTarget(place: HTMLElement, { immediate = false } = {}) {
+export function scrollToTarget(
+    place: HTMLElement,
+    { immediate = false, seconds }: { immediate?: boolean; seconds?: number } = {},
+) {
     if (!lenis) {
         place.scrollIntoView({ behavior: immediate ? 'instant' : 'auto' });
 
@@ -197,23 +201,71 @@ export function scrollToTarget(place: HTMLElement, { immediate = false } = {}) {
     }
 
     const margin = parseFloat(getComputedStyle(place).scrollMarginTop) || 0;
-    glideTo(lenis, place.getBoundingClientRect().top + window.scrollY - margin, { immediate, place });
+    glideTo(lenis, place.getBoundingClientRect().top + window.scrollY - margin, { immediate, place, seconds });
 }
 
 /**
  * Scrolls just as far as it takes until all of something can be seen, with its scroll margins around it. Where there is
- * no room for all of it, its beginning counts. While it still grows, `last` is the part that already has its full size.
+ * no room for all of it, its beginning counts.
  */
-export function bringIntoView(element: HTMLElement, last = element) {
+export function bringIntoView(element: HTMLElement) {
     const above = element.getBoundingClientRect().top - (parseFloat(getComputedStyle(element).scrollMarginTop) || 0);
-    const margin = parseFloat(getComputedStyle(last).scrollMarginBottom) || 0;
-    const below = last.getBoundingClientRect().bottom + margin - window.innerHeight;
+    const margin = parseFloat(getComputedStyle(element).scrollMarginBottom) || 0;
+    const below = element.getBoundingClientRect().bottom + margin - window.innerHeight;
     const by = above < 0 ? above : Math.max(0, Math.min(above, below));
 
     if (!by) return;
 
     if (lenis) glideTo(lenis, window.scrollY + by);
     else window.scrollBy({ top: by, behavior: 'instant' });
+}
+
+/** Seconds without scrolling until the page has come to rest, and how far before a place and past it that counts, in screens. */
+const RESTS = { after: 0.12, before: 0.16, past: 0.4 };
+
+/** Milliseconds after the last turn of the wheel in which the page may still come to rest from it. */
+const ROLLS_OUT = 2500;
+
+/**
+ * Whoever scrolls down to about a place with the wheel comes to rest right there, once each time that they come from above.
+ * After that nothing holds them, and neither does it hold whoever gets there in another way.
+ */
+export function restAt(place: HTMLElement) {
+    if (prefersReducedMotion() || !window.matchMedia('(pointer: fine)').matches) return;
+
+    let comesFromAbove = false;
+    let stands = 0;
+    let last = NaN;
+    let turnedAt = -Infinity;
+
+    window.addEventListener(
+        'wheel',
+        ({ deltaY, ctrlKey }) => {
+            // Sideways it does not scroll the page, and together with Ctrl it zooms.
+            if (deltaY && !ctrlKey) turnedAt = performance.now();
+        },
+        { passive: true },
+    );
+
+    for (const type of ['pointerdown', 'keydown', 'popstate', 'hashchange'])
+        window.addEventListener(type, () => (turnedAt = -Infinity), { capture: true });
+
+    gsap.ticker.add((_, delta) => {
+        const top = boxOf(place).y - (parseFloat(getComputedStyle(place).scrollMarginTop) || 0);
+        stands = view.y === last ? stands + delta / 1000 : 0;
+        last = view.y;
+
+        if (top > view.height * 0.5) comesFromAbove = true;
+        else if (jumpUnderWay() || top < -view.height * RESTS.past) comesFromAbove = false;
+
+        const isRolling = performance.now() - turnedAt < ROLLS_OUT;
+
+        if (!comesFromAbove || !isRolling || stands < RESTS.after || top > view.height * RESTS.before) return;
+
+        comesFromAbove = false;
+
+        if (Math.abs(top) > 2) scrollToTarget(place);
+    });
 }
 
 export const pauseScroll = () => lenis?.stop();

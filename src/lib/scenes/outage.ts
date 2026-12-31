@@ -1,15 +1,4 @@
-import {
-    COLORS,
-    STAGE,
-    chanceOf,
-    clamp01,
-    interpolate,
-    smooth,
-    type Fill,
-    type Point,
-    type Scene,
-    type Way,
-} from './scene';
+import { COLORS, STAGE, chanceOf, interpolate, smooth, type Fill, type Point, type Scene, type Way } from './scene';
 
 /** One block for each hundredth of the events that arrive while the systems behind the pipeline are down. */
 const EVENTS = 100;
@@ -20,7 +9,7 @@ const SLOTS = { across: 3, count: 51 };
 const KEPT: Record<Way, number> = { before: 51, after: 77 };
 
 /** Seconds that the parts of a test take, one after the other, and the way of a single block. */
-const TEST = { clears: 0.3, arrives: 1.9, mends: 0.3, delivers: 0.8, flies: 0.3 };
+const TEST = { clears: 0.6, arrives: 4, mends: 0.8, delivers: 1.6, flies: 0.35 };
 
 const MENDS_AT = TEST.clears + TEST.arrives + TEST.flies;
 
@@ -50,6 +39,12 @@ const placeOf = (event: number): Point => ({
 const slotOf = (event: number) => event % SLOTS.count;
 
 const arrivesAt = (event: number) => TEST.clears + (event / EVENTS) * TEST.arrives;
+
+/** When the buffer has no room left for an event of its own. */
+const FULL_AT = arrivesAt(SLOTS.count);
+
+/** It empties from below, and the two events of a summary leave together. */
+const leavesAt = (event: number) => DELIVERS_AT + (slotOf(event) / SLOTS.count) * TEST.delivers;
 
 const drawConnection = (fill: Fill, age: number) => {
     const isDown = age > TEST.clears * 0.5 && age < MENDS_AT;
@@ -95,9 +90,9 @@ export const createOutage = (calm: boolean): Scene => {
             fill(x, y, 7, 7, 'rgb(3 4 15 / 0.3)');
 
             const isLost = event >= KEPT[way];
-            const share = (age - DELIVERS_AT - (event / KEPT[way]) * TEST.delivers) / TEST.flies;
+            const share = (age - leavesAt(event)) / TEST.flies;
 
-            if (isLost && age > MENDS_AT) fill(x + 2, y + 2, 3, 3, COLORS.lost);
+            if (isLost && age > arrivesAt(event) + TEST.flies) fill(x + 2, y + 2, 3, 3, COLORS.lost);
             else if (!isLost && share >= 1) fill(x, y, 7, 7, x + y > 160 ? COLORS.ink : '#e6eefe');
         }
     };
@@ -127,7 +122,7 @@ export const createOutage = (calm: boolean): Scene => {
         }
 
         const isSummary = event >= SLOTS.count;
-        const leaves = (age - DELIVERS_AT - (event / KEPT[way]) * TEST.delivers) / TEST.flies;
+        const leaves = (age - leavesAt(event)) / TEST.flies;
 
         if (leaves >= 1) return;
 
@@ -144,9 +139,9 @@ export const createOutage = (calm: boolean): Scene => {
         const x = interpolate(top.x, slot.x, Math.min(1, comes));
 
         if (comes >= 1 && isSummary) {
-            const flash = comes < 1.6;
-            fill(slot.x, slot.y, 4, 4, flash ? COLORS.ink : COLORS.sign);
-            fill(slot.x + 1, slot.y + 1, 2, 2, flash ? COLORS.sign : '#ffffff');
+            // For a moment it is as large as the two were, and then it takes the room of one.
+            const grows = comes < 1.8 ? 1 : 0;
+            fill(slot.x - grows, slot.y - grows, 4 + grows * 2, 4 + grows * 2, COLORS.sign);
         } else {
             fill(x, interpolate(top.y, slot.y, fallen), 4, 4, COLORS.ink);
         }
@@ -167,9 +162,30 @@ export const createOutage = (calm: boolean): Scene => {
         },
         isBusy: (now) => ageAt(now) < OVER_AT,
         tells: (now) => {
-            const delivered = clamp01((ageAt(now) - DELIVERS_AT - TEST.flies) / TEST.delivers);
+            const age = ageAt(now);
 
-            return [`${Math.floor(delivered * KEPT[way])}% of events kept`];
+            if (age >= OVER_AT) {
+                return [
+                    way === 'after'
+                        ? `Merged: ${KEPT.after - KEPT.before} more events fit`
+                        : 'What did not fit is gone',
+                    `${KEPT[way]}% kept, ${EVENTS - KEPT[way]}% lost`,
+                ];
+            }
+
+            if (age >= MENDS_AT) {
+                const arrived = Array.from({ length: KEPT[way] }, (_, event) => leavesAt(event) + TEST.flies);
+
+                return ['The connection is back', `${arrived.filter((at) => at <= age).length}% arrived`];
+            }
+
+            const goes = 'Downstream systems';
+
+            if (age < FULL_AT) return ['The connection is down', goes];
+
+            if (way === 'before') return ['Full: events are lost', goes];
+
+            return [age < arrivesAt(KEPT.after) ? 'Full: summaries are merged' : 'Full again: the rest is lost', goes];
         },
         says: () => `${KEPT[way]}% of events kept ${way === 'after' ? 'with' : 'without'} compaction.`,
         draw: (fill, now) => {

@@ -1,13 +1,10 @@
 import { gsap } from './gsap';
-import { pixelsOf, toRgb, type Rgb } from './pixels';
+import { OPENS_IN, whenCalm } from './opening';
+import { pixelsOf } from './pixels';
 import { boxOf } from './places';
 import { tinted, TINTS, type Tint } from './tint';
+import { findWindows, lampsOf, type Window } from './windows';
 import type { Point } from './world';
-
-/** The colour of every window pane in src/assets/land/land-town.png. */
-const PANE: Rgb = [51, 70, 124];
-
-const LIT = ['#fff0ae', '#ffd76a', '#ffb84d'].map(toRgb);
 
 type Sheet = { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D };
 
@@ -65,8 +62,8 @@ const repaint = ({ ctx }: Sheet, pixels: ImageData, tint: Tint) => {
     ctx.putImageData(copy, 0, 0);
 };
 
-/** `from` is how dark it gets before its light goes on, and `isLit` what somebody has made of it since then. */
-type Pane = { cells: Point[]; from: number; wall: number; isLit?: boolean };
+/** `isLit` is what somebody has made of a window, and `shines` what has been painted. */
+type Pane = Window & { isLit?: boolean; shines?: boolean };
 
 /** How far apart the windows of one house are at most, in pixels of the drawing. */
 const NEXT_WINDOW = { x: 7, y: 8 };
@@ -77,41 +74,13 @@ const KNOCKS = 9;
 /** The bell wakes everybody that it reaches, and it gets this many pixels further in a second. */
 const RINGS = 210;
 
-/** The windows of the town, each a patch of pane-coloured pixels that touch, and the colour of the wall that it is in. */
-const findPanes = ({ data, width, height }: ImageData): Pane[] => {
-    const left = new Set<number>();
-    const [red, green, blue] = PANE;
-
-    for (let i = 0; i < width * height; i++) {
-        if (data[i * 4] === red && data[i * 4 + 1] === green && data[i * 4 + 2] === blue) left.add(i);
-    }
-
-    const panes: Pane[] = [];
-
-    for (const start of left) {
-        const open = [start];
-        const cells: Pane['cells'] = [];
-        left.delete(start);
-
-        while (open.length) {
-            const i = open.pop() ?? 0;
-            cells.push({ x: i % width, y: Math.floor(i / width) });
-
-            for (const next of [i - 1, i + 1, i - width, i + width]) {
-                if (left.delete(next)) open.push(next);
-            }
-        }
-
-        // One in eight stays dark. Nobody is home.
-        const from = Math.random() < 0.13 ? Infinity : 0.3 + Math.random() * 0.62;
-        panes.push({ cells, from, wall: new DataView(data.buffer).getUint32((start - 1) * 4) });
-    }
-
-    return panes;
-};
-
 const awayFrom = ({ x, y }: Point, { cells }: Pane) =>
     Math.min(...cells.map((own) => Math.hypot(own.x - x, own.y - y)));
+
+/** Seconds between two drawings that are painted for the night. */
+const NEXT_NIGHT = 0.15;
+
+let nightAfter = OPENS_IN;
 
 /** Paints a strip of landscape for the evening and the night. The returned function shows as much of both as it is told. */
 export async function createLand(image: HTMLImageElement) {
@@ -119,34 +88,55 @@ export async function createLand(image: HTMLImageElement) {
     const pixels = pixelsOf(image);
     const dusk = pixels && eveningOf(image, pixels);
     const night = sheetOver(image);
-    const windows = sheetOver(image);
+    const lamps = sheetOver(image);
 
-    if (!dusk || !night || !windows) return undefined;
+    if (!dusk || !night || !lamps) return undefined;
 
     night.canvas.style.opacity = '0';
-    repaint(night, pixels, TINTS.night);
-    const panes = findPanes(pixels);
-    let evening = 0;
-    let lit = '';
+    let hasNight = false;
 
-    const isOn = ({ from, isLit }: Pane) => isLit ?? evening > from;
+    /** What some seasons open with. It has its lamps painted on, so that it makes way before one of them goes out. */
+    let opening = image.parentElement?.querySelector('[data-opens-at-night]') ?? undefined;
+
+    // On any other day it would only come up at once when somebody switches a season on.
+    if (!document.documentElement.hasAttribute('data-night')) {
+        opening?.remove();
+        opening = undefined;
+    }
+
+    const paintNight = () => {
+        if (!hasNight) repaint(night, pixels, TINTS.night);
+
+        hasNight = true;
+        opening?.remove();
+        opening = undefined;
+    };
+
+    // The page opens without it, and this would keep the opening waiting.
+    const after = (nightAfter += NEXT_NIGHT);
+    whenCalm(() => gsap.delayedCall(after, paintNight));
+    const panes = findWindows(pixels).map((window): Pane => window);
+    let dark = 0;
+    let awake = 1;
+
+    const isOn = ({ from, isLit }: Pane) => isLit ?? dark * awake > from;
 
     const showLamps = () => {
-        const on = panes.filter(isOn);
-        const key = on.map(({ cells: [{ x, y }] }) => `${x},${y}`).join();
+        for (const pane of panes) {
+            const shines = isOn(pane);
 
-        if (key === lit) return;
+            if (shines === (pane.shines ?? false)) continue;
 
-        lit = key;
-        windows.ctx.clearRect(0, 0, windows.canvas.width, windows.canvas.height);
+            pane.shines = shines;
 
-        for (const { cells } of on) {
-            const top = Math.min(...cells.map(({ y }) => y));
+            for (const { x, y, color } of lampsOf(pane)) {
+                if (!shines) {
+                    lamps.ctx.clearRect(x, y, 1, 1);
+                    continue;
+                }
 
-            for (const { x, y } of cells) {
-                const [red, green, blue] = LIT[Math.min(LIT.length - 1, y - top)];
-                windows.ctx.fillStyle = `rgb(${red} ${green} ${blue})`;
-                windows.ctx.fillRect(x, y, 1, 1);
+                lamps.ctx.fillStyle = `rgb(${color.join(' ')})`;
+                lamps.ctx.fillRect(x, y, 1, 1);
             }
         }
     };
@@ -171,9 +161,17 @@ export async function createLand(image: HTMLImageElement) {
 
     return {
         show: (light: { dusk: number; night: number }) => {
+            // Where the sun rests low there is a trace of night all the time, which nobody sees.
+            if (light.night >= 0.005 && !(opening && light.night === 1)) paintNight();
+
             dusk.style.opacity = light.dusk.toFixed(3);
             night.canvas.style.opacity = light.night.toFixed(3);
-            evening = Math.max(light.dusk * 0.8, light.night * 1.1);
+            dark = Math.max(light.dusk * 0.8, light.night * 1.1);
+            showLamps();
+        },
+        /** How much of the evening has reached the houses, from 0 to 1. While it grows, one lamp goes on after another. */
+        wake: (share: number) => {
+            awake = share;
             showLamps();
         },
         /** Somebody knocks at a place in the drawing. The lamps of that house go on, or out, and stay like that. */
@@ -182,6 +180,7 @@ export async function createLand(image: HTMLImageElement) {
 
             if (!nearest || awayFrom(at, nearest) > KNOCKS) return false;
 
+            paintNight();
             const house = houseOf(nearest);
             const goesOn = !house.some(isOn);
 
@@ -196,6 +195,7 @@ export async function createLand(image: HTMLImageElement) {
          * two it is.
          */
         ring: (at: Point, goesOn = panes.filter(isOn).length < panes.length / 2) => {
+            paintNight();
             const sound = { reaches: 0 };
             const waiting = new Set(panes);
             const widest = Math.max(...panes.map((pane) => awayFrom(at, pane)));
@@ -211,7 +211,7 @@ export async function createLand(image: HTMLImageElement) {
 
                         waiting.delete(pane);
                         // Once they do what the hour would have made them do, they follow the sun again.
-                        pane.isLit = goesOn === evening > pane.from ? undefined : goesOn;
+                        pane.isLit = goesOn === dark * awake > pane.from ? undefined : goesOn;
                     }
 
                     showLamps();

@@ -17,13 +17,13 @@ const work = (await getCollection('work')).toSorted((a, b) => a.data.order - b.d
 const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${height}; --bank: url(${src})`;
 ---
 
-<Layout>
+<Layout utc="08:54">
     <Balloon />
     <main id="main-content" tabindex="-1">
         <Hero />
         {/* The page is written on a cloud, which the visitor goes up into and comes out of at its lower end. */}
         <div data-cloud data-answers="puff" class="cloud">
-            <div data-later class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
+            <div data-later data-heads class="bank heads" style={bank(bankFront)} aria-hidden="true"></div>
             <Jobs />
             <Agents />
             <Projects work={work} />

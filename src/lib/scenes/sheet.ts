@@ -1,20 +1,29 @@
-import { COLORS, chanceOf, clamp01, type Fill, type Point, type Scene } from './scene';
+import { COLORS, chanceOf, clamp01, interpolate, type Fill, type Point, type Scene } from './scene';
 
 /** A hundred columns by fifty rows make 5,000 edits. */
 const SHEET = { x: 15, y: 10, columns: 100, rows: 50 };
 
 /** Seconds until the check begins, and that it takes for the whole sheet. */
-const CHECK = { waits: 0.35, takes: 0.9 };
+const CHECK = { waits: 0.9, takes: 0.9 };
 
-/** How many wrong edits a press scatters, how far, and how many a stroke leaves on its way. */
-const THROWS = { count: 40, reach: 11, stroke: 3, near: 2.2 };
+/** How many wrong edits a press leaves, how many a stroke leaves on its way, and how far from it. */
+const THROWS = { least: 14, most: 30, stroke: 3, near: 2.2 };
 
 /** A smaller stage than the others have, so that a single edit is large enough to be seen. */
-const SIZE = { columns: 124, rows: 76 };
+const SIZE = { columns: 124, rows: 92 };
+
+/** One of the broken cells from close up, below the table. */
+const CLOSE_UP = { x: 1, y: 77, width: 122, height: 14 };
+
+/** What is in that cell, and what the check finds. */
+const BROKEN = { cell: '<b>Offer</b', finding: '<b>Offer</b needs a >' };
 
 type Edit = { column: number; row: number; isFlagged: boolean };
 
 const cellOf = (column: number, row: number) => row * SHEET.columns + column;
+
+const isInTable = ({ x, y }: Point) =>
+    x >= SHEET.x && y >= SHEET.y && x < SHEET.x + SHEET.columns && y < SHEET.y + SHEET.rows;
 
 const drawTable = (fill: Fill) => {
     const { x, y, columns, rows } = SHEET;
@@ -41,7 +50,13 @@ const drawTable = (fill: Fill) => {
         fill(x + column + 1, y - 3, Math.min(columns - column - 1, 7), 1, COLORS.soft);
 };
 
-/** A table that anybody can write nonsense into. One check of all 5,000 edits flags every wrong one. */
+const drawCloseUp = (fill: Fill, isFlagged: boolean) => {
+    const { x, y, width, height } = CLOSE_UP;
+    fill(x - 1, y - 1, width + 2, height + 2, isFlagged ? COLORS.sign : COLORS.lost);
+    fill(x, y, width, height, COLORS.dark);
+};
+
+/** A table whose cells anybody can break. One check of all 5,000 edits flags every broken one. */
 export const createSheet = (calm: boolean): Scene => {
     const wrong = new Map<number, Edit>();
     let began = Infinity;
@@ -58,10 +73,10 @@ export const createSheet = (calm: boolean): Scene => {
     const flagged = () => [...wrong.values()].filter(({ isFlagged }) => isFlagged);
 
     const write = (at: Point, now: number) => {
+        if (!isInTable(at)) return;
+
         const column = Math.floor(at.x - SHEET.x);
         const row = Math.floor(at.y - SHEET.y);
-
-        if (column < 0 || row < 0 || column >= SHEET.columns || row >= SHEET.rows) return;
 
         const cell = cellOf(column, row);
 
@@ -92,14 +107,25 @@ export const createSheet = (calm: boolean): Scene => {
         // Once everything is flagged, the next edits go into a clean table.
         if (began === Infinity) wrong.clear();
 
-        const inside = { x: SHEET.x + 14 + Math.random() * 72, y: SHEET.y + 12 + Math.random() * 26 };
-        scatter(at ?? inside, now, THROWS.count, at ? THROWS.near * 2 : THROWS.reach);
+        const count = Math.round(interpolate(THROWS.least, THROWS.most, Math.random()));
+
+        if (at && isInTable(at)) {
+            scatter(at, now, count, THROWS.near * 2);
+
+            return;
+        }
+
+        // Mistakes are all over a table and not in one place.
+        for (let i = 0; i < count; i++) {
+            const place = { x: Math.random() * SHEET.columns, y: Math.random() * SHEET.rows };
+            write({ x: SHEET.x + place.x, y: SHEET.y + place.y }, now);
+        }
     };
 
     const flags = () => {
         const { length } = flagged();
 
-        return length ? `${length} wrong ${length === 1 ? 'edit' : 'edits'} flagged` : '';
+        return length ? `${length} broken ${length === 1 ? 'cell' : 'cells'} caught in time` : '';
     };
 
     return {
@@ -111,7 +137,13 @@ export const createSheet = (calm: boolean): Scene => {
         tells: (now) => {
             const checked = Math.round(shareAt(now) * SHEET.columns * SHEET.rows);
 
-            return [isChecking(now) ? `${checked.toLocaleString('en')} edits checked` : flags()];
+            if (!wrong.size) return ['', ''];
+
+            const example = flagged().length ? BROKEN.finding : BROKEN.cell;
+
+            if (isChecking(now)) return [`${checked.toLocaleString('en')} edits checked`, example];
+
+            return [began < Infinity ? 'Broken HTML in 5,000 edits' : flags(), example];
         },
         says: () => `5,000 edits checked, ${flags()}.`,
         draw: (fill, now) => {
@@ -122,6 +154,8 @@ export const createSheet = (calm: boolean): Scene => {
             for (const { column, row } of flagged()) fill(SHEET.x + column - 1, SHEET.y + row - 1, 3, 3, COLORS.sign);
 
             for (const { column, row } of wrong.values()) fill(SHEET.x + column, SHEET.y + row, 1, 1, '#e0401c');
+
+            if (wrong.size) drawCloseUp(fill, flagged().length > 0);
 
             if (isChecking(now)) {
                 const line = Math.floor(shareAt(now) * SHEET.columns);

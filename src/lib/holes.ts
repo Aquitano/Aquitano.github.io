@@ -31,7 +31,10 @@ const headsAround = (): Head[] =>
         return { x: Math.cos(turn) * HEADS.away, y: Math.sin(turn) * HEADS.away, radius };
     });
 
-const SKY = ['#1747bd', '#1d54d2', '#3b78e8', '#6aa2f7'];
+const SKY = {
+    day: ['#1747bd', '#1d54d2', '#3b78e8', '#6aa2f7'],
+    night: ['#060a1f', '#0a1234', '#0d1b4c', '#0f2466'],
+};
 
 const RIM = { below: '#a9b7ea', deeper: '#cfd9f8', lit: '#ffffff' };
 
@@ -67,7 +70,7 @@ const drawBalloon = (ctx: CanvasRenderingContext2D, share: number) => {
 };
 
 /** The sky in a hole of this radius, and on its own the edge of the cloud, which is in front of everything in the hole. */
-const printHole = (heads: Head[], radius: number) => {
+const printHole = (heads: Head[], radius: number, colors: string[]) => {
     const { side } = MOST;
     const middle = (side - 1) / 2;
     const [sky, rim] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: side, height: side }));
@@ -87,21 +90,23 @@ const printHole = (heads: Head[], radius: number) => {
             if (inside <= 0) continue;
 
             const isAbove = from.y < radius * 0.25;
-            paintSky(x, y, dither(SKY, 0.45 + (from.y / side) * 0.9, x, y));
+            paintSky(x, y, dither(colors, 0.45 + (from.y / side) * 0.9, x, y));
 
             if (inside < 1.7) paintRim(x, y, isAbove ? RIM.below : RIM.lit);
             else if (inside < 3.2 && isAbove) paintRim(x, y, RIM.deeper);
         }
     }
 
-    return { radius, sky, rim };
+    return { radius, colors, sky, rim };
 };
 
 const draw = (hole: Hole, now: number) => {
     const { ctx, heads, openSince } = hole;
     const radius = Math.round(hole.radius);
 
-    if (hole.print?.radius !== radius) hole.print = printHole(heads, radius);
+    const colors = document.documentElement.hasAttribute('data-night') ? SKY.night : SKY.day;
+
+    if (hole.print?.radius !== radius || hole.print.colors !== colors) hole.print = printHole(heads, radius, colors);
 
     const { sky, rim } = hole.print;
     ctx.globalCompositeOperation = 'source-over';

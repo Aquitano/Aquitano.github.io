@@ -8,10 +8,16 @@ const entry = await getEntry('legal', 'privacy');
 if (!entry) throw new Error('public/privacy.md is missing');
 
 const { Content } = await render(entry);
+
+const UTC = '12:46';
 ---
 
-<Layout title={`Privacy | ${site.name}`} description="How thomasbreindl.me handles server logs, email and your data.">
-    <main id="main-content" tabindex="-1" data-utc="12:46" class="section-x relative z-10 pt-32 pb-16 md:pt-44">
+<Layout
+    title={`Privacy | ${site.name}`}
+    description="How thomasbreindl.me handles server logs, email and your data."
+    utc={UTC}
+>
+    <main id="main-content" tabindex="-1" data-utc={UTC} class="section-x relative z-10 pt-32 pb-16 md:pt-44">
         <article class="max-w-2xl space-y-6 text-lg leading-relaxed">
             <Content />
         </article>

@@ -10,11 +10,11 @@ import { pixelArtFor } from '../lib/pixelArt';
 
 interface Props {
     entry: CollectionEntry<'work'>;
-    index: number;
+    utc: string;
     next: CollectionEntry<'work'>;
 }
 
-const { entry, index, next } = Astro.props;
+const { entry, utc, next } = Astro.props;
 
 const project = entry.data;
 
@@ -41,8 +41,7 @@ const facts = [
 ---
 
 <div style={`--project: ${project.accent}`}>
-    {/* Around the height at which the home page passes the project, so the sky stays where it was. */}
-    <header data-detail-head data-utc={`11:${10 + index * 7}`} class="head relative">
+    <header data-detail-head data-utc={utc} class="head relative">
         <canvas data-detail-stage class="stage" aria-hidden="true"></canvas>
         <div class="section-x relative flex min-h-svh items-center py-24">
             <div class="max-w-xl lg:max-w-[min(34rem,42vw)] max-lg:landscape:max-w-[45vw]">
@@ -52,6 +51,7 @@ const facts = [
                         src={art.src}
                         width={art.width}
                         height={art.height}
+                        style={`--w: ${art.width}; --h: ${art.height}`}
                         alt=""
                         class="pixels art"
                     />
@@ -92,7 +92,7 @@ const facts = [
             />
             {(project.imageCaption || project.imageCredit) && (
                 <figcaption class="meta mt-4 flex flex-wrap justify-between gap-x-8 gap-y-2">
-                    <span>{project.imageCaption}</span>
+                    <span class="text-balance">{project.imageCaption}</span>
                     {project.imageCredit && (
                         <Link href={project.imageCredit.href} class="link touch-target">
                             {project.imageCredit.label}
@@ -157,16 +157,33 @@ const facts = [
         pointer-events: none;
     }
 
+    /* Where the canvas draws it and as large, so that this only has to take its place */
     .art {
-        width: auto;
-        max-width: 80%;
-        height: min(16rem, 34svh);
-        margin-bottom: 2.5rem;
-        object-fit: contain;
-        object-position: left;
+        /* One pixel of the canvas */
+        --step: var(--device);
+        --size: round(down, min(78vw / var(--w), 36svh / var(--h)), var(--step));
+        position: absolute;
+        top: 28svh;
+        left: 50%;
+        width: calc(var(--w) * var(--size));
+        max-width: none;
+        height: calc(var(--h) * var(--size));
+        translate: -50% -50%;
     }
 
-    /* Swaps the image for the canvas once that can draw it. On a phone the image keeps its place above the text. */
+    @media (min-resolution: 2dppx) {
+        .art {
+            --step: 0.5px;
+        }
+    }
+
+    @media (orientation: portrait) {
+        .art ~ h1 {
+            margin-top: calc(min(16rem, 34svh) + 2.5rem);
+        }
+    }
+
+    /* Swaps the image for the canvas once that can draw it */
     .head[data-staged] .stage {
         display: block;
     }
@@ -176,8 +193,10 @@ const facts = [
     }
 
     @media (orientation: landscape) {
-        .head[data-staged] .art {
-            position: absolute;
+        .art {
+            --size: round(down, min(40vw / var(--w), 70svh / var(--h)), var(--step));
+            top: 52svh;
+            left: 72%;
         }
     }
 

@@ -6,6 +6,7 @@
         "dev": "astro dev",
         "build": "astro build",
         "test": "bun test",
+        "test:ui": "bun tests/ui/run.ts",
         "check": "astro check && oxlint --deny-warnings && oxfmt --check && bun test",
         "preview": "astro preview",
         "lint": "oxlint",
@@ -33,6 +34,7 @@
         "oxfmt": "0.84.0",
         "oxlint": "1.99.0",
         "oxlint-tsgolint": "7.1.2000",
+        "playwright": "^1.66.1",
         "typescript": "^6.0.3"
     },
     "engines": {

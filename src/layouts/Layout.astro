@@ -2,9 +2,11 @@
 import b612 from '../assets/fonts/b612-core-400.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
+import { heightAt } from '../lib/flight';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import Sky from '../components/Sky.astro';
+import FirstSky from '../components/FirstSky.astro';
 import SeasonToggle from '../components/SeasonToggle.astro';
 
 interface Props {
@@ -12,6 +14,8 @@ interface Props {
     description?: string;
     image?: { src: string; alt: string };
     noindex?: boolean;
+    /** The first `data-utc` of the page */
+    utc: string;
 }
 
 const defaultKeywords = [
@@ -32,6 +36,7 @@ const {
     description = 'I build backend systems in Go, Java and Kotlin. At Cloudflare I added compaction to an analytics pipeline that handles 100 million events a second.',
     image,
     noindex = false,
+    utc,
 } = Astro.props;
 
 const baseURL = Astro.site ?? Astro.url;
@@ -46,7 +51,9 @@ const ogImageAlt = image?.alt ?? `${site.name}, ${site.role}`;
 
 const sitemapURL = new URL('/sitemap-index.xml', baseURL);
 
-const markdownPath = Astro.url.pathname === '/' ? '/index.md' : `${Astro.url.pathname.replace(/\/$/, '')}.md`;
+const isHome = Astro.url.pathname === '/';
+
+const markdownPath = isHome ? '/index.md' : `${Astro.url.pathname.replace(/\/$/, '')}.md`;
 
 const personID = new URL('/#person', baseURL).toString();
 
@@ -107,7 +114,10 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
         {/* The home page has no text in it. */}
-        {Astro.url.pathname !== '/' && <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />}
+        {!isHome && <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />}
+
+        {/* Otherwise the page shows for a moment without the sky or the town. A browser that does not know it goes ahead. */}
+        <link rel="expect" href={isHome ? '#top' : '#first-sky'} blocking="render" />
 
         <meta name="generator" content={Astro.generator} />
         <meta name="theme-color" content="#1946bb" />
@@ -142,7 +152,8 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <script is:inline type="application/ld+json" set:html={safeJsonLd}></script>
     </head>
 
-    <body class="min-h-svh antialiased">
+    {/* The first paint can come before the first screen has been read, and it already needs the right sky. */}
+    <body data-home={isHome ? '' : undefined} class="min-h-svh antialiased">
         {/* Both fonts are in the stylesheet, but a browser only reads them when it needs them, and then lays out the page
             without them first. */}
         <script is:inline>
@@ -152,7 +163,28 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             if (location.hash || performance.getEntriesByType('navigation')[0]?.type !== 'navigate')
                 document.documentElement.toggleAttribute('data-rest', true);
         </script>
-        <Sky />
+        {isHome && (
+            <script is:inline>
+                // Some seasons play at night, and then the page opens there. These are their days in src/lib/seasons.ts.
+                {
+                    const [month, day] = [new Date().getMonth() + 1, new Date().getDate()];
+                    const asked = new URLSearchParams(location.search).get('season');
+                    const isNewYear = (month === 12 && day === 31) || (month === 1 && day === 1);
+                    const season = asked ?? (isNewYear ? 'new-year' : month === 10 && day >= 24 ? 'halloween' : '');
+                    let off;
+
+                    try {
+                        off = !asked && localStorage.getItem('seasonal-effects-off') === season;
+                    } catch {}
+
+                    if (['new-year', 'halloween'].includes(season) && !off)
+                        document.documentElement.setAttribute('data-night', '');
+                }
+            </script>
+        )}
+        <Sky km={heightAt(utc)} />
+        {/* The home page has to know first where the sun rests, and has it further down. */}
+        {!isHome && <FirstSky />}
         <a
             href="#main-content"
             class="sr-only bg-fg font-bold text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:px-4 focus:py-2"
@@ -183,9 +215,9 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             initSmoothScroll();
         </script>
         <script>
-            import { shadeLetters } from '../lib/shade';
+            import { shadeAddress } from '../lib/shade';
 
-            shadeLetters();
+            shadeAddress();
         </script>
         <script>
             import { initAnalytics, trackLinkClicks, trackSectionViews } from '../lib/analytics';
