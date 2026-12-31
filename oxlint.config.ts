@@ -43,6 +43,12 @@ export default defineConfig({
         'anti-slop/require-readable-spacing': 'error',
         'anti-slop/require-safety-comment-for-type-assertion': 'error',
     },
+    overrides: [
+        // Somebody at a screen does one thing after the other.
+        { files: ['tests/**/*.ts'], rules: { 'eslint/no-await-in-loop': 'off' } },
+        // What the page is told to run has to bring all of its functions along.
+        { files: ['tests/ui/page.ts'], rules: { 'unicorn/consistent-function-scoping': 'off' } },
+    ],
     options: {
         typeAware: true,
     },
