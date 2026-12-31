@@ -37,8 +37,10 @@ const watch = () => {
             const start = began.get(animation);
 
             if (start === undefined) {
-                began.set(animation, now() - Number(animation.currentTime ?? 0));
+                // It has begun since the last frame. Until now it has gone by the time of the machine, which may be busy.
+                began.set(animation, now());
                 animation.pause();
+                animation.currentTime = 0;
                 continue;
             }
 
