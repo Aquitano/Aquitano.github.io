@@ -109,7 +109,11 @@ export const createSheet = (calm: boolean): Scene => {
 
         const count = Math.round(interpolate(THROWS.least, THROWS.most, Math.random()));
 
-        if (at && isInTable(at)) return scatter(at, now, count, THROWS.near * 2);
+        if (at && isInTable(at)) {
+            scatter(at, now, count, THROWS.near * 2);
+
+            return;
+        }
 
         // Mistakes are all over a table and not in one place.
         for (let i = 0; i < count; i++) {

@@ -65,11 +65,11 @@ const take = async ({ page }: Opened, step: Timed) => {
             { touches: TOUCHES, ...step },
         );
 
-        if (!place) return pass(page, step.waits);
-
-        for (let i = 0; i < step.times; i++) {
-            await page.mouse.click(place.x, place.y);
-            await pass(page, step.times > 1 ? 1400 : 0);
+        if (place) {
+            for (let i = 0; i < step.times; i++) {
+                await page.mouse.click(place.x, place.y);
+                await pass(page, step.times > 1 ? 1400 : 0);
+            }
         }
     }
 
