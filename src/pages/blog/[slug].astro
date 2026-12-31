@@ -62,6 +62,24 @@ const UTC = '12:40';
             </Cloud>
         </article>
     </main>
+    {/* Whoever comes to a section or back to the middle of a post sees the cloud before the script of the header is there. */}
+    <script is:inline>
+        {
+            const header = document.querySelector('[data-header]');
+            const cloud = document.querySelector('[data-cloud]');
+
+            const wear = () => {
+                if (document.documentElement.dataset.sky) return removeEventListener('scroll', wear);
+
+                const isInside = cloud.getBoundingClientRect().top < header.offsetHeight * 0.4;
+                header.toggleAttribute('data-on-cloud', isInside);
+                header.toggleAttribute('data-covered', isInside);
+            };
+
+            wear();
+            addEventListener('scroll', wear, { passive: true });
+        }
+    </script>
 </Layout>
 
 <style>

@@ -195,7 +195,7 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
 
     @media (pointer: coarse) {
         .menu {
-            --row: 2.75rem;
+            --row: clamp(2.5rem, var(--room) / 18, 2.75rem);
         }
     }
 

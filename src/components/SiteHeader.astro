@@ -89,7 +89,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         <a href="/#top" data-waits={onHome ? '' : undefined} class="name touch-target">
             {site.name}
         </a>
-        <nav aria-label="Main navigation" data-waits={onHome ? '' : undefined} class="group nav">
+        <nav
+            aria-label="Main navigation"
+            data-waits={onHome ? '' : undefined}
+            class:list={['group nav', { away: !onHome }]}
+        >
             {NAV.map(({ label, href, isWide, isInMenu }) => (
                 <a
                     href={href}
@@ -205,7 +209,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
     @media (width < 40rem) and (scripting: none) {
         .bar {
-            --takes: 340;
+            --takes: 352;
         }
     }
 
@@ -226,6 +230,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     @media (width >= 70rem) {
         .bar {
             --takes: 592;
+        }
+
+        /* As much as the menu's button takes up on the home page, so that the links have the same place on every page. */
+        .away {
+            margin-right: calc(50 * var(--size));
         }
 
         .profile {
