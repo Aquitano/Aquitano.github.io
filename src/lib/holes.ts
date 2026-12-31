@@ -70,11 +70,10 @@ const drawBalloon = (ctx: CanvasRenderingContext2D, share: number) => {
 };
 
 /** The sky in a hole of this radius, and on its own the edge of the cloud, which is in front of everything in the hole. */
-const printHole = (heads: Head[], radius: number) => {
+const printHole = (heads: Head[], radius: number, colors: string[]) => {
     const { side } = MOST;
     const middle = (side - 1) / 2;
     const [sky, rim] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: side, height: side }));
-    const colors = document.documentElement.hasAttribute('data-night') ? SKY.night : SKY.day;
     const [paintSky, paintRim] = [sky, rim].map((canvas) => paintOn(canvas.getContext('2d')));
     const around = heads.map(({ x, y, radius: own }) => ({ x: x * radius, y: y * radius, radius: own * radius }));
 
@@ -98,14 +97,16 @@ const printHole = (heads: Head[], radius: number) => {
         }
     }
 
-    return { radius, sky, rim };
+    return { radius, colors, sky, rim };
 };
 
 const draw = (hole: Hole, now: number) => {
     const { ctx, heads, openSince } = hole;
     const radius = Math.round(hole.radius);
 
-    if (hole.print?.radius !== radius) hole.print = printHole(heads, radius);
+    const colors = document.documentElement.hasAttribute('data-night') ? SKY.night : SKY.day;
+
+    if (hole.print?.radius !== radius || hole.print.colors !== colors) hole.print = printHole(heads, radius, colors);
 
     const { sky, rim } = hole.print;
     ctx.globalCompositeOperation = 'source-over';

@@ -824,6 +824,9 @@ const doneIcon = pixelPath([
         if (metaKey || ctrlKey || shiftKey || altKey || tethered.hasAttribute('data-loose')) return;
 
         const { cell } = view;
+        // A gust may still be bending it, and then the space that it takes up is not its size.
+        gsap.killTweensOf(balloon);
+        gsap.set(balloon, { clearProps: 'transform' });
         const { left, top, width, height } = balloon.getBoundingClientRect();
         // In whole cells, like everything else that flies here
         const inCells = gsap.utils.unitize(gsap.utils.snap(cell), 'px');

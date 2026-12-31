@@ -196,8 +196,8 @@ export const play = (sound: Sound, step = 0) => {
 
     // A browser without sound stays silent.
     awake().then(
-        // What has waited for too long would come together with the next one.
-        (audio) => performance.now() - now < LATEST && SOUNDS[sound](audio, step),
+        // What has waited for too long would come together with the next one, and by now somebody may have turned it off.
+        (audio) => !isOff && performance.now() - now < LATEST && SOUNDS[sound](audio, step),
         () => {},
     );
 };

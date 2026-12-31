@@ -211,7 +211,7 @@ export async function createLand(image: HTMLImageElement) {
 
                         waiting.delete(pane);
                         // Once they do what the hour would have made them do, they follow the sun again.
-                        pane.isLit = goesOn === dark > pane.from ? undefined : goesOn;
+                        pane.isLit = goesOn === dark * awake > pane.from ? undefined : goesOn;
                     }
 
                     showLamps();
