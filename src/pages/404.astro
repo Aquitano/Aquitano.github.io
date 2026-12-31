@@ -2,6 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import { site } from '../lib/data';
 
+const UTC = '12:52';
+
 const links = [
     { label: 'Home', href: '/' },
     { label: 'Work', href: '/#work' },
@@ -9,11 +11,16 @@ const links = [
 ];
 ---
 
-<Layout title={`Page Not Found | ${site.name}`} description="The page you were looking for does not exist." noindex>
+<Layout
+    title={`Page Not Found | ${site.name}`}
+    description="The page you were looking for does not exist."
+    noindex
+    utc={UTC}
+>
     <main
         id="main-content"
         tabindex="-1"
-        data-utc="12:52"
+        data-utc={UTC}
         class="section-x relative z-10 flex min-h-svh flex-col justify-center pt-20 pb-10"
     >
         <h1 aria-label="Page not found, error 404" class="w-fit">

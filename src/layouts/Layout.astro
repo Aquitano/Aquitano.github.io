@@ -3,9 +3,11 @@ import { SEO } from 'astro-seo';
 import b612 from '../assets/fonts/b612-core-400.woff2?url';
 import '../styles/global.css';
 import { site, socials } from '../lib/data';
+import { heightAt } from '../lib/flight';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import Sky from '../components/Sky.astro';
+import FirstSky from '../components/FirstSky.astro';
 import SeasonToggle from '../components/SeasonToggle.astro';
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
     description?: string;
     image?: { src: string; alt: string };
     noindex?: boolean;
+    /** The first `data-utc` of the page */
+    utc: string;
 }
 
 const defaultKeywords = [
@@ -33,6 +37,7 @@ const {
     description = 'I build backend systems in Go, Java and Kotlin. At Cloudflare I added compaction to an analytics pipeline that handles 100 million events a second.',
     image,
     noindex = false,
+    utc,
 } = Astro.props;
 
 const baseURL = Astro.site ?? Astro.url;
@@ -112,8 +117,8 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         {/* The home page has no text in it. */}
         {!isHome && <link rel="preload" href={b612} as="font" type="font/woff2" crossorigin />}
 
-        {/* Otherwise the sky shows for a moment without the town. A browser that does not know it goes ahead as before. */}
-        {isHome && <link rel="expect" href="#top" blocking="render" />}
+        {/* Otherwise the page shows for a moment without the sky or the town. A browser that does not know it goes ahead. */}
+        <link rel="expect" href={isHome ? '#top' : '#first-sky'} blocking="render" />
 
         <meta name="generator" content={Astro.generator} />
         <meta name="theme-color" content="#1946bb" />
@@ -200,7 +205,9 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
                 }
             </script>
         )}
-        <Sky />
+        <Sky km={heightAt(utc)} />
+        {/* The home page has to know first where the sun rests, and has it further down. */}
+        {!isHome && <FirstSky />}
         <a
             href="#main-content"
             class="sr-only bg-fg font-bold text-bg focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-100 focus:px-4 focus:py-2"

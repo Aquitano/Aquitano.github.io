@@ -643,6 +643,20 @@ html:not([data-sky]) body:not([data-home]) {
         line-height: 1;
     }
 
+    /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
+       flashes first and nothing moves when their font arrives. If the script fails, they come back by themselves. */
+    @media (scripting: enabled) {
+        html:not([data-sky]) [data-sky-words] {
+            animation: wait-for-sky 3s step-end;
+        }
+    }
+
+    @keyframes wait-for-sky {
+        from {
+            visibility: hidden;
+        }
+    }
+
     /* The sky writes these headings in clouds, at the place and size they have here. */
     html[data-sky='on'] [data-sky-words] {
         color: transparent;

@@ -6,6 +6,7 @@ import far from '../assets/land/land-far.png';
 import near from '../assets/land/land-near.png';
 import town from '../assets/land/land-town.png';
 import Evening from './Evening.astro';
+import FirstSky from './FirstSky.astro';
 import LandImage from './LandImage.astro';
 import Marked from './Marked.astro';
 import { breaks, cue, greeting, taglineHalves } from '../lib/data';
@@ -49,6 +50,8 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             {/* Where a season can put a line of its own */}
             <p data-hero-status class="hero-status"></p>
         </div>
+        {/* It has to know where the sun rests. */}
+        <FirstSky />
         <div aria-hidden="true">
             {LAYERS.map(({ image, evening, bottom, sinks, rises }) =>
                 rises ? (
@@ -139,42 +142,6 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         position: absolute;
         top: calc(100% + max(var(--sun) * 1.25, var(--below) / 2));
         left: 78vw;
-    }
-
-    /* The sun that the page opens with, until Sky.astro has drawn the same one. It stands behind the hills. */
-    @media (scripting: enabled) and (prefers-reduced-motion: no-preference) {
-        :global(html:not([data-sky])) .hero-words {
-            z-index: auto;
-        }
-
-        :global(html:not([data-sky])) .sun-rests::before,
-        :global(html:not([data-sky])) .sun-rests::after {
-            --reach: calc(2 * var(--sun) + 112 * var(--cell));
-            content: '';
-            position: absolute;
-            inset: calc(-1 * var(--reach));
-            z-index: -1;
-            background: radial-gradient(
-                circle closest-side,
-                #ff8e63 var(--sun),
-                rgb(255 127 102 / 0.93) calc(1.1 * var(--sun) + 7 * var(--cell)),
-                rgb(255 127 106 / 0.47) calc(1.2 * var(--sun) + 27 * var(--cell)),
-                rgb(255 127 110 / 0.22) calc(1.6 * var(--sun) + 39 * var(--cell)),
-                rgb(255 127 110 / 0.07) calc(1.4 * var(--sun) + 78 * var(--cell)),
-                rgb(255 127 110 / 0)
-            );
-        }
-
-        :global(html:not([data-sky])) .sun-rests::after {
-            --reach: var(--sun);
-            border-radius: 50%;
-            background: linear-gradient(#fff9d8 8%, #fff4c1 21%, #ffd483 40%, #ffc56b 50%, #ffae4d 69%, #ffa845 79%);
-        }
-
-        :global(html[data-night]:not([data-sky])) .sun-rests::before,
-        :global(html[data-night]:not([data-sky])) .sun-rests::after {
-            content: none;
-        }
     }
 
     .river {
@@ -292,20 +259,6 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         .hero {
             --bank: calc(20svh + 96 * var(--cell));
             background: none;
-        }
-    }
-
-    /* The canvas draws the letters as clouds. Until it does the words stay out of sight, so that plain type never
-       flashes first and nothing moves when their font arrives. If the script fails, they come back by themselves. */
-    @media (scripting: enabled) {
-        :global(html:not([data-sky])) .statement {
-            animation: wait-for-sky 3s step-end;
-        }
-    }
-
-    @keyframes wait-for-sky {
-        from {
-            visibility: hidden;
         }
     }
 </style>

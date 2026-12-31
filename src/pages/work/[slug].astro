@@ -24,6 +24,9 @@ const { Content } = await render(entry);
 
 const project = entry.data;
 
+// Around the height at which the home page passes the project, so the sky stays where it was.
+const utc = `11:${10 + index * 7}`;
+
 const ogWidth = Math.min(1200, project.image?.width ?? 1200);
 
 const ogImage =
@@ -40,10 +43,11 @@ const ogImage =
 <Layout
     title={`${project.title} | ${site.name}`}
     description={project.description}
+    utc={utc}
     image={ogImage && { src: ogImage.src, alt: `${project.title}, ${project.subtitle}` }}
 >
     <main id="main-content" tabindex="-1">
-        <ProjectDetail entry={entry} index={index} next={next}>
+        <ProjectDetail entry={entry} utc={utc} next={next}>
             <Content />
         </ProjectDetail>
     </main>
