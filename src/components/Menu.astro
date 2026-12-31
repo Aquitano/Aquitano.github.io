@@ -51,7 +51,10 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         ))}
         <span data-menu-marker class="marker"></span>
     </div>
-    <button data-sounds type="button" role="switch" aria-checked="true" class="sounds">
+    <a href="/blog" class="other">
+        <span class="name">Blog</span>
+    </a>
+    <button data-sounds type="button" role="switch" aria-checked="true" class="other sounds">
         <span>Sounds</span>
         <span aria-hidden="true" class="state"></span>
     </button>
@@ -63,7 +66,7 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         --frame: calc(4 * var(--size));
         /* All of it fits below the header where a row can get that low, and scrolls where it cannot. */
         --room: calc(100dvh - var(--header) - 1rem - 2 * var(--frame));
-        --row: clamp(15 * var(--size), var(--room) / 17, 19 * var(--size));
+        --row: clamp(15 * var(--size), var(--room) / 18, 19 * var(--size));
         --at: calc(14.5 * var(--size));
         inset: calc(var(--header) + 0.25rem) 3rem auto auto;
         width: min(190 * var(--size), 100vw - 1.5rem);
@@ -152,7 +155,7 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         white-space: nowrap;
     }
 
-    a::before {
+    .row::before {
         content: '';
         position: absolute;
         top: calc(50% - 2.5 * var(--size));
@@ -163,7 +166,7 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         background: currentColor;
     }
 
-    a:not(.lead)::before {
+    .row:not(.lead)::before {
         inset: calc(50% - 1.5 * var(--size)) auto auto calc(var(--at) - 1.5 * var(--size));
         width: calc(3 * var(--size));
         height: calc(3 * var(--size));
@@ -182,7 +185,7 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
     }
 
     /* The place is marked, and its name goes down with the finger. */
-    a:active::before {
+    .row:active::before {
         background: var(--accent);
     }
 
@@ -204,7 +207,9 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         }
     }
 
-    .sounds {
+    .other {
+        /* The letters are higher than their line, and the menu would scroll for the last ones. */
+        overflow: clip;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -215,7 +220,7 @@ const groups: { lead: Row & { ground: 'dusk' | 'cloud' | 'day' }; rows: Row[] }[
         cursor: pointer;
     }
 
-    .sounds:focus-visible {
+    .other:focus-visible {
         outline-offset: calc(-2 * var(--size));
     }
 

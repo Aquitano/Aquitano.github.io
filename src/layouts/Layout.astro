@@ -1,6 +1,8 @@
 ---
+import type { CollectionEntry } from 'astro:content';
 import b612 from '../assets/fonts/b612-core-400.woff2?url';
 import '../styles/global.css';
+import { isoDate } from '../lib/blog';
 import { site, socials } from '../lib/data';
 import { heightAt } from '../lib/flight';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -14,6 +16,8 @@ interface Props {
     description?: string;
     image?: { src: string; alt: string };
     noindex?: boolean;
+    /** What a blog post says about itself. */
+    article?: CollectionEntry<'blog'>['data'];
     /** The first `data-utc` of the page */
     utc: string;
 }
@@ -36,6 +40,7 @@ const {
     description = 'I build backend systems in Go, Java and Kotlin. At Cloudflare I added compaction to an analytics pipeline that handles 100 million events a second.',
     image,
     noindex = false,
+    article,
     utc,
 } = Astro.props;
 
@@ -88,7 +93,15 @@ const jsonLd = {
                 '@id': personID,
             },
         },
-    ],
+        article && {
+            '@type': 'BlogPosting',
+            headline: article.title,
+            description,
+            datePublished: isoDate(article.date),
+            url: canonicalURL.toString(),
+            author: { '@id': personID },
+        },
+    ].filter(Boolean),
 };
 
 const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
@@ -129,7 +142,8 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <meta name="robots" content={`${noindex ? 'noindex' : 'index'}, follow`} />
 
         <meta property="og:title" content={title} />
-        <meta property="og:type" content="website" />
+        <meta property="og:type" content={article ? 'article' : 'website'} />
+        {article && <meta property="article:published_time" content={isoDate(article.date)} />}
         <meta property="og:image" content={ogImageURL.toString()} />
         <meta property="og:url" content={canonicalURL.toString()} />
         <meta property="og:description" content={description} />
@@ -143,6 +157,7 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
         <meta name="twitter:image:alt" content={ogImageAlt} />
         <meta name="twitter:creator" content="@breindlthomas" />
 
+        <slot name="head" />
         <link rel="alternate" type="text/markdown" href={markdownPath} />
         <link rel="sitemap" type="application/xml" href={sitemapURL.pathname} />
         <meta name="keywords" content={defaultKeywords.join(', ')} />

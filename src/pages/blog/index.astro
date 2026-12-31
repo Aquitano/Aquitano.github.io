@@ -1,0 +1,99 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import Tags from '../../components/blog/Tags.astro';
+import { about, getPosts, isoDate, longDate } from '../../lib/blog';
+import { site } from '../../lib/data';
+import { minutesToRead } from '../../lib/reading';
+
+const posts = await getPosts();
+
+const UTC = '12:40';
+---
+
+<Layout title={`Blog | ${site.name}`} description={about} utc={UTC}>
+    <main id="main-content" tabindex="-1" data-utc={UTC} class="section-x relative z-10 min-h-svh pt-28 pb-16 md:pt-32">
+        <h1 data-sky-words class="name display">
+            Blog
+        </h1>
+        <p class="mt-4 max-w-2xl text-lg leading-relaxed">{about}</p>
+        {posts.length === 0 && <p class="mt-12 text-lg font-bold">Nothing published yet.</p>}
+        {posts.length > 0 && (
+            <>
+                <p class="mt-12 flex flex-wrap items-baseline gap-x-6 gap-y-3 text-lg">
+                    <span data-tagged hidden>
+                        Tagged <strong data-tag></strong>
+                    </span>
+                    <a href="/blog" class="link touch-target" data-all hidden>
+                        All posts
+                    </a>
+                    <button data-order type="button" class="key pixel" hidden>
+                        Newest first
+                    </button>
+                </p>
+                <ol data-posts>
+                    {posts.map(({ id, body, data: { title, description, date, tags } }) => (
+                        <li class="post" data-tags={tags.join(' ')}>
+                            <h2 class="display text-[clamp(1.75rem,3.4vw,3rem)] wrap-anywhere">
+                                <a href={`/blog/${id}`} class="big-link">
+                                    {title}
+                                </a>
+                            </h2>
+                            <p class="mt-4 max-w-2xl text-lg leading-relaxed">{description}</p>
+                            <p class="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-muted">
+                                <span>
+                                    <time datetime={isoDate(date)}>{longDate(date)}</time>, {minutesToRead(body)} min
+                                    read
+                                </span>
+                                <Tags tags={tags} />
+                            </p>
+                        </li>
+                    ))}
+                </ol>
+                {/* Inline, so that the list never shows posts that it is about to leave out. */}
+                <script is:inline>
+                    {
+                        const list = document.querySelector('[data-posts]');
+                        const order = document.querySelector('[data-order]');
+                        const tag = new URLSearchParams(location.search).get('tag');
+
+                        if (tag) {
+                            for (const post of list.children) post.hidden = !post.dataset.tags.split(' ').includes(tag);
+
+                            document.querySelector('[data-tag]').textContent = tag;
+
+                            for (const part of document.querySelectorAll('[data-tagged], [data-all]'))
+                                part.hidden = false;
+                        }
+
+                        order.hidden = list.querySelectorAll(':scope > :not([hidden])').length < 2;
+                        order.addEventListener('click', () => {
+                            list.append(...[...list.children].toReversed());
+                            order.textContent =
+                                order.textContent.trim() === 'Newest first' ? 'Oldest first' : 'Newest first';
+                        });
+                    }
+                </script>
+            </>
+        )}
+    </main>
+</Layout>
+
+<style>
+    .name {
+        width: fit-content;
+        margin-left: -0.04em;
+        font-size: min(28vw, 30svh);
+        line-height: 1.1;
+    }
+
+    /* A dotted line like those between the jobs, in the colour of the sky's own lines */
+    .post {
+        padding-block: 2rem;
+        background: repeating-linear-gradient(90deg, var(--line) 0 var(--cell), transparent 0 calc(3 * var(--cell))) 0
+            0 / 100% var(--cell) no-repeat;
+    }
+
+    [data-posts] {
+        margin-top: 1.5rem;
+    }
+</style>

@@ -1,6 +1,8 @@
 import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import mdx from '@astrojs/mdx';
 import sitemap from '@astrojs/sitemap';
 import tailwindcss from '@tailwindcss/vite';
+import expressiveCode from 'astro-expressive-code';
 import { defineConfig, envField } from 'astro/config';
 
 /** Names every script that the scripts of a page import in its head. A browser would find them only once it has read those. */
@@ -10,7 +12,7 @@ const preloadImports = () => ({
         'astro:build:done': ({ dir }) => {
             const imports = /(?:\bfrom|\bimport)\s*["']\.\/([^"']+)["']/g;
 
-            for (const path of globSync(['*.html', '{privacy,work}/**/*.html'], { cwd: dir })) {
+            for (const path of globSync(['*.html', '{blog,privacy,work}/**/*.html'], { cwd: dir })) {
                 const page = new URL(path, dir);
                 const html = readFileSync(page, 'utf8');
 
@@ -48,7 +50,10 @@ export default defineConfig({
         },
     },
 
+    // Expressive Code has to come before mdx().
     integrations: [
+        expressiveCode({ emitExternalStylesheet: false }),
+        mdx(),
         sitemap({
             filter: (page) => !page.includes('/showcase/'),
             // Internal links have no trailing slash, and the sitemap and canonical URLs match them.

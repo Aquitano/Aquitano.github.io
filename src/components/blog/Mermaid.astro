@@ -1,0 +1,36 @@
+---
+import { renderMermaidSVG } from 'beautiful-mermaid';
+
+interface Props {
+    /** Mermaid source: flowchart, sequence, state, class or ER diagram. */
+    chart: string;
+    /** What the diagram shows, for readers who can't see it. */
+    label: string;
+}
+
+const { chart, label } = Astro.props;
+
+/** The empty edge that the library leaves around a sequence diagram whatever its options say, less the width of a line. */
+const EDGE = 29;
+
+const drawn = renderMermaidSVG(chart, { padding: EDGE + 1 });
+
+const [tag, width, height] = drawn.match(/^<svg[^>]*viewBox="0 0 ([\d.]+) ([\d.]+)"[^>]*>/) ?? [];
+
+if (!tag)
+    throw new Error(`Mermaid diagram "${label}": the library no longer begins with the <svg> tag that this replaces.`);
+
+const size = [Number(width) - 2 * EDGE, Number(height) - 2 * EDGE];
+
+/** Its style block imports a web font and sets every SVG on the page. The colours are in post.css instead. */
+const drawing = drawn.slice(tag.length, drawn.lastIndexOf('</svg>')).replace(/<style>[\s\S]*?<\/style>/, '');
+---
+
+<svg
+    class="mermaid"
+    viewBox={`${EDGE} ${EDGE} ${size.join(' ')}`}
+    style={`--w: ${size[0]}`}
+    role="img"
+    aria-label={label}
+    set:html={drawing}
+/>
