@@ -1,11 +1,7 @@
 {
     "extends": "astro/tsconfigs/strict",
     "compilerOptions": {
-        "moduleResolution": "Bundler",
-        "paths": {
-            "@/*": ["./src/*"],
-            "@assets/*": ["./src/assets/*"]
-        }
+        "moduleResolution": "Bundler"
     },
     "include": ["src/**/*", ".astro/types.d.ts"],
     "exclude": ["public/**/*", "dist/**/*"]
