@@ -58,7 +58,7 @@ const outcomeOf = (id: string, way: Way) => {
 describe('demos say what they show', () => {
     test('Cloudflare', () => {
         expect(outcomeOf('cloudflare', 'before')).toEqual({
-            tells: ['51% of events kept'],
+            tells: ['What did not fit is gone', '51% kept, 49% lost'],
             says: '51% of events kept without compaction.',
         });
         expect(outcomeOf('cloudflare', 'after').says).toBe('77% of events kept with compaction.');
@@ -80,15 +80,15 @@ describe('demos say what they show', () => {
     });
 
     test('CHECK24', () => {
-        expect(outcomeOf('check24', 'before').tells).toEqual(['2 × 150 ms']);
+        expect(outcomeOf('check24', 'before').tells).toEqual(['The page had to wait for the call']);
         expect(outcomeOf('check24', 'before').says).toStartWith('Without the queue');
         expect(outcomeOf('check24', 'after').says).toStartWith('With the queue');
     });
 
-    test('4process flags every wrong edit', () => {
+    test('4process flags every broken cell', () => {
         const scene = sceneOf('4process');
         scene.press(0, { x: 40, y: 30 });
         const now = settle(scene, 0);
-        expect(scene.tells(now)[0]).toMatch(/^\d+ wrong edits flagged$/);
+        expect(scene.tells(now)[0]).toMatch(/^\d+ broken cells caught in time$/);
     });
 });

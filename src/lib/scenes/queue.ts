@@ -15,7 +15,7 @@ import {
  * Seconds of a request: there, the work, and back again. The call to the provider goes there and back as well, and
  * makes the answer take twice as long for whoever has to wait for it.
  */
-const TAKES = { leg: 0.32, works: 0.12, call: 0.38 };
+const TAKES = { leg: 0.6, works: 0.2, call: 0.7 };
 
 const ANSWERED: Record<Way, number> = {
     after: TAKES.leg * 2 + TAKES.works,
@@ -25,7 +25,10 @@ const ANSWERED: Record<Way, number> = {
 /** Seconds that the queue takes for a call, and that a call needs to get to its place in it. */
 const SERVES = 0.8;
 
-const MOVES = 0.25;
+const MOVES = 0.35;
+
+/** Seconds for which an answer that has just come is lit. */
+const FRESH = 0.25;
 
 const BROWSER = { x: 5, y: 14, width: 46, height: 34 };
 
@@ -95,13 +98,13 @@ export const createQueue = (calm: boolean): Scene => {
         requests = requests.filter((request) => endOf(request) > now);
         const queued = requests.filter((request) => request.way === 'after');
         const ready = now + TAKES.leg + TAKES.works + MOVES;
-        const served = Math.max(ready + 0.3, (queued.at(-1)?.served ?? -Infinity) + SERVES);
+        const served = Math.max(ready + 0.9, (queued.at(-1)?.served ?? -Infinity) + SERVES);
         last = { asked: now, way };
         requests.push({ ...last, served });
     };
 
     const endOf = (request: Request) =>
-        request.way === 'after' ? request.served + TAKES.call + 0.2 : request.asked + ANSWERED.before;
+        request.way === 'after' ? request.served + TAKES.call + 0.2 : request.asked + ANSWERED.before + FRESH + 0.1;
 
     const waitingAt = (now: number) =>
         requests.filter(
@@ -157,7 +160,7 @@ export const createQueue = (calm: boolean): Scene => {
             return;
         }
 
-        const isFresh = age - ANSWERED[last.way] < 0.25;
+        const isFresh = age - ANSWERED[last.way] < FRESH;
         fill(x + 5, y + 9, 16, 12, isFresh ? COLORS.sign : COLORS.soft);
 
         for (const [i, wide] of [15, 11, 14].entries()) fill(x + 25, y + 9 + i * 5, wide, 2, COLORS.pale);
@@ -185,14 +188,26 @@ export const createQueue = (calm: boolean): Scene => {
         isBusy: (now) => requests.some((request) => endOf(request) > now),
         tells: (now) => {
             const waiting = waitingAt(now).length;
-            const isLate = last.way === 'before' && (calm || now - last.asked >= ANSWERED.before);
+            const age = calm ? Infinity : now - last.asked;
+            const isServing = !calm && requests.some((request) => endOf(request) > now);
 
-            return [waiting > 1 ? `${waiting} queued` : '', isLate ? '2 × 150 ms' : '', way === 'after' ? 'Queue' : ''];
+            const caption = () => {
+                if (age < TAKES.leg) return 'A visitor asks for a page';
+
+                if (last.way === 'before')
+                    return age < ANSWERED.before ? 'The page waits for the call' : 'The page had to wait for the call';
+
+                if (age < ANSWERED.after) return 'The call goes into the queue';
+
+                return isServing ? 'The page is there, the call runs later' : 'The page did not wait for the call';
+            };
+
+            return [caption(), waiting > 1 ? `${waiting} queued` : '', way === 'after' ? 'Queue' : ''];
         },
         says: () =>
             last.way === 'after'
                 ? 'With the queue, the response came after 150 ms, before the provider call ran.'
-                : 'Without the queue, the response had to wait for the provider call and took 2 × 150 ms.',
+                : 'Without the queue, the response had to wait for the provider call and took about 300 ms.',
         draw: (fill, now) => {
             const age = calm ? Infinity : now - last.asked;
 
@@ -204,6 +219,18 @@ export const createQueue = (calm: boolean): Scene => {
 
                 fill(PLACES.x - 2, PLACES.y + 6, PLACES.most * PLACES.pitch + 2, 1, COLORS.pale);
                 fill(PLACES.x - 2, PLACES.y - 2, 1, 8, COLORS.pale);
+            } else {
+                // The same way that the call takes there and back
+                for (let i = 1; i < 12; i += 1) {
+                    const at = i / 12;
+                    fill(
+                        interpolate(SERVICE_FOOT.x, PROVIDER_DOOR.x, at) + 2,
+                        interpolate(SERVICE_FOOT.y, PROVIDER_DOOR.y, at) + 2,
+                        1,
+                        1,
+                        COLORS.soft,
+                    );
+                }
             }
 
             drawBrowser(fill, age);
