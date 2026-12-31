@@ -52,7 +52,7 @@ const firstVisible = () =>
 const sendEarlyPageview = (key: string, startedAt: Date, title: string) => {
     const { userAgent, webdriver } = navigator;
 
-    if (webdriver || /bot\b|crawl|spider|headless|lighthouse/i.test(userAgent)) return;
+    if (webdriver || /bot\b|crawl|spider|headless|lighthouse/i.test(userAgent)) return true;
 
     const params = new URLSearchParams(location.search);
     const utm = [...params].filter(([name]) => name.startsWith('utm_'));
@@ -77,7 +77,19 @@ const sendEarlyPageview = (key: string, startedAt: Date, title: string) => {
 
     const event = { event: '$pageview', timestamp: startedAt.toISOString(), properties };
     const body = { api_key: key, batch: [event], sent_at: new Date().toISOString() };
-    navigator.sendBeacon('/ingest/e/', JSON.stringify(body));
+
+    return navigator.sendBeacon('/ingest/e/', JSON.stringify(body));
+};
+
+const OPT_OUT_KEY = 'analytics';
+
+// Somebody can opt out in another tab while this page stays open.
+const hasOptedOut = () => {
+    try {
+        return localStorage.getItem(OPT_OUT_KEY) === 'off';
+    } catch {
+        return false;
+    }
 };
 
 const load = async (key: string): Promise<PostHog> => {
@@ -91,8 +103,7 @@ const load = async (key: string): Promise<PostHog> => {
     document.addEventListener(
         'visibilitychange',
         () => {
-            counted = true;
-            sendEarlyPageview(key, startedAt, title);
+            counted = hasOptedOut() || sendEarlyPageview(key, startedAt, title);
         },
         { once: true, signal: beforeSdk.signal },
     );
@@ -100,7 +111,7 @@ const load = async (key: string): Promise<PostHog> => {
     await firstInteractionOrTimeout(5000);
     await nextIdle();
     const { initPostHog } = await import('./posthog').finally(() => beforeSdk.abort());
-    const posthog = initPostHog(key);
+    const posthog = initPostHog(key, hasOptedOut);
 
     // Dated to the start of the visit, so time on page includes the wait for the SDK.
     // Sent instantly, because the visitor may already be on the way to the next page.
@@ -108,8 +119,6 @@ const load = async (key: string): Promise<PostHog> => {
 
     return posthog;
 };
-
-const OPT_OUT_KEY = 'analytics';
 
 // ?analytics=off on any page opts this browser out, ?analytics=on opts it back in.
 const isOptedOut = () => {
@@ -120,7 +129,7 @@ const isOptedOut = () => {
 
         if (choice === 'on') localStorage.removeItem(OPT_OUT_KEY);
 
-        return localStorage.getItem(OPT_OUT_KEY) === 'off';
+        return hasOptedOut();
     } catch {
         return choice === 'off';
     }
@@ -152,6 +161,13 @@ export function trackSectionViews() {
                 if (!isIntersecting || !(target instanceof HTMLElement)) continue;
 
                 const count = () => {
+                    // Nobody reads it in a hidden tab.
+                    if (document.hidden) {
+                        timers.set(target, setTimeout(count, 1000));
+
+                        return;
+                    }
+
                     observer.unobserve(target);
                     track('section_viewed', { section: target.dataset.minimap ?? 'unknown' });
                 };
