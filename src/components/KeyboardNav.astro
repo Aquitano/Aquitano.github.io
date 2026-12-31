@@ -91,6 +91,16 @@ const SHORTCUTS = [
         box-shadow: inset 0 calc(-1 * var(--size)) #93bdfb;
     }
 
+    /* It floats over the sky and the cloud, so the ring goes on the key itself, where it shows on both. */
+    .kbd-hint:focus-visible {
+        outline: none;
+    }
+
+    .kbd-hint:focus-visible > .kbd-cap {
+        outline: var(--size) solid var(--ink);
+        outline-offset: calc(-2 * var(--size));
+    }
+
     .kbd-switch {
         min-width: calc(26 * var(--size));
         cursor: pointer;

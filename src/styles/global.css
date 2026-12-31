@@ -31,6 +31,7 @@
     --bg: #03040f;
     --day: #1d54d2;
     --fg: #ffffff;
+    --ring: var(--fg);
     --muted: #dbe5fd;
     --line: rgb(255 255 255 / 0.24);
     --panel: rgb(255 255 255 / 0.07);
@@ -322,9 +323,15 @@ html:not([data-sky]) body:not([data-home]) {
 
 @layer base {
     /* Sections that only receive focus from jump shortcuts (tabindex="-1") don't get a ring. */
-    :where(a, button, [tabindex]:not([tabindex='-1'])):focus-visible {
-        outline: var(--dot) solid var(--fg);
+    :where(a, button, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+        outline: var(--dot) solid var(--ring);
         outline-offset: calc(2 * var(--dot));
+    }
+
+    /* White would be lost on the cloud. */
+    [data-cloud],
+    [data-header][data-on-cloud] {
+        --ring: currentColor;
     }
 
     :where([tabindex='-1']):focus-visible {
