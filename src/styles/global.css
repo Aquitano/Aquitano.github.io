@@ -270,6 +270,8 @@ html:not([data-sky]) body:not([data-home]) {
 @layer base {
     p,
     li {
+        /* Firefox does not know the other one and would leave single words on the last line. */
+        text-wrap-style: balance;
         text-wrap-style: pretty;
     }
 
