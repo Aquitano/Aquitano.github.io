@@ -137,6 +137,10 @@ const properties = {
         const opened = await open(browser, url);
         const { page } = opened;
         await page.keyboard.press('End');
+
+        // The browser scrolls for this key in its own time, and nobody can reach the balloon before it has.
+        while (!(await page.evaluate(() => scrollY))) await Bun.sleep(20);
+
         await pass(page, 2500);
         await page.locator('[data-tethered] .sign').click();
         await pass(page, 1500);
