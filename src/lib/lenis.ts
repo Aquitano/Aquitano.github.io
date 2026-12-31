@@ -238,7 +238,14 @@ export function restAt(place: HTMLElement) {
     let last = NaN;
     let turnedAt = -Infinity;
 
-    window.addEventListener('wheel', () => (turnedAt = performance.now()), { passive: true });
+    window.addEventListener(
+        'wheel',
+        ({ deltaY, ctrlKey }) => {
+            // Sideways it does not scroll the page, and together with Ctrl it zooms.
+            if (deltaY && !ctrlKey) turnedAt = performance.now();
+        },
+        { passive: true },
+    );
 
     for (const type of ['pointerdown', 'keydown', 'popstate', 'hashchange'])
         window.addEventListener(type, () => (turnedAt = -Infinity), { capture: true });
