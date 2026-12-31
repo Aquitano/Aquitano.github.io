@@ -196,6 +196,8 @@ const doneIcon = pixelPath([
         /* The address and the icon behind it take 197 of these. */
         --size: min(2 * var(--cell), (100vw - 2 * var(--gutter)) / 197);
         --side: var(--chalk-shade, #9db4e6);
+        /* Which way the letters throw their shade. src/lib/shade.ts turns it away from the light. */
+        --shade-x: -1;
         position: relative;
         display: block;
         color: var(--chalk, #fff);

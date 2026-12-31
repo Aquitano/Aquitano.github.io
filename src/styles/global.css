@@ -60,9 +60,7 @@
        held upright for 260 and 426. They are as large as that allows, in whole pixels of the screen. */
     --dot: max(4px / 3, round(min(100vw / 640, 100svh / 360), 1px));
 
-    /* Which way a solid letter throws its shade, in dots. src/lib/shade.ts turns it away from the light. */
-    --shade-x: -1;
-    --shade-y: 1;
+    /* What a solid letter throws to its lower left */
     --shade: rgb(8 14 60 / 0.62);
 
     --header: 4rem;
@@ -401,9 +399,9 @@ html:not([data-sky]) body:not([data-home]) {
         text-decoration-color: currentColor;
     }
 
-    /* Solid letters stand in the light of the page like everything else. */
+    /* The light on solid letters stays where it is. Text that changes with the sun is hard to read. */
     .shaded {
-        text-shadow: calc(var(--shade-x) * var(--size)) calc(var(--shade-y) * var(--size)) var(--shade);
+        text-shadow: calc(-1 * var(--size)) var(--size) var(--shade);
     }
 
     /* A key, lit from above in whole pixels. It stays down while what it does is going on, and turns yellow if it is one
