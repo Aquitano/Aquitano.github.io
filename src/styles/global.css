@@ -304,8 +304,16 @@ html:not([data-sky]) body:not([data-home]) {
 }
 
 ::selection {
-    background: var(--accent);
+    /* Safari makes a colour without any transparency much paler, and then the letters are hard to read. */
+    background: rgb(from var(--accent) r g b / 0.99);
     color: var(--bg);
+    /* Firefox would keep the dark shade behind the letters, which are dark here as well. */
+    text-shadow: none;
+}
+
+/* A selection that goes past a picture would paint all of it, and in Safari also the room between two blocks. */
+:is(html, body, main, section, [data-cloud], .stack, img, canvas, svg)::selection {
+    background: transparent;
 }
 
 @layer base {
