@@ -1,4 +1,5 @@
 ---
+import bankFront from '../assets/cloud/bank-front.png';
 import Link from './Link.astro';
 import { bayer } from '../lib/pixels';
 import { site, socials } from '../lib/data';
@@ -74,12 +75,16 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 
 <style is:inline set:html={`:root{--fades:url("data:image/svg+xml,${encodeURIComponent(fadeSvg)}")}`}></style>
 
-<header data-header class="fixed inset-x-0 top-0 z-50">
+<header
+    data-header
+    class="fixed inset-x-0 top-0 z-50"
+    style={onHome && `--bank-w: ${bankFront.width}; --bank-h: ${bankFront.height}`}
+>
     <div class="bar section-x pixel shaded">
         <a href="/#top" data-waits={onHome ? '' : undefined} class="name touch-target">
             {site.name}
         </a>
-        <nav aria-label="Main navigation" class="group">
+        <nav aria-label="Main navigation" data-waits={onHome ? '' : undefined} class="group nav">
             {NAV.map(({ label, href, isWide }) => (
                 <a href={href} data-nav-link class:list={['nav-link link touch-target', isWide && 'wide']}>
                     {label}
@@ -140,28 +145,24 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     .name {
         width: fit-content;
         white-space: nowrap;
-        clip-path: inset(-0.5rem);
     }
 
-    /* On the home page the greeting says the name first. This one keeps its place and comes in once that is gone. */
+    /* The greeting says the name first, and beside it the links would be too much. Until then the menu has them. */
     @media (scripting: enabled) {
-        .name[data-waits] {
+        [data-waits] {
             visibility: hidden;
-            clip-path: inset(100% -0.5rem -0.5rem);
         }
     }
 
-    @media (prefers-reduced-motion: no-preference) {
-        .name {
-            /* It waits until the greeting stays away, or it would flicker when somebody goes back and forth. */
-            transition: clip-path 360ms steps(9) 500ms;
-        }
-
-        .name[data-waits] {
-            transition:
-                clip-path 240ms steps(6),
-                visibility 0s 240ms;
-        }
+    /* They are written on the page's own cloud and come up with it: only what is in front of the cloud can be seen, in the
+       shape of its heads. The script says where it is. */
+    [data-rises] {
+        color: var(--ink);
+        --shade: transparent;
+        mask:
+            url('../assets/cloud/bank-front.png') var(--bank-x) var(--bank-y) / calc(var(--bank-w) * var(--cell))
+                calc(var(--bank-h) * var(--cell)) repeat-x,
+            linear-gradient(#000 0 0) 0 var(--bank-ends) / 100% 200% no-repeat;
     }
 
     /* The name in two lines is less than half as wide. */
@@ -251,6 +252,15 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         color: #ffcf40;
     }
 
+    /* Beside its links, whoever clicks means what is behind it. */
+    [data-header]:not([data-covered]) {
+        pointer-events: none;
+
+        :is(a, button) {
+            pointer-events: auto;
+        }
+    }
+
     /* It hangs from the top of the screen in the pixels of the letters, so that the header stays as low as it is. */
     .menu-sign {
         --board: var(--size);
@@ -321,7 +331,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
 <script>
     import { cloudEdges, fogTop } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
-    import { bottomOf, boxOf, maxScroll } from '../lib/places';
+    import { boxOf, maxScroll } from '../lib/places';
     import { sunlight } from '../lib/sun';
     import { view } from '../lib/view';
 
@@ -333,14 +343,14 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     /** From where the lower end of the cloud is no longer closed down to the last of it, in cells. */
     const BUMPS = 20;
 
-    /** From where the page's own cloud has closed up to where its highest heads come close to the letters, in cells. */
-    const CRESTS = 50;
+    /** From where the page's own cloud has closed up to where its heads are behind the letters at night, in cells. */
+    const CRESTS = 32;
 
     const DARK = 0.3;
 
-    const isHome = document.querySelector('[data-cloud]') !== null;
+    const cloud = document.querySelector<HTMLElement>('[data-cloud]');
 
-    if (header && isHome) {
+    if (header && cloud) {
         const still = prefersReducedMotion();
 
         gsap.ticker.add(() => {
@@ -355,7 +365,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
             // Without motion there is no fog, and at night it is as dark as the letters would be.
             const isOnCloud = still || isNight ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
 
-            const isCovered = isInside || (still && view.y >= 24);
+            // Until the writing on the cloud gets here, the cloud itself is behind the header.
+            const isCovered = (isInside && boxOf(cloud).y < height) || (still && view.y >= 24);
 
             header.toggleAttribute('data-on-cloud', isOnCloud);
             header.toggleAttribute('data-covered', isCovered);
@@ -367,17 +378,54 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         window.addEventListener('scroll', cover, { passive: true });
     }
 
-    const name = header?.querySelector<HTMLElement>('[data-waits]');
+    /** Seconds that the heads of the cloud take at least to pass the header. */
+    const RISES = 0.65;
 
-    const greeting = document.querySelector<HTMLElement>('[data-sky-words="greeting"]');
+    /** The rows of the bank's drawing above its highest head, and those down to where all of them have closed, in cells. */
+    const EMPTY = 22;
 
-    if (header && name && greeting) {
-        // The greeting says it first. This one comes in with the cloud that has covered it.
-        gsap.ticker.add(() => {
-            name.toggleAttribute(
-                'data-waits',
-                !header.hasAttribute('data-on-cloud') && view.y < view.height && bottomOf(greeting) > 0,
-            );
+    const CLOSED = 34;
+
+    /** What the page's cloud brings along, with where that is in the header. */
+    const waiting = Array.from(header?.querySelectorAll<HTMLElement>('[data-waits]') ?? []);
+
+    if (header && cloud) {
+        const still = prefersReducedMotion();
+        const heads = document.querySelector<HTMLElement>('[data-heads]');
+        const across = Number(header.style.getPropertyValue('--bank-w'));
+
+        /** Where the cloud is as far as the header knows. It never passes in less time than this. */
+        let shown = NaN;
+
+        gsap.ticker.add((_, delta) => {
+            const { cell } = view;
+            const { height } = boxOf(header);
+            const depth = heads ? boxOf(heads).height : 0;
+            const bottom = boxOf(cloud).y;
+
+            // Where the first heads come into the header. From there on whoever scrolls fast sees them come up as well.
+            const enters = height + depth - EMPTY * cell;
+            const slowest = Math.min(shown, enters) - ((height + CLOSED * cell) / RISES) * (delta / 1000);
+            shown = shown > bottom ? Math.max(bottom, slowest) : bottom;
+            const top = Math.round(shown - depth);
+
+            for (const element of waiting) {
+                const { x, y, height: tall } = boxOf(element);
+                // Without motion the header has its own ground from the first bit of scrolling on.
+                const waits = still ? !header.hasAttribute('data-covered') : top >= y + tall;
+                const rises = !still && !waits && shown > y;
+
+                element.toggleAttribute('data-waits', waits);
+                element.toggleAttribute('data-rises', rises);
+
+                if (!rises) continue;
+
+                // Like the bank itself in the middle of the page
+                const left = (document.documentElement.clientWidth - across * cell) / 2;
+                element.style.setProperty('--bank-x', `${left - x}px`);
+                element.style.setProperty('--bank-y', `${top - y}px`);
+                element.style.setProperty('--bank-ends', `${Math.round(shown) - y}px`);
+            }
         });
     }
 

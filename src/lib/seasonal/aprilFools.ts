@@ -92,6 +92,9 @@ export function start(signal: AbortSignal, { reveal }: EffectRun) {
     const dodge = (e: PointerEvent) => {
         if (leaping || e.pointerType !== 'mouse') return;
 
+        // The links of the header are out of sight beside the greeting.
+        if (link.closest('[data-waits]')) return;
+
         const { left, right, top, bottom } = link.getBoundingClientRect();
         const dx = Math.max(left - e.clientX, e.clientX - right, 0);
         const dy = Math.max(top - e.clientY, e.clientY - bottom, 0);
