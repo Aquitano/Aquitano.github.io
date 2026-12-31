@@ -181,6 +181,25 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
             if (location.hash || performance.getEntriesByType('navigation')[0]?.type !== 'navigate')
                 document.documentElement.toggleAttribute('data-rest', true);
         </script>
+        {isHome && (
+            <script is:inline>
+                // Some seasons play at night, and then the page opens there. These are their days in src/lib/seasons.ts.
+                {
+                    const [month, day] = [new Date().getMonth() + 1, new Date().getDate()];
+                    const asked = new URLSearchParams(location.search).get('season');
+                    const isNewYear = (month === 12 && day === 31) || (month === 1 && day === 1);
+                    const season = asked ?? (isNewYear ? 'new-year' : month === 10 && day >= 24 ? 'halloween' : '');
+                    let off;
+
+                    try {
+                        off = !asked && localStorage.getItem('seasonal-effects-off') === season;
+                    } catch {}
+
+                    if (['new-year', 'halloween'].includes(season) && !off)
+                        document.documentElement.setAttribute('data-night', '');
+                }
+            </script>
+        )}
         <Sky />
         <a
             href="#main-content"

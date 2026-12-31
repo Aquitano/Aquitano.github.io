@@ -31,7 +31,10 @@ const headsAround = (): Head[] =>
         return { x: Math.cos(turn) * HEADS.away, y: Math.sin(turn) * HEADS.away, radius };
     });
 
-const SKY = ['#1747bd', '#1d54d2', '#3b78e8', '#6aa2f7'];
+const SKY = {
+    day: ['#1747bd', '#1d54d2', '#3b78e8', '#6aa2f7'],
+    night: ['#060a1f', '#0a1234', '#0d1b4c', '#0f2466'],
+};
 
 const RIM = { below: '#a9b7ea', deeper: '#cfd9f8', lit: '#ffffff' };
 
@@ -71,6 +74,7 @@ const printHole = (heads: Head[], radius: number) => {
     const { side } = MOST;
     const middle = (side - 1) / 2;
     const [sky, rim] = [0, 1].map(() => Object.assign(document.createElement('canvas'), { width: side, height: side }));
+    const colors = document.documentElement.hasAttribute('data-night') ? SKY.night : SKY.day;
     const [paintSky, paintRim] = [sky, rim].map((canvas) => paintOn(canvas.getContext('2d')));
     const around = heads.map(({ x, y, radius: own }) => ({ x: x * radius, y: y * radius, radius: own * radius }));
 
@@ -87,7 +91,7 @@ const printHole = (heads: Head[], radius: number) => {
             if (inside <= 0) continue;
 
             const isAbove = from.y < radius * 0.25;
-            paintSky(x, y, dither(SKY, 0.45 + (from.y / side) * 0.9, x, y));
+            paintSky(x, y, dither(colors, 0.45 + (from.y / side) * 0.9, x, y));
 
             if (inside < 1.7) paintRim(x, y, isAbove ? RIM.below : RIM.lit);
             else if (inside < 3.2 && isAbove) paintRim(x, y, RIM.deeper);

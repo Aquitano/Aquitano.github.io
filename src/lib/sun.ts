@@ -147,7 +147,7 @@ const settle = () => {
     Object.assign(trail, at);
 };
 
-const season = { night: 0 };
+const season = { night: root.hasAttribute('data-night') ? 1 : 0 };
 
 /** How firmly the visitor holds the sun, from 0 to 1. */
 const hold = { share: 0 };
@@ -394,5 +394,5 @@ if (hero && !still) {
 
 // Some seasons need a dark sky, wherever the sun is.
 new MutationObserver(() => {
-    gsap.to(season, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 1.2 });
+    gsap.to(season, { night: root.hasAttribute('data-night') ? 1 : 0, duration: still ? 0 : 2.4 });
 }).observe(root, { attributeFilter: ['data-night'] });

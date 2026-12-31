@@ -310,6 +310,12 @@ html:not([data-sky]) body:not([data-home]) {
     }
 }
 
+@media (scripting: enabled) {
+    html[data-night]:not([data-sky]) body[data-home] {
+        background: linear-gradient(#03040f, #060a1f 20svh, #0a1234 45svh, #0f2466 71svh);
+    }
+}
+
 ::selection {
     /* Safari makes a colour without any transparency much paler, and then the letters are hard to read. */
     background: rgb(from var(--accent) r g b / 0.99);
@@ -513,6 +519,16 @@ html:not([data-sky]) body:not([data-home]) {
             url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
             url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
                 #1d54d2;
+    }
+
+    /* Some seasons play at night, above the cloud and below it. */
+    :root[data-night] .hole::before {
+        background:
+            url('../assets/cloud/hole.png') 0 0 / calc(480 * var(--cell)) calc(12 * var(--cell)) repeat-x,
+            linear-gradient(#454f80 0 0),
+            url('../assets/cloud/hole-sky.png') 100% 100% / calc(480 * var(--cell)) calc(200 * var(--cell)) repeat-x
+                #1d54d2;
+        background-blend-mode: normal, multiply, normal;
     }
 
     .hole::after {
