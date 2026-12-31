@@ -622,7 +622,7 @@ html:not([data-sky]) body:not([data-home]) {
 
     /* The name of a part of the home page, as large as it fits. `--wide` is its length in pixels of the type. */
     .part-name {
-        --size: min(5 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / var(--wide, 62), 0.25px));
+        --size: min(4 * var(--dot), round(down, (100vw - 2 * var(--gutter)) / var(--wide, 62), 0.25px));
         width: fit-content;
         padding-block: calc(min(22 * var(--dot), 3.4svh)) calc(10 * var(--dot));
         color: var(--ink);

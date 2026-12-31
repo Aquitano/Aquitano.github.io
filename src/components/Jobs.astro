@@ -31,11 +31,17 @@ import { demos, headings, jobs } from '../lib/data';
                             <span class="opens key" aria-hidden="true" />
                         </summary>
                         <div data-answers="puff" class="inside section-x">
-                            <ul class="did pixel shaded">
-                                {did.map((text) => (
-                                    <li>{text}</li>
-                                ))}
-                            </ul>
+                            <div class="tells-more pixel shaded">
+                                <p class="lead">
+                                    {value} {result}
+                                    {compared && <>, {compared}</>}
+                                </p>
+                                <ul class="did">
+                                    {did.map((text) => (
+                                        <li>{text}</li>
+                                    ))}
+                                </ul>
+                            </div>
                             {demo && <Demo id={id} demo={demo} />}
                         </div>
                     </details>
@@ -202,6 +208,7 @@ import { demos, headings, jobs } from '../lib/data';
 
     .role {
         display: block;
+        padding-top: calc(1.5 * var(--dot));
         white-space: nowrap;
         padding-bottom: calc(3 * var(--dot));
     }
@@ -212,6 +219,80 @@ import { demos, headings, jobs } from '../lib/data';
 
     .result {
         text-wrap-style: balance;
+    }
+
+    .lead {
+        display: none;
+        margin-bottom: calc(14 * var(--dot));
+        color: #ffd75e;
+        line-height: calc(17 * var(--dot));
+    }
+
+    /* The cloud takes the number and its sentence out of an open row, grain by grain from the top, and they settle as the
+       first line of the text. On a phone the two are small already, and the text is further down, so there they stay. */
+    @media (orientation: landscape) and (min-width: 68.01rem) {
+        .lead {
+            display: block;
+        }
+
+        details[open] :is(.value, .result) {
+            visibility: hidden;
+        }
+    }
+
+    @media (orientation: landscape) and (min-width: 68.01rem) and (prefers-reduced-motion: no-preference) {
+        .value,
+        .result,
+        .lead {
+            --grains: calc(4 * var(--cell)) calc(8 * var(--cell));
+            --tall: calc(40 * var(--dot));
+        }
+
+        details[open] :is(.value, .result) {
+            animation: is-taken 260ms steps(8);
+        }
+
+        details[open] .lead {
+            animation: settles 300ms steps(9) 180ms backwards;
+        }
+
+        /* Only a row that has been open has something to give back. */
+        details[data-was-open]:not([open]) :is(.value, .result) {
+            animation: settles 260ms steps(8);
+        }
+    }
+
+    @keyframes is-taken {
+        from {
+            visibility: visible;
+            mask:
+                var(--fades) 0 calc(-8 * var(--cell)) / var(--grains) repeat-x,
+                linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat;
+        }
+
+        to {
+            visibility: visible;
+            translate: 0 calc(8 * var(--dot));
+            mask:
+                var(--fades) 0 var(--tall) / var(--grains) repeat-x,
+                linear-gradient(#000 0 0) 0 calc(var(--tall) + 8 * var(--cell)) / 100% 100% no-repeat;
+        }
+    }
+
+    @keyframes settles {
+        from {
+            translate: 0 calc(-8 * var(--dot));
+            mask:
+                var(--fades) 0 var(--tall) / var(--grains) repeat-x,
+                linear-gradient(#000 0 0) 0 calc(var(--tall) + 8 * var(--cell)) / 100% 100% no-repeat;
+        }
+
+        to {
+            translate: 0 0;
+            mask:
+                var(--fades) 0 calc(-8 * var(--cell)) / var(--grains) repeat-x,
+                linear-gradient(#000 0 0) 0 0 / 100% 100% no-repeat;
+        }
     }
 
     /* A key with a plus of seven pixels, whose upright part goes once the row is open */
@@ -261,6 +342,10 @@ import { demos, headings, jobs } from '../lib/data';
         padding-block: calc(8 * var(--dot)) calc(32 * var(--dot));
     }
 
+    :global([data-night]) .inside {
+        background-image: url('../assets/cloud/hole-clouds-night.png');
+    }
+
     .did {
         display: grid;
         gap: calc(12 * var(--dot));
@@ -306,10 +391,11 @@ import { demos, headings, jobs } from '../lib/data';
         }
     }
 
-    /* On a low screen the rows close up, so that all four can be seen at once below the heading. */
-    @media (orientation: landscape) and (min-width: 68.01rem) and (max-height: 50rem) {
+    /* All four can be seen at once below the heading, and with some room to spare, or nobody would stop at the one place
+       where that is so. */
+    @media (orientation: landscape) and (min-width: 68.01rem) {
         .jobs {
-            --row: calc((100svh - var(--header) - 90 * var(--dot)) / 4);
+            --row: calc((92svh - var(--header) - 74 * var(--dot)) / 4);
         }
 
         .job {
@@ -328,7 +414,7 @@ import { demos, headings, jobs } from '../lib/data';
     /* Where there is less room a row is a block: the name with its number, and below them what the number counts. */
     @media (orientation: portrait), (max-width: 68rem) {
         .jobs {
-            --row: max(66 * var(--dot), (100svh - var(--header) - 72 * var(--dot)) / 4);
+            --row: max(66 * var(--dot), (94svh - var(--header) - 72 * var(--dot)) / 4);
         }
 
         .row {
@@ -385,21 +471,21 @@ import { demos, headings, jobs } from '../lib/data';
             padding-top: calc(8 * var(--dot));
         }
 
-        /* It comes right below the number that it changes. */
-        .did {
+        /* The picture comes first, because it says at a glance what the text explains. */
+        .tells-more {
             order: 1;
         }
     }
 
     @media (orientation: portrait) and (min-width: 40rem) {
         .job {
-            --big: calc(3 * var(--dot));
+            --big: min(3 * var(--dot), round(down, (100vw - 2 * var(--gutter) - 10 * var(--dot)) / 113, var(--device)));
         }
     }
 </style>
 
 <script>
-    import { bringIntoView } from '../lib/lenis';
+    import { restAt, scrollToTarget } from '../lib/lenis';
 
     /** The row that a link leads to. The section around all of them has none of its own. */
     const rowAt = (hash: string) =>
@@ -415,13 +501,16 @@ import { demos, headings, jobs } from '../lib/data';
 
     window.addEventListener('hashchange', openRow);
 
-    // Whoever opens a row sees its heading, and as much below it as there is room for.
+    const section = document.querySelector<HTMLElement>('#experience');
+
+    if (section) restAt(section);
+
+    // Whoever opens a row wants to read that one, so it goes right below the menu bar and hides what is above it.
     for (const row of document.querySelectorAll<HTMLDetailsElement>('[data-job]')) {
         row.querySelector('summary')?.addEventListener('click', () => {
-            const inside = row.querySelector<HTMLElement>('.inside');
-
-            if (inside && !row.open) requestAnimationFrame(() => bringIntoView(row, inside));
+            if (!row.open) requestAnimationFrame(() => scrollToTarget(row));
         });
+        row.addEventListener('toggle', () => row.open && row.toggleAttribute('data-was-open', true));
     }
 
     for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href^="#"]')) {
