@@ -9,7 +9,7 @@ const { UI_BASE_URL, UI_RUNS = '4', UI_SEED = '1', UI_ONLY = '' } = process.env;
 
 /** Everything that somebody can touch here without leaving the page. */
 const TOUCHES =
-    '[data-breaks], [data-sky-words], [data-heading], [data-job] summary, [data-demo] :is(canvas, button), [data-season-toggle], [popovertarget], [data-menu-row], [data-sounds], [data-tethered], [data-header] .name, [data-nav-link], [data-tile], [data-cue-sign]';
+    '[data-breaks], [data-sky-words], [data-heading], [data-job] summary, [data-demo] :is(canvas, button), [data-season-toggle], [popovertarget], [data-menu-row], [data-sounds], [data-tethered], [data-header] .name, [data-nav-link][href*="#"], [data-tile], [data-cue-sign]';
 
 type Step =
     | { does: 'touch'; share: number; x: number; y: number; times: number }
@@ -95,6 +95,13 @@ const lightOf = async (png: Buffer) => {
     const { channels } = await sharp(png).stats();
 
     return channels.slice(0, 3).map(({ mean }) => mean);
+};
+
+/** The list of posts, and every post that is in the build. */
+const blogPages = async (url: string) => {
+    const list = await fetch(`${url}blog`).then((response) => response.text());
+
+    return ['blog', ...new Set(Array.from(list.matchAll(/href="\/(blog\/[^"]+)"/g), ([, path]) => path))];
 };
 
 type Property = (browser: Browser, url: string) => Promise<string[]>;
@@ -264,6 +271,7 @@ const properties = {
             { path: '', date: '2026-12-31T20:00:00', viewport: sizeOf() },
             { path: 'privacy', date: '2027-03-10T12:00:00', viewport: sizeOf() },
             { path: 'work/aqt-health', date: '2027-03-10T12:00:00', viewport: sizeOf() },
+            ...(await blogPages(url)).map((path) => ({ path, date: '2027-03-10T12:00:00', viewport: sizeOf() })),
         ];
 
         const faults: string[] = [];
@@ -290,9 +298,6 @@ const properties = {
 
     'no text lies on another or beside the screen, whatever its size': async (browser, url) => {
         const random = seeded(Number(UI_SEED));
-        const opened = await open(browser, url, { reducedMotion: 'reduce' });
-        const { page } = opened;
-        const faults: string[] = [];
 
         const sizes = [
             [320, 640],
@@ -305,57 +310,73 @@ const properties = {
             ]),
         ];
 
-        for (const [width, height] of sizes) {
-            await page.setViewportSize({ width, height });
-            await pass(page, 300);
+        const faultsIn = async (path: string) => {
+            const faults: string[] = [];
+            const opened = await open(browser, url, { path, reducedMotion: 'reduce' });
+            const { page } = opened;
 
-            const found = await page.evaluate(() => {
-                const wrong: string[] = [];
+            for (const [width, height] of sizes) {
+                await page.setViewportSize({ width, height });
+                await pass(page, 300);
 
-                if (document.documentElement.scrollWidth > innerWidth) wrong.push('the page is wider than the screen');
+                const found = await page.evaluate(() => {
+                    const wrong: string[] = [];
 
-                for (const group of document.querySelectorAll('[data-header], [data-job] summary, .part-name')) {
-                    const texts = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
-                    const boxes: { text: string; box: DOMRect }[] = [];
+                    if (document.documentElement.scrollWidth > innerWidth)
+                        wrong.push('the page is wider than the screen');
 
-                    while (texts.nextNode()) {
-                        const { currentNode: node } = texts;
-                        const text = node.textContent?.trim() ?? '';
-                        const range = document.createRange();
-                        range.selectNodeContents(node);
+                    for (const group of document.querySelectorAll(
+                        '[data-header], [data-job] summary, .part-name, [data-posts] > li, [data-contents]',
+                    )) {
+                        const texts = document.createTreeWalker(group, NodeFilter.SHOW_TEXT);
+                        const boxes: { text: string; box: DOMRect }[] = [];
 
-                        if (!text || !node.parentElement?.checkVisibility({ visibilityProperty: true })) continue;
+                        while (texts.nextNode()) {
+                            const { currentNode: node } = texts;
+                            const text = node.textContent?.trim() ?? '';
+                            const range = document.createRange();
+                            range.selectNodeContents(node);
 
-                        // Text for screen readers is one pixel large.
-                        if (node.parentElement.clientWidth === 1) continue;
+                            if (!text || !node.parentElement?.checkVisibility({ visibilityProperty: true })) continue;
 
-                        // The boxes of a font are higher than its lines.
-                        const line = parseFloat(getComputedStyle(node.parentElement).lineHeight);
+                            // Text for screen readers is one pixel large.
+                            if (node.parentElement.clientWidth === 1) continue;
 
-                        for (const { x, y, width: wide, height: tall } of range.getClientRects())
-                            boxes.push({ text, box: new DOMRect(x, y + (tall - line) / 2, wide, line) });
-                    }
+                            // The boxes of a font are higher than its lines.
+                            const line = parseFloat(getComputedStyle(node.parentElement).lineHeight);
 
-                    for (const [i, { text, box }] of boxes.entries()) {
-                        if (box.left < 0 || box.right > innerWidth) wrong.push(`"${text}" leaves the screen`);
+                            for (const { x, y, width: wide, height: tall } of range.getClientRects())
+                                boxes.push({ text, box: new DOMRect(x, y + (tall - line) / 2, wide, line) });
+                        }
 
-                        for (const other of boxes.slice(i + 1)) {
-                            const across = Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
-                            const down = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+                        for (const [i, { text, box }] of boxes.entries()) {
+                            if (box.left < 0 || box.right > innerWidth) wrong.push(`"${text}" leaves the screen`);
 
-                            if (across > 1 && down > Math.min(box.height, other.box.height) * 0.2)
-                                wrong.push(`"${text}" lies on "${other.text}"`);
+                            for (const other of boxes.slice(i + 1)) {
+                                const across =
+                                    Math.min(box.right, other.box.right) - Math.max(box.left, other.box.left);
+
+                                const down = Math.min(box.bottom, other.box.bottom) - Math.max(box.top, other.box.top);
+
+                                if (across > 1 && down > Math.min(box.height, other.box.height) * 0.2)
+                                    wrong.push(`"${text}" lies on "${other.text}"`);
+                            }
                         }
                     }
-                }
 
-                return [...new Set(wrong)];
-            });
+                    return [...new Set(wrong)];
+                });
 
-            faults.push(...found.map((says) => `${width}×${height}: ${says}`));
-        }
+                faults.push(...found.map((says) => `/${path} at ${width}×${height}: ${says}`));
+            }
 
-        return [...faults, ...(await faultsOf(opened))];
+            faults.push(...(await faultsOf(opened)));
+            await page.context().close();
+
+            return faults;
+        };
+
+        return (await Promise.all(['', ...(await blogPages(url))].map(faultsIn))).flat();
     },
 
     'the page comes to rest whole, whatever somebody does': async (browser, url) => {
