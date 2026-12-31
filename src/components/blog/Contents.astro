@@ -144,7 +144,7 @@ const { sections, minutes } = Astro.props;
         const minutes = Number(contents.dataset.minutes);
 
         const sections = [...way.querySelectorAll('a')].flatMap((link) => {
-            const heading = document.getElementById(link.hash.slice(1));
+            const heading = document.getElementById(decodeURIComponent(link.hash.slice(1)));
 
             return heading ? [{ link, heading }] : [];
         });
