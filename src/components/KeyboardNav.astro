@@ -64,9 +64,9 @@ const SHORTCUTS = [
     data-kbd-hint
     type="button"
     aria-label="Show keyboard shortcuts"
-    class="kbd-hint pixel corner-pill fixed bottom-3 z-40 hidden cursor-pointer items-center gap-2 px-1 py-1 data-off:flex portrait:left-3 landscape:right-3 pointer-fine:md:flex"
+    class="kbd-hint pixel corner-pill fixed bottom-3 z-40 hidden cursor-pointer items-center data-off:flex portrait:left-3 landscape:right-3 pointer-fine:md:flex"
 >
-    <kbd class="kbd-cap">?</kbd>
+    <kbd class="font-[inherit]">?</kbd>
     <span class="sr-only">Shortcuts</span>
 </button>
 
@@ -91,13 +91,8 @@ const SHORTCUTS = [
         box-shadow: inset 0 calc(-1 * var(--size)) #93bdfb;
     }
 
-    /* It floats over the sky and the cloud, so the ring goes on the key itself, where it shows on both. */
+    /* Inside, like that of the season beside it. */
     .kbd-hint:focus-visible {
-        outline: none;
-    }
-
-    .kbd-hint:focus-visible > .kbd-cap {
-        outline: var(--size) solid var(--ink);
         outline-offset: calc(-2 * var(--size));
     }
 
@@ -338,7 +333,8 @@ const SHORTCUTS = [
         if (hint) {
             hint.addEventListener('click', open);
 
-            setTimeout(() => hint.classList.add('is-shown'), 5000);
+            // Together with the season beside it, which leaves room for it.
+            setTimeout(() => hint.classList.add('is-shown'), 1600);
         }
 
         const sign = document.querySelector('[data-cue-sign]');

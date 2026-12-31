@@ -730,36 +730,51 @@ html:not([data-sky]) body:not([data-home]) {
         }
     }
 
-    /* Floating corner buttons: hidden until a script adds .is-shown, and .is-away steps them aside past the hero. */
+    /* Floating corner buttons, all of one height: hidden until a script adds .is-shown, and .is-away steps them aside past the hero. */
     .corner-pill {
-        opacity: 0;
+        --pill: calc(22 * var(--dot));
+        height: var(--pill);
+        min-width: var(--pill);
+        align-items: center;
+        justify-content: center;
+        background: var(--deep);
+        color: var(--fg);
         visibility: hidden;
-        transform: translateY(10px);
+        translate: 0 calc(100% + 1rem);
         pointer-events: none;
         transition:
-            opacity 450ms var(--ease-out-strong),
-            transform 450ms var(--ease-out-strong),
-            visibility 450ms,
-            color 200ms;
+            translate 180ms steps(6),
+            visibility 0s 180ms;
+    }
+
+    @media (pointer: coarse) {
+        .corner-pill {
+            --pill: 2.75rem;
+        }
     }
 
     .corner-pill.is-shown {
-        opacity: 1;
         visibility: visible;
-        transform: none;
+        translate: 0 0;
         pointer-events: auto;
+        transition: translate 180ms steps(6);
     }
 
     .corner-pill.is-away:not(:focus-visible) {
-        opacity: 0;
-        transform: translateY(10px);
+        visibility: hidden;
+        translate: 0 calc(100% + 1rem);
         pointer-events: none;
+        transition:
+            translate 180ms steps(6),
+            visibility 0s 180ms;
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .corner-pill {
-            transition: opacity 200ms linear;
-            transform: none;
+        .corner-pill,
+        .corner-pill.is-shown,
+        .corner-pill.is-away:not(:focus-visible) {
+            translate: 0 0;
+            transition: none;
         }
     }
 }
