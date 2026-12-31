@@ -32,7 +32,7 @@
     import { isWide } from '../lib/layout';
     import { jumpUnderWay, stopGlide } from '../lib/lenis';
     import { spellOut } from '../lib/letters';
-    import { fallenBy } from '../lib/loose';
+    import { displacedBy } from '../lib/loose';
     import { bottomOf, boxOf, forgetPlaces, maxScroll } from '../lib/places';
     import { createSky, inkOf, skyColor, type Spelling } from '../lib/sky';
     import { drawWords, thicken, type Word } from '../lib/skyWords';
@@ -248,12 +248,16 @@
             shown = '';
         };
 
-        /** Each word at its place, with the letters of the last one of the tagline wherever they have fallen. */
+        /** The words of the first screen, which can come loose. */
+        const sentence = () => headings.filter(({ el }) => hero?.contains(el)).flatMap(({ words }) => words);
+
+        /** Each word at its place, or wherever it has fallen. */
         const spell = ({ el, words }: Heading, scatterOf: (word: Word) => number): Spelling[] => {
             const { x, y } = boxOf(el);
+            const all = sentence();
 
             return words.map((word) => {
-                const fallen = word.loose ? fallenBy(word.loose.letter) : { x: 0, y: 0, turn: 0 };
+                const fallen = displacedBy(all.includes(word) ? all.length - 1 - all.indexOf(word) : Infinity);
 
                 const left = leftFor(el, word.y);
                 const taken = scatterOf(word);

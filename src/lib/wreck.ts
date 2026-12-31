@@ -1,6 +1,6 @@
 import { SplitText } from 'gsap/SplitText';
 import { gsap } from './gsap';
-import { letBreak } from './loose';
+import { letAllFall } from './loose';
 import { tell } from './world';
 
 const TYPED = 'break';
@@ -33,7 +33,7 @@ const letAllBreak = () => {
     const parts = [...texts.words, ...seen(PIECES)];
     const falls = parts.map((part) => window.innerHeight - part.getBoundingClientRect().bottom);
 
-    letBreak();
+    letAllFall(true);
     tell('wreck', { x: 0, y: window.innerHeight });
 
     wreck = gsap

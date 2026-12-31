@@ -93,13 +93,14 @@
     import { clamp01, gsap, prefersReducedMotion } from '../lib/gsap';
     import { isWide } from '../lib/layout';
     import { lettersEnd } from '../lib/letters';
-    import { letBreakOnce } from '../lib/loose';
+    import { holdsSmoke, letCrackOnce } from '../lib/loose';
     import { createPassenger } from '../lib/passenger';
     import { createPendulum } from '../lib/pendulum';
     import { createCarrier, createPigeons } from '../lib/pigeons';
     import { drawLine } from '../lib/pixels';
     import { bottomOf, boxOf, maxScroll } from '../lib/places';
     import { createSkywriter } from '../lib/skywriter';
+    import { play } from '../lib/sounds';
     import { lightFrom, sunlight } from '../lib/sun';
     import { view } from '../lib/view';
     import { letBlow, part, pushedBy } from '../lib/wind';
@@ -584,12 +585,12 @@
 
                 if (!isBelow) {
                     if (away < BLOWS_AWAY || skywriter?.isFlying(seconds))
-                        skywriter?.draw(paint, print, cell, columns, seconds, 1 - away / BLOWS_AWAY);
+                        skywriter?.draw(paint, print, cell, columns, seconds, holdsSmoke() ? 1 - away / BLOWS_AWAY : 0);
 
                     const isWriting = skywriter?.isFlying(seconds) ?? false;
 
                     // Once the plane is gone the sentence shows what it says, for whoever never touches its last word.
-                    if (wasWriting && !isWriting && away < BLOWS_AWAY) letBreakOnce();
+                    if (wasWriting && !isWriting && away < BLOWS_AWAY) letCrackOnce();
 
                     wasWriting = isWriting;
                     climb(away, seconds, delta);
@@ -636,6 +637,7 @@
         const isOnTheWayUp = () => awayFromTown() < CLIMBS;
 
         const pop = (now: number) => {
+            play('pop');
             popped = { at: now, x: grabbed.x, y: grabbed.y, radius: Math.round(grabbed.radius) };
             excitedAt = now;
             Object.assign(pull, { vx: 0, vy: 0 });

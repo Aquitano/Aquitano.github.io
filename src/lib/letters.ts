@@ -40,5 +40,15 @@ export const lettersIn = (top: number, bottom: number) => {
     };
 };
 
+/** The word at a place in cells, counted from the last one that the clouds spell right now. */
+export const wordAt = (x: number, y: number) => {
+    const at = words.findIndex(
+        ({ word, x: left, y: top }) =>
+            x >= left && x <= left + word.width && y >= top + word.ink.top && y <= top + word.ink.bottom,
+    );
+
+    return at < 0 ? undefined : words.length - 1 - at;
+};
+
 /** The last row in cells that a word takes up, or 0 without any. */
 export const lettersEnd = () => Math.max(0, ...words.map(({ word, y }) => y + word.ink.bottom));

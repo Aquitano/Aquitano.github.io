@@ -107,11 +107,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
        words as it does further up, so that there it only has to move. */
     .hero-words {
         --wide: calc(100vw - 2 * var(--gutter));
+        --above: calc(var(--header) + 1svh);
         --sky-height: calc(100svh - var(--header) - 118 * var(--cell));
         --leading: 1.13;
         --lines: 6;
         --type: min(var(--wide) / 7.15, var(--sky-height) / 7.6);
-        padding: calc(var(--header) + 1svh) var(--gutter) 0;
+        padding: var(--above) var(--gutter) 0;
         font-size: var(--type);
     }
 
@@ -124,6 +125,12 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
     .statement-part {
         display: block;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        :global(html[data-sky]:not([data-sky='off'])) [data-breaks] {
+            cursor: pointer;
+        }
     }
 
     /* The sun rests below the last line, halfway down to the hills or half behind them, and never behind a word. */
@@ -162,6 +169,11 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
             --reach: var(--sun);
             border-radius: 50%;
             background: linear-gradient(#fff9d8 8%, #fff4c1 21%, #ffd483 40%, #ffc56b 50%, #ffae4d 69%, #ffa845 79%);
+        }
+
+        :global(html[data-night]:not([data-sky])) .sun-rests::before,
+        :global(html[data-night]:not([data-sky])) .sun-rests::after {
+            content: none;
         }
     }
 
@@ -220,6 +232,14 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
 
         .sun-rests {
             left: 84vw;
+        }
+    }
+
+    /* The first line leaves room for the links beside it, and stands as far from the top of the screen as from its side.
+       Without a script the header has more in it. */
+    @media (orientation: landscape) and (scripting: enabled) {
+        .hero-words {
+            --above: calc(var(--gutter) - 0.12em);
         }
     }
 
@@ -294,7 +314,8 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
     import { awayFromTown, hidesSky } from '../lib/cloud';
     import { gsap, prefersReducedMotion } from '../lib/gsap';
     import { createGround, placeIn, placeOf, type Ground } from '../lib/grounds';
-    import { letBreak } from '../lib/loose';
+    import { wordAt } from '../lib/letters';
+    import { letBreak, letCrack, letMend, poke } from '../lib/loose';
     import { boxOf, isInside } from '../lib/places';
     import { waitFor, whenCalm } from '../lib/opening';
     import { sunlight } from '../lib/sun';
@@ -479,7 +500,8 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
                 for (const { wake } of lands) wake?.(share);
             };
 
-            if (!prefersReducedMotion()) {
+            // At night everybody is awake already.
+            if (!prefersReducedMotion() && !document.documentElement.hasAttribute('data-night')) {
                 const evening = { share: WAKES.lampsFrom };
                 wakeUp(evening.share);
                 whenCalm(() =>
@@ -558,9 +580,26 @@ const works = taglineHalves.proof.slice(0, -breaks.length);
         glitter().catch(() => {});
 
         if (!prefersReducedMotion()) {
-            for (const word of document.querySelectorAll('[data-breaks]')) {
-                word.addEventListener('pointerenter', letBreak);
+            for (const word of document.querySelectorAll<HTMLElement>('[data-breaks]')) {
+                word.addEventListener('pointerenter', ({ pointerType }) => {
+                    if (pointerType === 'mouse') letCrack();
+                });
+                word.addEventListener('pointerleave', ({ pointerType }) => {
+                    if (pointerType === 'mouse') letMend();
+                });
             }
+
+            answerTo('front', ({ x, y }, target) => {
+                const word = stage.contains(target.closest('[data-sky-words]'))
+                    ? wordAt(x / view.cell, y / view.cell)
+                    : undefined;
+
+                if (target.closest('[data-breaks]')) letBreak();
+                else if (word === undefined) return false;
+                else poke(word);
+
+                return true;
+            });
 
             const boat = stage.querySelector<HTMLElement>('[data-boat]');
 

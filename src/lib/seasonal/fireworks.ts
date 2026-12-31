@@ -1,5 +1,8 @@
 import { gsap, prefersReducedMotion } from '../gsap';
 import type { EffectRun } from '../seasons';
+import { wordAt } from '../letters';
+import { play } from '../sounds';
+import { view } from '../view';
 import { pixelIcon } from './sprite';
 import { GOLD, createStage, cssVar, everyFrame, nightUntil, random } from './stage';
 
@@ -8,7 +11,8 @@ type Particle = { x: number; y: number; vx: number; vy: number; age: number; ttl
 /** `reach` is how far the burst's sparks may fly, in cells. */
 type Spot = { x: number; y: number; reach: number };
 
-type Rocket = Particle & { reach: number };
+/** Somebody hears the ones that they have launched. */
+type Rocket = Particle & { reach: number; isHeard: boolean };
 
 export const icon = pixelIcon([
     '....#....',
@@ -109,7 +113,9 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
         host.addEventListener(
             'click',
             (e) => {
-                if (!(e.target instanceof Element && e.target.closest('a, button'))) handler(e);
+                const isTaken = e.target instanceof Element && e.target.closest('a, button, [data-breaks]') !== null;
+
+                if (!isTaken && wordAt(e.clientX / view.cell, e.clientY / view.cell) === undefined) handler(e);
             },
             { signal },
         );
@@ -135,15 +141,18 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
     let nextLaunch = onLoad ? 2.4 : 0.2;
 
     // Solves the launch velocity so the rocket peaks out exactly at the target when its fuse ends.
-    const launch = ({ x: toX, y: toY, reach }: Spot, flight: number) => {
+    const launch = ({ x: toX, y: toY, reach }: Spot, flight: number, isHeard = false) => {
         const x = toX + random(-20, 20);
         const y = stage.height - 40;
         const vy = (toY - y - 0.5 * GRAVITY * flight ** 2) / flight;
         const color = gsap.utils.random(palette);
-        rockets.push({ x, y, vx: (toX - x) / flight, vy, age: 0, ttl: flight, color, reach });
+        rockets.push({ x, y, vx: (toX - x) / flight, vy, age: 0, ttl: flight, color, reach, isHeard });
     };
 
-    onEmptyClick((e) => launch(clickSpot(e), CLICK_FLIGHT_S));
+    onEmptyClick((e) => {
+        launch(clickSpot(e), CLICK_FLIGHT_S, true);
+        play('rocket');
+    });
 
     everyFrame(signal, (_, dt) => {
         // Hero.astro hides it behind the clouds, where it is still on the screen.
@@ -166,6 +175,9 @@ export function start(signal: AbortSignal, { onLoad }: EffectRun) {
 
             if (rocket.age >= rocket.ttl) {
                 burst(rocket, rocket.color);
+
+                if (rocket.isHeard) play('bang');
+
                 rockets.splice(i, 1);
             } else {
                 streak(rocket, 1, 2);
