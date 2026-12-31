@@ -18,7 +18,7 @@ const seen = (selector: string) =>
     [...document.querySelectorAll<HTMLElement>(selector)].filter((el) => {
         const { top, bottom } = el.getBoundingClientRect();
 
-        return top < window.innerHeight && bottom > 0 && el.checkVisibility({ visibilityProperty: true });
+        return top < window.innerHeight && bottom > 0 && getComputedStyle(el).visibility === 'visible';
     });
 
 let wreck: gsap.core.Timeline | undefined;
