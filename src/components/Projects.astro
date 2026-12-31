@@ -178,6 +178,8 @@ const WORLDS = new Map<string, { sky: string; answers: AnswerName }>([
     .title .big-link {
         display: block;
         margin-bottom: calc(min(0, -1 * var(--up)) * var(--size));
+        /* A pixel higher than that of other links, or it would lie on the words below. */
+        text-underline-offset: calc((1 + var(--up)) * var(--size));
     }
 
     /* Otherwise the shade of the letters would underline them all the time. */
