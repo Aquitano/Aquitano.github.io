@@ -366,9 +366,8 @@ if (hero && !still) {
         ({ clientX: x, clientY: y, pointerType }) => {
             if (pointerType !== 'mouse') return;
 
-            if (isTaken) return moveTo({ x, y });
-
-            if (!lay || isOpening) lay = { x, y };
+            if (isTaken) moveTo({ x, y });
+            else if (!lay || isOpening) lay = { x, y };
             else if (Math.hypot(x - lay.x, y - lay.y) > TAKES_AFTER) moveTo({ x, y });
         },
         { passive: true },
@@ -378,7 +377,11 @@ if (hero && !still) {
     let screen = { ...view };
 
     onceResized(() => {
-        if (isTaken) return letGo();
+        if (isTaken) {
+            letGo();
+
+            return;
+        }
 
         const { width, height } = screen;
 

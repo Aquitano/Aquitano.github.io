@@ -100,7 +100,11 @@ function lowerSpider(host: HTMLElement, signal: AbortSignal, onLoad: boolean) {
         returning = setTimeout(() => {
             const box = web.getBoundingClientRect();
 
-            if (nearPointer(anchor.getBoundingClientRect().left, box.top + box.height * REST)) return returnLater(1500);
+            if (nearPointer(anchor.getBoundingClientRect().left, box.top + box.height * REST)) {
+                returnLater(1500);
+
+                return;
+            }
 
             returning = undefined;
             descend(0);
