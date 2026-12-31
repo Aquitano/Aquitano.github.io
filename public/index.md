@@ -34,6 +34,10 @@ I built these tools for it:
 - I built [BetterGaming](/work/bettergaming) with PHP and MySQL. I used Ajax to show games as you type.
 - I modelled the [Griffin Energy](/work/griffin-energy) can in Blender and animated it on the website for a fictional energy drink.
 
+## Writing
+
+- [Blog](/blog.md): technical posts, each with a Markdown copy at `/blog/<slug>.md`.
+
 ## Trust and contact
 
 - [About](/about.md)

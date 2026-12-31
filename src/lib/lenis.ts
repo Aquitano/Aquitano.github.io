@@ -103,7 +103,7 @@ function followAnchor(e: MouseEvent) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 
     const link = e.target instanceof Element ? e.target.closest('a') : null;
-    const target = link?.hash && document.getElementById(link.hash.slice(1));
+    const target = link?.hash && document.getElementById(decodeURIComponent(link.hash.slice(1)));
 
     if (!link || !target || link.host !== location.host || link.pathname !== location.pathname) return;
 

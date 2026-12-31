@@ -1,0 +1,158 @@
+---
+title: How this blog is built
+description: Posts are MDX files in this site's repository. The build renders code blocks and diagrams. Every post also has a Markdown copy for agents.
+date: 2026-11-25
+tags: [astro, mdx, tooling]
+draft: true
+---
+
+This is the first post, so it documents the blog itself. The code blocks, the diagrams and the list of sections on this page are examples of what it describes.
+
+## Posts are files
+
+A post is one `.mdx` file in `src/content/blog`. The file name becomes the URL. Astro checks the frontmatter against a schema at build time. A post with a missing date or a misspelled field fails the build instead of rendering a broken page.
+
+```mdx title="src/content/blog/a-post.mdx"
+---
+title: A post
+description: A short summary for the index and for link previews.
+date: 2026-11-25
+tags: [astro, mdx]
+---
+
+The first paragraph.
+```
+
+Setting `draft: true` keeps a post out of the production build. It still renders in `astro dev`, so a post can be written over several days without a long-lived branch.
+
+```ts title="src/content.config.ts" {8}
+const blog = defineCollection({
+    loader: glob({ pattern: '*.mdx', base: './src/content/blog' }),
+    schema: z.strictObject({
+        title: z.string(),
+        description: z.string(),
+        date: z.coerce.date(),
+        tags: z.array(z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)).default([]),
+        draft: z.boolean().default(false),
+    }),
+});
+```
+
+Posts are MDX, not plain Markdown, because a post can use components. The post page hands the shared ones to every post, so a post imports only the drawings that are its own. The prose stays Markdown, and a figure is a `<Figure>` tag around a drawing.
+
+<Figure caption="The build writes a page and a Markdown copy from one file.">
+    <Mermaid
+        label="One MDX file becomes an HTML page and a Markdown copy"
+        chart={`
+            flowchart TD
+                P[post.mdx] --> S[Code blocks]
+                S --> C[Figures and diagrams]
+                C --> H["/blog/post"]
+                P --> M["/blog/post.md"]
+        `}
+    />
+</Figure>
+
+## Code blocks
+
+[Expressive Code](https://expressive-code.com) renders fenced code at build time. It draws the frame, the file name and the copy button. Its background is a blue from the sky behind this page. Keywords are orange, strings are green, types are yellow and function names are light blue.
+
+Options go on the opening fence:
+
+| Fence option        | Result                               |
+| ------------------- | ------------------------------------ |
+| `title="main.go"`   | File name in the frame header        |
+| `{2,5-7}`           | Highlighted lines                    |
+| `ins={3}` `del={4}` | Added and removed lines              |
+| `wrap`              | Long lines wrap instead of scrolling |
+
+Added and removed lines get a green or red tint and a `+` or `-` marker. The code stays highlighted:
+
+```js title="astro.config.mjs" del={1} ins={2}
+integrations: [sitemap(/* ... */)],
+integrations: [expressiveCode(), mdx(), sitemap(/* ... */)],
+```
+
+Expressive Code has to come before `mdx()` in that list. Otherwise the build stops with this error:
+
+```text title="astro build" wrap
+Incorrect integration order: To allow code blocks on MDX pages to use astro-expressive-code, please move astroExpressiveCode() before mdx() in the "integrations" array of your Astro config file.
+```
+
+A fence in a shell language gets a terminal frame:
+
+```sh
+bun run dev
+```
+
+## Diagrams
+
+Flowcharts and sequence diagrams start as Mermaid source. [beautiful-mermaid](https://github.com/lukilabs/beautiful-mermaid) turns it into SVG while the site builds. The page ships the drawing and no diagram script.
+
+```mdx
+<Figure caption="An agent asks for a post as Markdown.">
+    <Mermaid
+        label="Content negotiation for a blog post"
+        chart={`
+            sequenceDiagram
+                participant A as Agent
+                participant M as Middleware
+                participant F as Files
+                A->>M: GET /blog/post
+                M->>F: rewrite to .md
+                F-->>A: text/markdown
+        `}
+    />
+</Figure>
+```
+
+<Figure caption="An agent asks for a post as Markdown.">
+    <Mermaid
+        label="Content negotiation for a blog post"
+        chart={`
+            sequenceDiagram
+                participant A as Agent
+                participant M as Middleware
+                participant F as Files
+                A->>M: GET /blog/post
+                M->>F: rewrite to .md
+                F-->>A: text/markdown
+        `}
+    />
+</Figure>
+
+The library comes with a font and colours of its own. The component removes that style block, and the stylesheet of the blog sets the ones of this site.
+
+A `<Figure>` can hold any other Astro component as well, such as an SVG drawn by hand. Its caption then stands in for the drawing in the Markdown copy.
+
+## The way through a post
+
+The sections of a post are on a dotted line, like the places in the menu of the home page. On a wide screen that list stays beside the text, and the balloon floats along it to where you are reading. Below it are the share of the post that you have read and the minutes that are left. On a phone the list is at the top of the post.
+
+The script takes a line a third of the way down the window as the place where you read. The balloon moves from one section to the next by the share of the section that is above that line:
+
+```ts title="src/components/blog/Contents.astro"
+const start = boxOf(from.heading).y;
+const share = to ? clamp01((line - start) / (boxOf(to.heading).y - start)) : 0;
+const down = (rows[here] ?? 0) + share * ((rows[here + 1] ?? 0) - (rows[here] ?? 0));
+```
+
+The minutes come from the build. It counts the words of the post and divides them by 220. Code blocks and figures count as no words.
+
+## A Markdown copy for agents
+
+The project pages of this site each have a Markdown copy, and so do posts. A request for a post with `Accept: text/markdown` returns its Markdown copy, as in the sequence diagram above. The copy includes the post metadata, prose and code samples. A Mermaid figure becomes a fenced chart.
+
+```sh
+curl -H "Accept: text/markdown" \
+    https://thomasbreindl.me/blog/how-this-blog-is-built
+```
+
+An endpoint generates the copies from the same collection as the pages. The middleware rewrites any post URL to the Markdown file of the same name, so a new post needs no change there.
+
+## Left out
+
+- **Comments.** The footer has an email address.
+- **A framework runtime.** A post adds two small scripts to the ones every page of this site loads. One moves the balloon. The other comes from Expressive Code. It runs the copy button and lets a keyboard scroll wide code blocks.
+- **Tag pages.** A tag links to the index, filtered to that tag.
+- **RSS.** A feed can wait until there are more posts.

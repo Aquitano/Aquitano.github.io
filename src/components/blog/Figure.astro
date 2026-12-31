@@ -1,0 +1,15 @@
+---
+interface Props {
+    /** Says what the figure shows, and stands in for a custom drawing in the Markdown copy. */
+    caption: string;
+}
+
+const { caption } = Astro.props;
+---
+
+<figure class="post-figure">
+    <div class="post-drawing">
+        <slot />
+    </div>
+    <figcaption>{caption}</figcaption>
+</figure>

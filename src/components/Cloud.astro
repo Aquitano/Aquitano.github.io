@@ -1,0 +1,67 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import bankFront from '../assets/cloud/bank-front.png';
+import bankUnder from '../assets/cloud/bank-under.png';
+
+interface Props extends HTMLAttributes<'div'> {
+    /** Nothing of it is on the first screen, which then does not wait for its pictures. */
+    later?: boolean;
+    /** Only its heads lie over what is above it. */
+    low?: boolean;
+}
+
+const { later, low, ...rest } = Astro.props;
+
+const bank = ({ width, height, src }: ImageMetadata) => `--w: ${width}; --h: ${height}; --bank: url(${src})`;
+---
+
+{/* What is written on it is easier to read than on the sky. The visitor goes up into it and comes out of its lower end. */}
+<div data-cloud {...rest} class:list={['cloud', { low }]}>
+    <div
+        data-later={later ? '' : undefined}
+        data-heads
+        class="bank heads"
+        style={bank(bankFront)}
+        aria-hidden="true"
+    ></div>
+    <slot />
+    <div data-later={later ? '' : undefined} class="bank under" style={bank(bankUnder)} aria-hidden="true"></div>
+</div>
+
+<style>
+    .cloud {
+        position: relative;
+        z-index: 2;
+        margin-bottom: 62svh;
+        overflow-x: clip;
+        background: var(--cloud);
+    }
+
+    .bank {
+        position: absolute;
+        inset-inline: 0;
+        height: calc(var(--shows, var(--h)) * var(--cell));
+        background: var(--bank) 50% 0 / calc(var(--w) * var(--cell)) calc(var(--h) * var(--cell)) repeat-x;
+        image-rendering: pixelated;
+        pointer-events: none;
+    }
+
+    .heads {
+        bottom: 100%;
+    }
+
+    .under {
+        top: 100%;
+    }
+
+    .low .heads {
+        --shows: 56;
+    }
+
+    /* The town scrolls out of the picture here, and only the heads of the bank lie over its meadow. */
+    @media (scripting: none), (prefers-reduced-motion: reduce) {
+        .heads {
+            --shows: 56;
+        }
+    }
+</style>

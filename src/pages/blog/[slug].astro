@@ -1,0 +1,114 @@
+---
+import { render } from 'astro:content';
+import mono from '../../assets/fonts/b612-mono-latin-400-normal.woff2?url';
+import Layout from '../../layouts/Layout.astro';
+import Cloud from '../../components/Cloud.astro';
+import Contents from '../../components/blog/Contents.astro';
+import Figure from '../../components/blog/Figure.astro';
+import Mermaid from '../../components/blog/Mermaid.astro';
+import Table from '../../components/blog/Table.astro';
+import Tags from '../../components/blog/Tags.astro';
+import { getPosts, isoDate, longDate } from '../../lib/blog';
+import { site } from '../../lib/data';
+import { minutesToRead } from '../../lib/reading';
+import '../../styles/post.css';
+
+export async function getStaticPaths() {
+    const posts = await getPosts();
+
+    return posts.map((post) => ({ params: { slug: post.id }, props: { post } }));
+}
+
+const { post } = Astro.props;
+
+const { Content, headings } = await render(post);
+
+const sections = headings.filter(({ depth }) => depth === 2);
+
+const minutes = minutesToRead(post.body);
+
+const { title, description, date, tags } = post.data;
+
+// As high as the list of posts, so the sky stays where it was.
+const UTC = '12:40';
+---
+
+<Layout title={`${title} | ${site.name}`} description={description} article={post.data} utc={UTC}>
+    <link slot="head" rel="preload" href={mono} as="font" type="font/woff2" crossorigin />
+    <main id="main-content" tabindex="-1" data-utc={UTC}>
+        <article>
+            <header class="head section-x relative z-10 pt-32 md:pt-36">
+                <h1 class="display max-w-[18ch] text-[clamp(2.25rem,5.4vw,5rem)] wrap-anywhere">{title}</h1>
+                <p class="mt-5 max-w-2xl text-lg leading-relaxed">{description}</p>
+                <p class="mt-4 flex flex-wrap gap-x-6 gap-y-1 text-muted">
+                    <span>
+                        <time datetime={isoDate(date)}>{longDate(date)}</time>, {minutes} min read
+                    </span>
+                    <Tags tags={tags} />
+                </p>
+            </header>
+            <Cloud low>
+                <div class="section-x paper">
+                    {sections.length > 0 && <Contents sections={sections} minutes={minutes} />}
+                    <div class="post-body" data-post>
+                        <Content components={{ table: Table, Figure, Mermaid }} />
+                    </div>
+                    <p class="all">
+                        <a href="/blog" class="link touch-target font-bold">
+                            All posts
+                        </a>
+                    </p>
+                </div>
+            </Cloud>
+        </article>
+    </main>
+    {/* Whoever comes to a section or back to the middle of a post sees the cloud before the script of the header is there. */}
+    <script is:inline>
+        {
+            const header = document.querySelector('[data-header]');
+            const cloud = document.querySelector('[data-cloud]');
+
+            const wear = () => {
+                if (document.documentElement.dataset.sky) return removeEventListener('scroll', wear);
+
+                const isInside = cloud.getBoundingClientRect().top < header.offsetHeight * 0.4;
+                header.toggleAttribute('data-on-cloud', isInside);
+                header.toggleAttribute('data-covered', isInside);
+            };
+
+            wear();
+            addEventListener('scroll', wear, { passive: true });
+        }
+    </script>
+</Layout>
+
+<style>
+    /* The heads of the cloud reach so far up. */
+    .head {
+        padding-bottom: calc(56 * var(--cell));
+    }
+
+    .paper {
+        display: grid;
+        gap: 3rem;
+        padding-block: calc(16 * var(--cell)) 4rem;
+        color: var(--ink);
+    }
+
+    .all .link {
+        text-decoration-color: var(--cloud-shade);
+    }
+
+    @media (width >= 64rem) {
+        .paper {
+            grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+            align-items: start;
+            column-gap: 4rem;
+        }
+
+        .post-body,
+        .all {
+            grid-column: 2;
+        }
+    }
+</style>

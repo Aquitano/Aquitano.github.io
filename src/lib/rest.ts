@@ -5,5 +5,5 @@ export function askForTheRest() {
     document.documentElement.toggleAttribute('data-rest', true);
 
     // The page sets it up once the sky is there. On its way it can already be.
-    if (document.querySelector('[data-cloud]')) import('./below').catch(() => {});
+    if (document.querySelector('[data-hero]')) import('./below').catch(() => {});
 }

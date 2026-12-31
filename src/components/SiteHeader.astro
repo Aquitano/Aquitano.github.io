@@ -52,16 +52,21 @@ const profiles = socials.flatMap(({ label, href }) => {
     return icon ? [{ label, href, icon }] : [];
 });
 
-const onHome = Astro.url.pathname === '/';
+const { pathname } = Astro.url;
 
-/** A phone has room for three. The home page shows what the next screen is about, and the others lead back to the projects. */
+const onHome = pathname === '/';
+
+/** On a phone the home page has room for three and shows what the next screen is about. The others lead back to the projects. */
 const NAV = [
     { label: 'Jobs', href: '/#experience' },
     { label: 'Agents', href: '/#agents', isWide: !onHome },
     { label: 'Projects', href: '/#work', isWide: onHome },
     { label: 'Stack', href: '/#stack', isWide: true },
+    { label: 'Blog', href: '/blog', isInMenu: onHome },
     { label: 'Contact', href: '/#contact' },
 ];
+
+const inBlog = /^\/blog\/?$/.test(pathname) ? 'page' : pathname.startsWith('/blog/') ? 'true' : undefined;
 
 /** Eight rows of the page's dithering, from nothing at the top to everything at the bottom. */
 const fade = pixelPath(
@@ -84,14 +89,22 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         <a href="/#top" data-waits={onHome ? '' : undefined} class="name touch-target">
             {site.name}
         </a>
-        <nav aria-label="Main navigation" data-waits={onHome ? '' : undefined} class="group nav">
-            {NAV.map(({ label, href, isWide }) => (
-                <a href={href} data-nav-link class:list={['nav-link link touch-target', isWide && 'wide']}>
+        <nav
+            aria-label="Main navigation"
+            data-waits={onHome ? '' : undefined}
+            class:list={['group nav', { away: !onHome }]}
+        >
+            {NAV.map(({ label, href, isWide, isInMenu }) => (
+                <a
+                    href={href}
+                    data-nav-link
+                    aria-current={href === '/blog' ? inBlog : undefined}
+                    class:list={['nav-link link touch-target', isWide && 'wide', isInMenu && 'in-menu']}
+                >
                     {label}
                 </a>
             ))}
         </nav>
-        {/* There is room for one more short link here. */}
         <div data-header-links class="group links">
             {profiles.map(({ label, href, icon }) => (
                 <Link href={href} rel="me noopener noreferrer" class="profile link touch-target">
@@ -188,9 +201,15 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         }
     }
 
+    @media (width < 70rem) and (scripting: enabled) {
+        .in-menu {
+            display: none;
+        }
+    }
+
     @media (width < 40rem) and (scripting: none) {
         .bar {
-            --takes: 310;
+            --takes: 352;
         }
     }
 
@@ -211,12 +230,11 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     @media (width >= 70rem) {
         .bar {
             --takes: 592;
-            display: grid;
-            grid-template-columns: 1fr auto 1fr;
         }
 
-        .links {
-            justify-self: end;
+        /* As much as the menu's button takes up on the home page, so that the links have the same place on every page. */
+        .away {
+            margin-right: calc(50 * var(--size));
         }
 
         .profile {
@@ -351,7 +369,8 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
     const cloud = document.querySelector<HTMLElement>('[data-cloud]');
 
     if (header && cloud) {
-        const still = prefersReducedMotion();
+        // Only the home page has fog in front of its cloud.
+        const still = prefersReducedMotion() || !document.querySelector('[data-fog]');
 
         gsap.ticker.add(() => {
             const { cell } = view;
@@ -362,7 +381,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
             // The heads of this cloud stay white at night, and so would the letters in front of them.
             const isInside = !isAbove && edges.top - (isNight ? CRESTS * cell : 0) < height * 0.4;
 
-            // Without motion there is no fog, and at night it is as dark as the letters would be.
+            // Without fog the cloud itself counts, and at night it is as dark as the letters would be.
             const isOnCloud = still || isNight ? isInside : !isAbove && fogTop() + HEADS * cell < height * 0.4;
 
             // Until the writing on the cloud gets here, the cloud itself is behind the header.
@@ -429,7 +448,7 @@ const fadeSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 8' shape
         });
     }
 
-    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link]'));
+    const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-nav-link][href*="#"]'));
 
     const byId = new Map(links.map((link) => [new URL(link.href).hash.slice(1), link]));
 
