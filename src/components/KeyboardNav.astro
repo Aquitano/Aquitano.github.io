@@ -179,18 +179,29 @@ const SHORTCUTS = [
     if (dialog) {
         let stops = stopsOnPage();
 
-        const currentIndex = () =>
-            Math.max(
-                0,
-                stops.findLastIndex(({ top }) => top <= targetScrollY() + 8),
-            );
+        const isHere = ({ top }: { top: number }) => Math.abs(top - targetScrollY()) <= 8;
 
-        // Clamped stops can share the current scroll position, and stepping back onto one would not move the page.
+        /** Stops beside each other share a scroll position, and then the one with the focus is where the visitor is. */
+        const focusedIndex = () => stops.findIndex((stop) => stop.el === document.activeElement && isHere(stop));
+
+        const currentIndex = () => {
+            const focused = focusedIndex();
+
+            return focused >= 0
+                ? focused
+                : Math.max(
+                      0,
+                      stops.findLastIndex(({ top }) => top <= targetScrollY() + 8),
+                  );
+        };
+
+        // Without the focus on one of them, stepping back onto a stop at the same position would change nothing.
         const previousIndex = () => {
-            const here = targetScrollY();
             let i = currentIndex() - 1;
 
-            while (i > 0 && Math.abs(stops[i].top - here) <= 8) i--;
+            if (focusedIndex() >= 0) return i;
+
+            while (i > 0 && isHere(stops[i])) i--;
 
             return i;
         };

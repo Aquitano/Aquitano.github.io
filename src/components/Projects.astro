@@ -172,10 +172,20 @@ const COLORS = new Map([
         );
     }
 
+    /* The keys j and k go from card to card, and some of them are side by side. */
+    .card:focus-visible .big-link {
+        text-decoration-line: underline;
+        text-decoration-color: currentColor;
+    }
+
     /* Whoever points at a link to a project sees which drawing it belongs to. */
     @media (prefers-reduced-motion: no-preference) {
         .card > :global(.toy) {
             transition: translate 120ms steps(2);
+        }
+
+        .card:focus-visible > :global(.toy) {
+            translate: 0 calc(-2 * var(--dot));
         }
 
         @media (hover: hover) and (pointer: fine) {
@@ -193,8 +203,8 @@ const COLORS = new Map([
         }
     }
 
-    /* A tablet has room for two of them beside each other. */
-    @media (orientation: portrait) and (width >= 44rem) {
+    /* A tablet has room for two of them beside each other, and so has a small window that is wider than high. */
+    @media (orientation: portrait) and (width >= 44rem), (orientation: landscape) and (width < 44rem) {
         .tiles {
             --columns: 2;
             --lines: 2;
