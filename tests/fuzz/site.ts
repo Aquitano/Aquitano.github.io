@@ -102,14 +102,33 @@ export const everyFlightLands = always(
 /** Only those in sight, because a drawing that nobody sees waits until somebody does. */
 const games = extract(({ document, window }) =>
     [...document.querySelectorAll<HTMLElement>('[data-operate][data-busy]')].flatMap((game) => {
-        const { top, bottom } = game.getBoundingClientRect();
+        const { left, top, right, bottom } = game.getBoundingClientRect();
+        const hasFocus = game === document.activeElement;
 
-        return bottom > 0 && top < window.innerHeight ? [game.dataset.operate ?? ''] : [];
+        return bottom > 0 && top < window.innerHeight ? [{ left, top, right, bottom, hasFocus }] : [];
     }),
 );
 
+/** Whoever plays on while a game still runs makes it start over. */
+const playsOn = () => {
+    const action = lastAction.current;
+
+    if (action === null) return false;
+
+    const isOnGame = ({ x, y }: { x: number; y: number }) =>
+        games.current.some(({ left, top, right, bottom }) => x >= left && x <= right && y >= top && y <= bottom);
+
+    if (isAction(action, 'Click')) return isOnGame(action.Click.point);
+
+    if (isAction(action, 'MouseDrag')) return isOnGame(action.MouseDrag.from) || isOnGame(action.MouseDrag.to);
+
+    return isAction(action, 'PressKey') && games.current.some(({ hasFocus }) => hasFocus);
+};
+
 export const everyGameEnds = always(
-    now(() => games.current.length > 0).implies(eventually(() => games.current.length === 0).within(20, 'seconds')),
+    now(() => games.current.length > 0).implies(
+        eventually(() => games.current.length === 0 || playsOn()).within(20, 'seconds'),
+    ),
 );
 
 /* Switches */
