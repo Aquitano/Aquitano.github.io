@@ -120,8 +120,8 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
 
     const cornerIn = (frame: Frame): Corner => {
         const fits = Math.min(frame.width / art.width, frame.height / art.height);
-        // The largest whole number of screen pixels that fits
-        const size = Math.max(1, Math.floor(fits * scale + 0.001)) / scale;
+        // The largest whole number of screen pixels that fits, with the slack of the image it replaces (--slack)
+        const size = Math.max(1, Math.floor((fits + 0.02) * scale)) / scale;
 
         return { size, left: snap(frame.x + half * size) - half * size, top: snap(frame.top) };
     };

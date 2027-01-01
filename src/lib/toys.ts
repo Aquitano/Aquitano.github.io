@@ -108,7 +108,8 @@ const letOperate = (toy: Toy, operate: HTMLElement) => {
 
         const reached = Math.round((altitude / flight.ceiling) * HEIGHT_STEPS);
 
-        if (reached !== step) play('height', reached);
+        // Once the probe is back at rest, the same height is heard again.
+        if (reached !== step || !picture.isOperating()) play('height', reached);
 
         step = reached;
 
