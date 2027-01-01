@@ -1,7 +1,6 @@
 import { dig } from './holes';
 import { isInside } from './places';
-import type { Fill, Paint } from './pixels';
-import { touchScenery } from './scenery';
+import type { Paint } from './pixels';
 import { view } from './view';
 import type { Point } from './world';
 
@@ -17,8 +16,6 @@ type Answer = {
     lasts: number;
     /** It only sets off upwards. */
     rises?: boolean;
-    /** It leaves a trail and crosses the sky. */
-    shoots?: boolean;
 };
 
 const ANSWERS = {
@@ -39,16 +36,6 @@ const ANSWERS = {
         falls: 30,
         keeps: 0.05,
         lasts: 0.4,
-    },
-    ice: {
-        drawn: [['ww', 'wi'], ['w'], ['.w', 'wi', 'id']],
-        colors: { w: '#ffffff', i: '#9fdcf6', d: '#4d8fc9' },
-        count: 14,
-        speed: 78,
-        falls: 170,
-        keeps: 0.4,
-        lasts: 0.9,
-        rises: true,
     },
     hearts: {
         drawn: [
@@ -89,25 +76,6 @@ const ANSWERS = {
         lasts: 1.1,
         rises: true,
     },
-    sparks: {
-        drawn: [['y'], ['w'], ['.y.', 'ywy', '.y.']],
-        colors: { y: '#ffb84d', w: '#fff6cf' },
-        count: 16,
-        speed: 88,
-        falls: 90,
-        keeps: 0.12,
-        lasts: 0.8,
-    },
-    star: {
-        drawn: [['w']],
-        colors: { w: '#ffffff' },
-        count: 1,
-        speed: 210,
-        falls: 0,
-        keeps: 1,
-        lasts: 0.8,
-        shoots: true,
-    },
 } satisfies Record<string, Answer>;
 
 export type AnswerName = keyof typeof ANSWERS;
@@ -122,8 +90,6 @@ type Bit = { drawn: string[]; vx: number; vy: number; late: number };
 const OPERATED =
     'a, button, summary, input, dialog, [role="slider"], [popover], [data-toy], [data-demo], [data-heading]';
 
-const TRAIL = 26;
-
 const now = () => performance.now() / 1000;
 
 let flying: Flying[] = [];
@@ -133,15 +99,14 @@ export const sendAnswer = (name: AnswerName, x: number, y: number) => {
     const answer: Answer = ANSWERS[name];
 
     const bits = Array.from({ length: answer.count }, (_, i): Bit => {
-        const turn = answer.rises ? Math.PI * (1.15 + Math.random() * 0.7) : (i / answer.count) * Math.PI * 2;
-        const angle = answer.shoots ? Math.PI * (0.12 + Math.random() * 0.1) : turn;
-        const speed = answer.speed * (answer.shoots ? 1 : 0.45 + Math.random() * 0.75);
+        const angle = answer.rises ? Math.PI * (1.15 + Math.random() * 0.7) : (i / answer.count) * Math.PI * 2;
+        const speed = answer.speed * (0.45 + Math.random() * 0.75);
 
         return {
             drawn: answer.drawn[i % answer.drawn.length],
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed,
-            late: answer.shoots ? 0 : Math.random() * 0.08,
+            late: Math.random() * 0.08,
         };
     });
 
@@ -169,8 +134,6 @@ export function createAnswers() {
 
         if (getSelection()?.isCollapsed === false) return;
 
-        if (touchScenery(target, { x, y })) return;
-
         const place = target.closest<HTMLElement>('[data-answers]');
         const name = place?.dataset.answers;
 
@@ -181,7 +144,7 @@ export function createAnswers() {
 
     return {
         isFlying: () => flying.length > 0,
-        draw: (paint: Paint, fill: Fill, cell: number) => {
+        draw: (paint: Paint, cell: number) => {
             const seconds = now();
             flying = flying.filter(({ at, answer }) => seconds - at < answer.lasts + 0.1);
 
@@ -194,24 +157,9 @@ export function createAnswers() {
 
                     if (age < 0 || left <= 0) continue;
 
-                    const flown = answer.keeps === 1 ? age : (answer.keeps ** age - 1) / Math.log(answer.keeps);
+                    const flown = (answer.keeps ** age - 1) / Math.log(answer.keeps);
                     const px = x + vx * flown;
                     const py = y + vy * flown + (answer.falls * age * age) / 2 + moved;
-
-                    if (answer.shoots) {
-                        for (let i = 0; i < TRAIL * left; i++) {
-                            const back = i / answer.speed;
-                            fill(
-                                px - vx * back,
-                                py - vy * back,
-                                1,
-                                1,
-                                i < 3 ? '#ffffff' : i < 11 ? '#c9c2ff' : '#6a5fc4',
-                            );
-                        }
-
-                        continue;
-                    }
 
                     // It gets smaller by whole drawings and never fades.
                     const rows = left < 0.25 ? [drawn[0].replace(/\./g, '').slice(0, 1)] : drawn;

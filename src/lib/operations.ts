@@ -1,4 +1,4 @@
-import { chartOf, INK, tileOf, type Act } from './acts';
+import { chartOf, INK, TILE, tileOf, type Act } from './acts';
 import { clamp01, gsap } from './gsap';
 import type { Art, Pixel } from './picture';
 import { chanceOf } from './pixels';
@@ -9,8 +9,9 @@ import type { Point } from './world';
  * up complete again.
  */
 export type Operation = {
-    /** Starts it, at a place in the picture's own pixels if somebody has pointed at one. */
-    press: (now: number, at?: Point) => void;
+    /** Starts it, at a place in the picture's own pixels if somebody has pointed at one, and says whether anything comes
+     *  of it. */
+    press: (now: number, at?: Point) => boolean;
     /** What the picture draws for one of its pixels, like an `Act`. */
     show: (pixel: Pixel, now: number) => Pixel[];
     isBusy: (now: number) => boolean;
@@ -34,6 +35,14 @@ const restore: Operate = (art, calm) => {
     const gone = new Map<number, { left: number; back: number }>();
     let whole = -Infinity;
 
+    /** The logo has gaps, and whoever clicks on one of them means the tile beside it. */
+    const nearest = ({ x, y }: Point) => {
+        const distanceTo = (tile: number) =>
+            Math.hypot(((tile % 6) + 0.5) * TILE - art.width / 2 - x, (Math.floor(tile / 6) + 0.5) * TILE - y);
+
+        return tiles.toSorted((a, b) => distanceTo(a) - distanceTo(b))[0];
+    };
+
     const isIn = (tile: number, now: number) => now >= (gone.get(tile)?.back ?? -Infinity) + RESTORE.flies;
 
     return {
@@ -42,10 +51,10 @@ const restore: Operate = (art, calm) => {
             const there = tiles.filter((tile) => isIn(tile, now));
 
             const hit = at
-                ? there.filter((tile) => tile === tileOf(art.width, at))
+                ? there.filter((tile) => tile === nearest(at))
                 : gsap.utils.shuffle([...there]).slice(0, RESTORE.lost);
 
-            if (!hit.length) return;
+            if (!hit.length) return false;
 
             for (const tile of hit) gone.set(tile, { left: now, back: Infinity });
 
@@ -57,6 +66,8 @@ const restore: Operate = (art, calm) => {
             }
 
             whole = now + RESTORE.waits + (missing.length - 1) * RESTORE.each + RESTORE.flies;
+
+            return true;
         },
         isBusy: (now) => now < whole + RESTORE.compares,
         show: (pixel, now) => {
@@ -113,6 +124,8 @@ const fly: Operate = (art, calm) => {
             from = columnAt(now);
             to = clamp(0, art.width - 1, (at?.x ?? 0) + art.width / 2);
             moved = now;
+
+            return true;
         },
         isBusy: (now) => now - moved < FLIGHT.stays + FLIGHT.returns,
         show: (pixel, now) =>
@@ -127,7 +140,11 @@ const replay =
         let began = -Infinity;
 
         return {
-            press: (now) => (began = now),
+            press: (now) => {
+                began = now;
+
+                return true;
+            },
             isBusy: (now) => !calm && now - began < lasts,
             show: (pixel, now) => act(pixel, Math.min(1, (now - began) / lasts)),
         };
@@ -140,7 +157,11 @@ const spin: Operate = (_, calm) => {
     let began = -Infinity;
 
     return {
-        press: (now) => (began = now),
+        press: (now) => {
+            began = now;
+
+            return true;
+        },
         isBusy: (now) => !calm && now - began < COIN.lasts,
         show: (pixel, now) => {
             const share = clamp01((now - began) / COIN.lasts);
@@ -183,7 +204,11 @@ const fizz: Operate = (art, calm) => {
     const last = art.pixels.at(-1);
 
     return {
-        press: (now) => (began = now),
+        press: (now) => {
+            began = now;
+
+            return true;
+        },
         isBusy: (now) => !calm && now - began < FIZZ.lasts,
         show: (pixel, now) => {
             const age = now - began;

@@ -10,7 +10,7 @@ export type Act = (pixel: Pixel, share: number) => Pixel[];
 export const INK = 'rgb(250 246 236)';
 
 /** The logo is six tiles wide and six tall, and a tile takes nine pixels with the gap beside it. */
-const TILE = 9;
+export const TILE = 9;
 
 /** Which of the logo's tiles a pixel belongs to, counted row by row. */
 export const tileOf = (width: number, { x, y }: Point) => Math.floor(y / TILE) * 6 + Math.floor((x + width / 2) / TILE);

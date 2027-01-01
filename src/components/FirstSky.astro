@@ -1,14 +1,7 @@
 ---
-import { build } from 'vite';
+import { inlineScript } from '../lib/inlineScript';
 
-/** Browsers paint a script of their own accord only once all of the page is there, and this one has to run before that. */
-const built = await build({
-    configFile: false,
-    logLevel: 'silent',
-    build: { write: false, minify: true, lib: { entry: 'src/lib/firstSky.ts', formats: ['iife'], name: 'firstSky' } },
-});
-
-const result = [built].flat().find((made) => 'output' in made);
+const code = await inlineScript('src/lib/firstSky.ts', 'firstSky');
 ---
 
-<script is:inline id="first-sky" set:html={result?.output[0].code}></script>
+<script is:inline id="first-sky" set:html={code}></script>
