@@ -374,7 +374,16 @@ const properties = {
 
         if (hash !== '#work') faults.push(`the address says "${hash}" instead of "#work"`);
 
-        for (const opened of [tabs, wheels, opens, walks]) {
+        // The page is there already, but the wheel is about to take it away.
+        const stays = await open(browser, url, { path: '#contact' });
+        await stays.page.mouse.move(600, 400);
+        await stays.page.mouse.wheel(0, -2500);
+        await stays.page.locator('[data-nav-link][href*="#contact"]').click();
+        await pass(stays.page, 3000);
+
+        if ((await whereIs(stays)).left > 4) faults.push('the wheel goes on after a click on a link');
+
+        for (const opened of [tabs, wheels, opens, walks, stays]) {
             faults.push(...(await faultsOf(opened)));
             await opened.page.context().close();
         }

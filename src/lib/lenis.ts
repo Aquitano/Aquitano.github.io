@@ -225,6 +225,8 @@ function glideTo(
     }: { immediate?: boolean; place?: HTMLElement; seconds?: number; onComplete?: () => void } = {},
 ) {
     const userData = {};
+    // Or the wheel goes on turning the page, if that is at the destination already.
+    instance.reset();
     // It only notices a while later that the page has become longer, as it does when a job opens.
     instance.resize();
     const destination = clamp(0, instance.limit, top);
