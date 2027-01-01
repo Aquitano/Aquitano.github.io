@@ -56,6 +56,7 @@ export function initSmoothScroll() {
     document.addEventListener('click', followAnchor);
     window.addEventListener('keydown', letKeysScroll);
     window.addEventListener('keydown', tabFromHere);
+    window.addEventListener('keydown', tabOnTheWay);
     window.addEventListener('popstate', focusRestored);
 }
 
@@ -95,6 +96,39 @@ function tabFromHere({ key }: KeyboardEvent) {
     abandoned = undefined;
 }
 
+/** The menu bar and whatever else stays where it is while the page scrolls. */
+const isFixed = (element: HTMLElement) => {
+    let outer = element;
+
+    while (outer.offsetParent instanceof HTMLElement) outer = outer.offsetParent;
+
+    return getComputedStyle(outer).position === 'fixed';
+};
+
+/** Tab can lead away from where the page is gliding to, and then the page follows the focus instead. */
+function tabOnTheWay({ key }: KeyboardEvent) {
+    if (key !== 'Tab' || lenis?.isScrolling !== 'smooth') return;
+
+    // The browser moves the focus after it has fired the event.
+    requestAnimationFrame(() => {
+        const { activeElement: focused } = document;
+
+        // After the last link of the page the focus leaves it, and then it is the body that has it.
+        if (!(focused instanceof HTMLElement) || focused === document.body) return;
+
+        if (focused === jumpUnderWay()?.place || isFixed(focused)) return;
+
+        const { top, bottom } = focused.getBoundingClientRect();
+        const moves = window.scrollY - targetScrollY();
+        const isSeenThere = top + moves >= 0 && bottom + moves <= window.innerHeight;
+
+        if (isSeenThere) return;
+
+        stopGlide();
+        bringIntoView(focused);
+    });
+}
+
 /**
  * Links within the page scroll there. Lenis can do this too, but it lets the browser jump as well, and then the
  * destination shows for a frame before the scroll starts.
@@ -109,16 +143,19 @@ function followAnchor(e: MouseEvent) {
 
     e.preventDefault();
 
-    if (jumpUnderWay()?.place === target) {
+    const isOnTheWay = jumpUnderWay()?.place === target;
+
+    if (!isOnTheWay) rememberCutShort();
+
+    neverReached.delete(target);
+
+    if (link.hash !== location.hash) history.pushState(null, '', link.hash);
+
+    if (isOnTheWay) {
         focusOn(target);
 
         return;
     }
-
-    rememberCutShort();
-    neverReached.delete(target);
-
-    if (link.hash !== location.hash) history.pushState(null, '', link.hash);
 
     scrollToTarget(target, { seconds: Number(link.dataset.seconds) || undefined });
     focusOn(target);
@@ -180,14 +217,27 @@ export function targetScrollY() {
 function glideTo(
     instance: Lenis,
     top: number,
-    { immediate = false, place, seconds }: { immediate?: boolean; place?: HTMLElement; seconds?: number } = {},
+    {
+        immediate = false,
+        place,
+        seconds,
+        onComplete,
+    }: { immediate?: boolean; place?: HTMLElement; seconds?: number; onComplete?: () => void } = {},
 ) {
     const userData = {};
+    // Or the wheel goes on turning the page, if that is at the destination already.
+    instance.reset();
+    // It only notices a while later that the page has become longer, as it does when a job opens.
+    instance.resize();
     const destination = clamp(0, instance.limit, top);
     const duration = seconds ?? jumpSeconds(Math.abs(destination - window.scrollY));
     jumps.set(userData, { top: destination, place });
-    instance.scrollTo(destination, { immediate, duration, easing: jumpEase, userData });
+    instance.scrollTo(destination, { immediate, duration, easing: jumpEase, userData, onComplete });
 }
+
+/** The scroll position at which a place is where a link leads to. */
+const topOf = (place: HTMLElement) =>
+    place.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(place).scrollMarginTop) || 0);
 
 /** Without Lenis, as under reduced motion, the browser goes there at once. */
 export function scrollToTarget(
@@ -200,8 +250,17 @@ export function scrollToTarget(
         return;
     }
 
-    const margin = parseFloat(getComputedStyle(place).scrollMarginTop) || 0;
-    glideTo(lenis, place.getBoundingClientRect().top + window.scrollY - margin, { immediate, place, seconds });
+    const instance = lenis;
+
+    // A job that opens meanwhile moves everything below it. Lenis forgets the jump right after it has told of its end.
+    const arrive = () => {
+        instance.resize();
+
+        if (Math.abs(clamp(0, instance.limit, topOf(place)) - window.scrollY) > 4)
+            glideTo(instance, topOf(place), { place });
+    };
+
+    glideTo(instance, topOf(place), { immediate, place, seconds, onComplete: () => queueMicrotask(arrive) });
 }
 
 /**

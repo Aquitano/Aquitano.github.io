@@ -1,7 +1,6 @@
 import { setUpDemos } from './demos';
 import { prefersReducedMotion } from './gsap';
 import { letHeadingsAnswer } from './headings';
-import { letSceneryPlayAlong } from './scenery';
 import { setUpToys } from './toys';
 import { letWordBreakAll } from './wreck';
 
@@ -10,7 +9,6 @@ export function setUpBelow() {
     setUpDemos();
     setUpToys();
     letHeadingsAnswer();
-    letSceneryPlayAlong();
 
     if (!prefersReducedMotion()) letWordBreakAll();
 }

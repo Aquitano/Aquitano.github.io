@@ -300,18 +300,18 @@ export const stack: { label: string; text?: string; tools: Tool[] }[] = [
 
 export const cue = 'Scroll to launch';
 
-/** What the keys below the pictures say: what a visitor can do, what is going on then, and how it ends, which is only read aloud. */
+/** What a visitor can do with the picture of a project, and how it ends. Both are only read aloud. */
 export const operations = {
-    'aqt-sync': { does: 'Knock out tiles', says: 'Restoring', ends: 'The restored logo matches the original.' },
-    'aqt-health': { does: 'Take the pulse', says: 'Beating', ends: 'The heart rests again.' },
-    'chill-flow': { does: 'Move the bars', says: 'Moving', ends: 'The bars stand still again.' },
-    bettergaming: { does: 'Spin the coin', says: 'Spinning', ends: 'The coin lies still.' },
-    'griffin-energy': { does: 'Shake the can', says: 'Shaking', ends: 'The can is empty.' },
+    'aqt-sync': { does: 'Knock out tiles', ends: 'The restored logo matches the original.' },
+    'aqt-health': { does: 'Take the pulse', ends: 'The heart rests again.' },
+    'chill-flow': { does: 'Move the bars', ends: 'The bars stand still again.' },
+    bettergaming: { does: 'Spin the coin', ends: 'The coin lies still.' },
+    'griffin-energy': { does: 'Shake the can', ends: 'The can is empty.' },
     'frontiers-to-space': { does: 'Drag across the chart' },
 };
 
 export const isOperable = (id: string): id is keyof typeof operations => id in operations;
 
-/** What the key below the flight says while somebody moves the probe. */
+/** What it says below the flight while somebody moves the probe. */
 export const readingOf = (metres: number, clock: string) =>
     `${metres.toLocaleString('en', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m, ${clock} UTC`;

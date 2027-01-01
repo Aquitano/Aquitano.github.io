@@ -1,9 +1,11 @@
 import { actFor } from './acts';
+import { sendAnswer, type AnswerName } from './answers';
 import { readingOf } from './data';
-import { clockOf, readingAfter } from './flight';
+import { clockOf, flight, readingAfter } from './flight';
 import { clamp01, gsap, prefersReducedMotion } from './gsap';
 import { operationFor } from './operations';
 import { createPicture, readArt, type Frame, type Picture } from './picture';
+import { play, type Sound } from './sounds';
 import { view } from './view';
 import type { Point } from './world';
 
@@ -25,7 +27,20 @@ const STEPS = new Map([
     ['End', 100],
 ]);
 
+/** What a picture sounds like when somebody operates it and when it is done, and what flies up from it. */
+const REPLIES = new Map<string, { sound: Sound; done?: Sound; answer?: AnswerName }>([
+    ['aqt-sync', { sound: 'knock', done: 'whole' }],
+    ['aqt-health', { sound: 'pulse', answer: 'hearts' }],
+    ['chill-flow', { sound: 'track', answer: 'notes' }],
+    ['bettergaming', { sound: 'coin', answer: 'coins' }],
+    ['griffin-energy', { sound: 'can' }],
+]);
+
+/** How many steps the sound takes from the ground up to where the balloon bursts. */
+const HEIGHT_STEPS = 14;
+
 type Toy = {
+    root: HTMLElement;
     operate: HTMLElement | null;
     /** The value of a slider whose picture is at rest. */
     rests: string | null;
@@ -48,19 +63,30 @@ const onCanvas = ({ canvas }: Toy, { x, y }: Point): Point => {
 
 const letOperate = (toy: Toy, operate: HTMLElement) => {
     const { picture } = toy;
-    const key = operate.querySelector('[data-operate-key]');
-    const isOnKey = (target: EventTarget | null) => target instanceof Node && (key?.contains(target) ?? false);
     const at = ({ clientX: x, clientY: y }: MouseEvent) => onCanvas(toy, { x, y });
 
     if (operate.getAttribute('role') !== 'slider') {
-        operate.addEventListener('click', (e) =>
-            picture.operate(toy.frame, e.detail && !isOnKey(e.target) ? at(e) : undefined),
-        );
+        const reply = REPLIES.get(operate.dataset.operate ?? '');
+        let hits = 0;
+
+        const press = (point?: Point) => {
+            if (picture.operate(toy.frame, point) && reply) play(reply.sound, hits++);
+        };
+
+        operate.addEventListener('click', (e) => {
+            // A key has no place on the screen.
+            press(e.detail ? at(e) : undefined);
+
+            if (!reply?.answer || prefersReducedMotion()) return;
+
+            const { left, top, width, height } = operate.getBoundingClientRect();
+            const from = e.detail ? { x: e.clientX, y: e.clientY } : { x: left + width / 2, y: top + height / 2 };
+            sendAnswer(reply.answer, from.x, from.y);
+        });
 
         // Only a mouse, because a finger that moves scrolls the page.
         operate.addEventListener('pointermove', (e) => {
-            if (e.buttons && e.pointerType === 'mouse' && picture.sweeps && !isOnKey(e.target))
-                picture.operate(toy.frame, at(e));
+            if (e.buttons && e.pointerType === 'mouse' && picture.sweeps) press(at(e));
         });
 
         return;
@@ -68,6 +94,7 @@ const letOperate = (toy: Toy, operate: HTMLElement) => {
 
     const says = operate.querySelector('[data-says]');
     let start: Point = { x: 0, y: 0 };
+    let step: number | undefined;
 
     const goTo = (share: number) => {
         const box = picture.boxIn(toy.frame);
@@ -79,6 +106,13 @@ const letOperate = (toy: Toy, operate: HTMLElement) => {
 
         if (says) says.textContent = reading;
 
+        const reached = Math.round((altitude / flight.ceiling) * HEIGHT_STEPS);
+
+        // Once the probe is back at rest, the same height is heard again.
+        if (reached !== step || !picture.isOperating()) play('height', reached);
+
+        step = reached;
+
         picture.operate(toy.frame, { x: box.x + to * box.width, y: box.y });
     };
 
@@ -88,7 +122,7 @@ const letOperate = (toy: Toy, operate: HTMLElement) => {
     };
 
     operate.addEventListener('pointerdown', (e) => {
-        if (e.button || isOnKey(e.target)) return;
+        if (e.button) return;
 
         operate.setPointerCapture(e.pointerId);
         start = { x: e.clientX, y: e.clientY };
@@ -106,12 +140,12 @@ const letOperate = (toy: Toy, operate: HTMLElement) => {
     }
 
     operate.addEventListener('keydown', (e) => {
-        const step = STEPS.get(e.key);
+        const by = STEPS.get(e.key);
 
-        if (step === undefined) return;
+        if (by === undefined) return;
 
         e.preventDefault();
-        goTo((Number(operate.getAttribute('aria-valuenow')) + step) / 100);
+        goTo((Number(operate.getAttribute('aria-valuenow')) + by) / 100);
     });
 };
 
@@ -141,14 +175,13 @@ const setUp = async (root: HTMLElement): Promise<Toy | undefined> => {
 
     const frame = { x: 0, top: 0, width: 0, height: 0 };
     const rests = operate?.getAttribute('aria-valuenow') ?? null;
-    const toy: Toy = { operate, rests, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
+    const toy: Toy = { root, operate, rests, canvas, picture, frame, isSeen: false, stir: { share: 0 }, shown: '' };
 
     new ResizeObserver(([{ contentRect }]) => {
         const { width, height } = contentRect;
         picture.resize();
         Object.assign(frame, { x: width * (0.5 + AROUND), top: height * AROUND, width, height });
         toy.shown = '';
-        root.toggleAttribute('data-ready', true);
     }).observe(stand);
 
     new IntersectionObserver(([{ isIntersecting }]) => (toy.isSeen = isIntersecting)).observe(canvas);
@@ -193,7 +226,7 @@ export function setUpToys() {
 
     gsap.ticker.add((seconds) => {
         for (const toy of toys) {
-            const { picture, operate, rests, frame, pointer, stir } = toy;
+            const { root, picture, operate, rests, frame, pointer, stir } = toy;
 
             if (!toy.isSeen || !frame.width) continue;
 
@@ -210,12 +243,18 @@ export function setUpToys() {
                 }
 
                 if (status) status.textContent = isBusy ? '' : (operate.dataset.ends ?? '');
+
+                const done = REPLIES.get(operate.dataset.operate ?? '')?.done;
+
+                if (!isBusy && done) play(done);
             }
 
             if (key === toy.shown) continue;
 
             toy.shown = key;
             picture.draw(frame, pointer && onCanvas(toy, pointer), stir.share);
+            // It takes the place of the image, which stays until there is something to see instead.
+            root.toggleAttribute('data-ready', true);
         }
     });
 }

@@ -117,6 +117,9 @@ const { km } = Astro.props;
             });
         });
 
+    // Setting up the sky would hold up a drawing that is on its way here. The still picture of it is up already.
+    await window.drawingLanded;
+
     const root = document.documentElement;
 
     const canvas = document.querySelector<HTMLCanvasElement>('[data-sky]');

@@ -7,6 +7,7 @@
         "build": "astro build",
         "test": "bun test",
         "test:ui": "bun tests/ui/run.ts",
+        "fuzz": "bombadil browser fuzz --headless --time-limit-fuzz 5m --time-limit-run 50s http://localhost:4321/ tests/fuzz/site.ts",
         "check": "astro check && oxlint --deny-warnings && oxfmt --check && bun test",
         "preview": "astro preview",
         "lint": "oxlint",
@@ -33,6 +34,7 @@
         "tailwindcss": "^4.3.5"
     },
     "devDependencies": {
+        "@antithesishq/bombadil": "0.9.0",
         "@astrojs/check": "^0.9.12",
         "@oxlint/plugins": "1.99.0",
         "oxfmt": "0.84.0",

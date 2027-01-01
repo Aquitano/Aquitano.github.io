@@ -12,8 +12,8 @@ const { id, art } = Astro.props;
 const operable = isOperable(id) ? id : undefined;
 ---
 
-{/* A picture made of blocks, and the key below it that says what a visitor can do with it. The key and the picture are
-    one button. A flight has a place that somebody chooses, and everything else only happens. */}
+{/* A picture made of blocks that answers whoever clicks on it. Nothing on it says so, but it is read aloud. A flight has a
+    place that somebody chooses, and everything else only happens. */}
 <div data-toy={id} class="toy" style={`--w: ${art.width}; --h: ${art.height}`}>
     <div data-toy-stand class="stand">
         <img
@@ -39,35 +39,39 @@ const operable = isOperable(id) ? id : undefined;
             aria-valuenow="74"
             class="operate slides"
         >
-            <span data-operate-key class="key pixel">
-                <span class="does">{operations[operable].does}</span>
-                <span data-says class="says" />
-            </span>
+            <span data-says class="reading pixel" />
         </div>
     )}
     {operable && operable !== 'frontiers-to-space' && (
-        <button data-operate={id} data-ends={operations[operable].ends} type="button" class="operate">
-            <span data-operate-key class="key pixel">
-                <span class="does">{operations[operable].does}</span>
-                <span aria-hidden="true" class="says">
-                    {operations[operable].says}
-                </span>
-            </span>
-        </button>
+        <button
+            data-operate={id}
+            data-ends={operations[operable].ends}
+            type="button"
+            aria-label={operations[operable].does}
+            class="operate"
+        />
     )}
 </div>
 
 <style>
     /* `--most` is the room there is for the picture, as wide and as tall as it may be. */
     .toy {
-        --block: min(var(--most-wide) / var(--w), var(--most-tall) / var(--h));
-        --key-tall: calc(17 * var(--dot));
+        /* In whole pixels of the screen, as src/lib/toys.ts draws it, so that the image is as large as its drawing */
+        --step: var(--device);
+        --block: max(
+            var(--step),
+            round(down, min(var(--most-wide) / var(--w), var(--most-tall) / var(--h)) + var(--slack), var(--step))
+        );
         position: relative;
         isolation: isolate;
         display: grid;
-        justify-items: center;
-        width: fit-content;
-        padding-bottom: calc(var(--key-tall) + 8 * var(--dot));
+        place-items: center;
+    }
+
+    @media (min-resolution: 2dppx) {
+        .toy {
+            --step: 0.5px;
+        }
     }
 
     .stand {
@@ -106,6 +110,12 @@ const operable = isOperable(id) ? id : undefined;
         -webkit-tap-highlight-color: transparent;
     }
 
+    /* The shape of the tile would cut off a ring around it. */
+    .operate:focus-visible {
+        outline-color: #fff;
+        outline-offset: calc(-4 * var(--dot));
+    }
+
     @media (scripting: enabled) {
         .operate {
             display: block;
@@ -119,21 +129,17 @@ const operable = isOperable(id) ? id : undefined;
         touch-action: pan-y pinch-zoom;
     }
 
-    .key {
+    /* How high the probe is, while somebody moves it */
+    .reading {
         position: absolute;
-        bottom: 0;
+        bottom: calc(4 * var(--dot));
         left: 50%;
-        display: grid;
-        text-align: center;
+        color: #fff;
+        white-space: nowrap;
         translate: -50% 0;
     }
 
-    .key > span {
-        grid-area: 1 / 1;
-    }
-
-    .operate:not([data-busy]) .says,
-    .operate[data-busy] .does {
+    .slides:not([data-busy]) .reading {
         visibility: hidden;
     }
 </style>

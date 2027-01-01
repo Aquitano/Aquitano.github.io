@@ -10,6 +10,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import Sky from '../components/Sky.astro';
 import FirstSky from '../components/FirstSky.astro';
 import SeasonToggle from '../components/SeasonToggle.astro';
+import ProjectFlight from '../components/ProjectFlight.astro';
 
 interface Props {
     title?: string;
@@ -122,6 +123,8 @@ const safeJsonLd = JSON.stringify(jsonLd).replace(/</g, '\\u003c');
                 }
             }
         </style>
+
+        <ProjectFlight />
 
         <link rel="icon" type="image/x-icon" href="/favicon.ico" sizes="32x32" />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />

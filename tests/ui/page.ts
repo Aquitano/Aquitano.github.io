@@ -199,7 +199,8 @@ export const open = async (
     const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, ...options });
     const page = await context.newPage();
     const errors: string[] = [];
-    page.on('pageerror', ({ message }) => errors.push(message));
+    // A browser that is too busy shows the next page without the animation in between, and says so like this.
+    page.on('pageerror', ({ message }) => message.startsWith('Transition was aborted') || errors.push(message));
     await page.clock.install({ time: new Date(date) });
     // The page loads while its time stands still, so that every frame of the opening is seen.
     await page.clock.pauseAt(new Date(new Date(date).getTime() + 1000));

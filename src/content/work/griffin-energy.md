@@ -3,7 +3,6 @@ title: Griffin Energy
 subtitle: Energy drink concept in Blender
 year: '2020'
 description: 'A fictional product built from scratch: brand concept, packaging designed in Photoshop, a photorealistic 3D can modeled and rendered in Blender, and a responsive website integrating the renders through animation.'
-summary: 'I designed the can and animated it on the website.'
 tags:
     - Blender
     - Photoshop

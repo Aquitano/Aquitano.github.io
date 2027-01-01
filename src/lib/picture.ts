@@ -75,9 +75,6 @@ const ACT_SECONDS = 1.8;
 
 const secondsNow = () => performance.now() / 1000;
 
-/** What is left between two blocks of a size. */
-const gapAt = (size: number) => (size >= 5 ? 1 : 0);
-
 const isSunny = (pointer: Point, { x, y }: Point, pixel: Pixel) =>
     (1 - Math.hypot(pointer.x - x, pointer.y - y) / SUNSHINE.reach) * 1.4 > bayer(Math.floor(pixel.x), pixel.y);
 
@@ -123,8 +120,8 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
 
     const cornerIn = (frame: Frame): Corner => {
         const fits = Math.min(frame.width / art.width, frame.height / art.height);
-        // The largest whole number of screen pixels that fits
-        const size = Math.max(1, Math.floor(fits * scale + 0.001)) / scale;
+        // The largest whole number of screen pixels that fits, with the slack of the image it replaces (--slack)
+        const size = Math.max(1, Math.floor((fits + 0.02) * scale)) / scale;
 
         return { size, left: snap(frame.x + half * size) - half * size, top: snap(frame.top) };
     };
@@ -139,7 +136,6 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
 
         const image = document.createElement('canvas');
         const cell = size * scale;
-        const side = (size - gapAt(size)) * scale;
         image.width = art.width * cell;
         image.height = art.height * cell;
         const paint = image.getContext('2d');
@@ -147,7 +143,7 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
         for (const { x, y, color } of paint ? pixels : []) {
             if (paint) paint.fillStyle = color;
 
-            paint?.fillRect((x + art.width / 2) * cell, y * cell, side, side);
+            paint?.fillRect((x + art.width / 2) * cell, y * cell, cell, cell);
         }
 
         print = { size, image };
@@ -173,7 +169,6 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
         draw: (frame: Frame, pointer?: Point, strength = 1) => {
             const { size, left, top } = cornerIn(frame);
             const box = boxIn(frame);
-            const side = size - gapAt(size);
             const now = secondsNow();
             const isBusy = isActing();
             const isNear = pointer !== undefined && isInside(box, pointer.x, pointer.y, SUNSHINE.reach);
@@ -201,7 +196,7 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
 
                     if (own !== color) ctx.fillStyle = color = own;
 
-                    ctx.fillRect(at.x, at.y, side, side);
+                    ctx.fillRect(at.x, at.y, size, size);
                 }
             }
         },
@@ -212,12 +207,14 @@ export function createPicture(canvas: HTMLCanvasElement, cast: Cast) {
             played = true;
             began = secondsNow();
         },
-        /** Does with it what there is to do with it, at a place on the canvas if somebody has pointed at one. */
+        /** Does with it what there is to do with it, at a place on the canvas if somebody has pointed at one, and says
+         *  whether anything comes of it. */
         operate: (frame: Frame, at?: Point) => {
             const { size, left, top } = cornerIn(frame);
             played = true;
             began = -Infinity;
-            operation?.press(secondsNow(), at && { x: (at.x - left) / size, y: (at.y - top) / size });
+
+            return operation?.press(secondsNow(), at && { x: (at.x - left) / size, y: (at.y - top) / size }) ?? false;
         },
     };
 }

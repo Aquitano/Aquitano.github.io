@@ -473,8 +473,7 @@ html:not([data-sky]) body:not([data-home]) {
     }
 
     @media (hover: hover) and (pointer: fine) {
-        .key:hover,
-        .operate:hover .key {
+        .key:hover {
             --key: #fff3c4;
         }
     }
@@ -491,9 +490,7 @@ html:not([data-sky]) body:not([data-home]) {
     }
 
     .key:active,
-    .key:is([aria-pressed='true'], [aria-expanded='true']),
-    .operate:active .key,
-    .operate[data-busy] .key {
+    .key:is([aria-pressed='true'], [aria-expanded='true']) {
         --deep-by: var(--size);
         padding-top: var(--size);
     }

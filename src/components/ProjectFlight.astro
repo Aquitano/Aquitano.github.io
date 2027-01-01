@@ -1,0 +1,99 @@
+---
+import { inlineScript } from '../lib/inlineScript';
+
+const code = await inlineScript('src/lib/projectFlight.ts', 'projectFlight');
+---
+
+<script is:inline set:html={code}></script>
+
+<style is:global>
+    /* The tile of a project grows until it is the whole screen, with the drawing on it, and the case study comes out of it.
+       The way back is the same in reverse. Only one page shows at a time, so their words never lie on each other. */
+    html[data-flight] {
+        &::view-transition {
+            background: var(--bg);
+            pointer-events: none;
+        }
+
+        /* src/lib/projectFlight.ts moves both. */
+        &::view-transition-group(project-tile),
+        &::view-transition-group(project-drawing) {
+            animation: none;
+            transform-origin: 0 0;
+        }
+
+        &::view-transition-group(project-tile) {
+            z-index: 2;
+        }
+
+        &::view-transition-group(project-drawing) {
+            z-index: 3;
+        }
+
+        &::view-transition-old(*),
+        &::view-transition-new(*) {
+            mix-blend-mode: normal;
+        }
+
+        &::view-transition-image-pair(project-drawing) {
+            isolation: auto;
+        }
+
+        /* Only the larger one of the two flies, so that its blocks stay sharp. */
+        &::view-transition-old(project-drawing),
+        &::view-transition-new(project-drawing) {
+            width: 100%;
+            height: 100%;
+            animation: none;
+            image-rendering: pixelated;
+        }
+    }
+
+    html[data-flight='opens'] {
+        &::view-transition-old(project-drawing) {
+            display: none;
+        }
+
+        &::view-transition-old(root) {
+            animation: flight-leaves 1ms 380ms both;
+        }
+
+        &::view-transition-new(root) {
+            animation: flight-comes 1ms 380ms both;
+        }
+
+        &::view-transition-old(project-tile) {
+            animation: flight-leaves 260ms 380ms ease-out both;
+        }
+    }
+
+    html[data-flight='returns'] {
+        &::view-transition-new(project-drawing) {
+            display: none;
+        }
+
+        &::view-transition-old(root) {
+            animation: flight-leaves 1ms 140ms both;
+        }
+
+        &::view-transition-new(root) {
+            animation: flight-comes 1ms 140ms both;
+        }
+
+        &::view-transition-new(project-tile) {
+            animation: flight-comes 140ms ease-out both;
+        }
+    }
+
+    @keyframes flight-leaves {
+        to {
+            opacity: 0;
+        }
+    }
+
+    @keyframes flight-comes {
+        from {
+            opacity: 0;
+        }
+    }
+</style>

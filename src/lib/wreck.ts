@@ -6,7 +6,7 @@ import { tell } from './world';
 const TYPED = 'break';
 
 /** Texts that come down word by word. */
-const TEXTS = '[data-heading], .row > :not(.opens), .did li, .title, .aside, .summary, .label, .text, .tool p';
+const TEXTS = '[data-heading], .row > :not(.opens), .did li, .title, .aside, .label, .text, .tool p';
 
 /** What comes down in one piece. */
 const PIECES =
