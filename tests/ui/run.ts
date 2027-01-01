@@ -104,6 +104,18 @@ const blogPages = async (url: string) => {
     return ['blog', ...new Set(Array.from(list.matchAll(/href="\/(blog\/[^"]+)"/g), ([, path]) => path))];
 };
 
+/** Where the page and the focus have ended up */
+const whereIs = ({ page }: Opened) =>
+    page.evaluate(() => {
+        const { top, bottom } = document.activeElement?.getBoundingClientRect() ?? { top: 0, bottom: 0 };
+
+        return {
+            hash: location.hash,
+            left: Math.round(document.documentElement.scrollHeight - innerHeight - scrollY),
+            isFocusSeen: bottom > 0 && top < innerHeight,
+        };
+    });
+
 type Property = (browser: Browser, url: string) => Promise<string[]>;
 
 const properties = {
@@ -226,6 +238,150 @@ const properties = {
         ];
     },
 
+    'a project opens from its card, and the way back ends at that card': async (browser, url) => {
+        const faults: string[] = [];
+
+        for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+            const opened = await open(browser, url, { reducedMotion });
+            const { page } = opened;
+
+            const look = () =>
+                page.evaluate(() => ({
+                    path: location.pathname,
+                    scrolled: Math.round(scrollY),
+                    isFlying: document.documentElement.dataset.flight !== undefined,
+                    isDrawn: [...document.querySelectorAll('[data-project-art], [data-detail-stage]')].some((element) =>
+                        element.checkVisibility({ visibilityProperty: true }),
+                    ),
+                }));
+
+            // How soon the browser begins with it depends on the machine.
+            const land = async () => {
+                await pass(page, 1500);
+
+                for (let i = 0; i < 20 && (await look()).isFlying; i++) await pass(page, 500);
+
+                await pass(page, 1000);
+            };
+
+            await page.locator('[data-card="griffin-energy"]').scrollIntoViewIfNeeded();
+            await pass(page, 1500);
+            const before = await look();
+            await page.locator('[data-card="griffin-energy"] .big-link').click();
+            await page.waitForURL('**/work/griffin-energy');
+            await land();
+            const there = await look();
+            await page.locator('[data-back]').click();
+            await page.waitForURL((to) => to.pathname === '/');
+            await land();
+            const after = await look();
+
+            if (there.isFlying || after.isFlying) faults.push(`${reducedMotion}: the flight does not end`);
+
+            if (!there.isDrawn) faults.push(`${reducedMotion}: the case study has no drawing`);
+
+            if (Math.abs(after.scrolled - before.scrolled) > 2)
+                faults.push(`${reducedMotion}: from ${before.scrolled} to ${after.scrolled} px`);
+
+            faults.push(...(await faultsOf(opened)));
+            await page.context().close();
+        }
+
+        return faults;
+    },
+
+    'j and k go to every place on the page, also to those side by side': async (browser, url) => {
+        const opened = await open(browser, url, { reducedMotion: 'reduce' });
+        const { page } = opened;
+
+        const stops = await page.evaluate(() =>
+            [...document.querySelectorAll<HTMLElement>('[data-stop]')].map(({ dataset }) => dataset.stop ?? ''),
+        );
+
+        const walk = async (key: string) => {
+            const reached: string[] = [];
+
+            for (let i = 1; i < stops.length; i++) {
+                await page.keyboard.press(key);
+                await pass(page, 300);
+                reached.push(
+                    await page.evaluate(
+                        () => document.activeElement?.closest<HTMLElement>('[data-stop]')?.dataset.stop ?? '',
+                    ),
+                );
+            }
+
+            return reached;
+        };
+
+        const down = await walk('j');
+        const up = await walk('k');
+
+        // From a link in the first of the cards that are side by side
+        await page.locator('#project-aqt-sync').evaluate((card) => card.scrollIntoView());
+        await page.locator('#project-aqt-sync .big-link').focus();
+        await pass(page, 300);
+        await page.keyboard.press('j');
+        await pass(page, 300);
+        const beside = await page.evaluate(() => document.activeElement?.id);
+
+        return [
+            ...(down.join() === stops.slice(1).join() ? [] : [`j goes to ${down.join(', ')}`]),
+            ...(beside === 'project-aqt-health' ? [] : [`j goes from a link in the first project to ${beside}`]),
+            ...(up.join() === stops.slice(0, -1).toReversed().join() ? [] : [`k goes to ${up.join(', ')}`]),
+            ...(await faultsOf(opened)),
+        ];
+    },
+
+    'whoever is faster than the page still gets where they want': async (browser, url) => {
+        const faults: string[] = [];
+
+        const tabs = await open(browser, url, { path: '#agents' });
+        await tabs.page.locator('[data-nav-link][href*="#contact"]').click();
+        await pass(tabs.page, 300);
+        await tabs.page.keyboard.press('Shift+Tab');
+        await pass(tabs.page, 3000);
+
+        if (!(await whereIs(tabs)).isFocusSeen) faults.push('Tab leads out of sight while the page is on its way');
+
+        const wheels = await open(browser, url, { path: '#stack' });
+        await wheels.page.locator('[data-tile]').first().focus();
+        await pass(wheels.page, 1000);
+        await wheels.page.mouse.move(600, 400);
+        await wheels.page.mouse.wheel(0, -2500);
+        await pass(wheels.page, 100);
+        await wheels.page.keyboard.press('Tab');
+        await pass(wheels.page, 3000);
+
+        if (!(await whereIs(wheels)).isFocusSeen) faults.push('Tab leads out of sight while the wheel still turns');
+
+        // A job that has just opened makes the page longer.
+        const opens = await open(browser, url, { path: '#agents' });
+        await opens.page.locator('[popovertarget="menu"]').click();
+        await opens.page.locator('[data-menu-row][href="#itestra"]').click();
+        await opens.page.locator('[data-nav-link][href*="#contact"]').click();
+        await pass(opens.page, 3000);
+        const { left } = await whereIs(opens);
+
+        if (left > 4) faults.push(`the way to the contact ends ${left} px too early`);
+
+        const walks = await open(browser, url, { path: '#agents' });
+        await walks.page.keyboard.press('j');
+        await pass(walks.page, 200);
+        await walks.page.locator('[data-nav-link][href*="#work"]').click();
+        await pass(walks.page, 2000);
+        const { hash } = await whereIs(walks);
+
+        if (hash !== '#work') faults.push(`the address says "${hash}" instead of "#work"`);
+
+        for (const opened of [tabs, wheels, opens, walks]) {
+            faults.push(...(await faultsOf(opened)));
+            await opened.page.context().close();
+        }
+
+        return faults;
+    },
+
     'the page opens in the light that it stays in': async (browser, url) => {
         const faults: string[] = [];
 
@@ -306,6 +462,7 @@ const properties = {
         const sizes = [
             [320, 640],
             [390, 844],
+            [400, 300],
             [1366, 650],
             [3440, 1440],
             ...Array.from({ length: 8 }, () => [
@@ -328,6 +485,11 @@ const properties = {
 
                     if (document.documentElement.scrollWidth > innerWidth)
                         wrong.push('the page is wider than the screen');
+
+                    for (const title of document.querySelectorAll('.card .title')) {
+                        if (parseFloat(getComputedStyle(title).fontSize) < 12)
+                            wrong.push(`"${title.textContent.trim()}" is too small to read`);
+                    }
 
                     for (const group of document.querySelectorAll(
                         '[data-header], [data-job] summary, .part-name, [data-posts] > li, [data-contents]',
@@ -447,20 +609,30 @@ const browser = await chromium.launch();
 
 const { url, stop } = await serve();
 
-const results = await Promise.all(
-    chosen.map(async ([name, holds]) => {
+/** All of them together would make the machine so slow that the browser gives up. */
+const AT_ONCE = 6;
+
+const waiting = [...chosen];
+
+let hasFaults = false;
+
+const check = async () => {
+    for (let next = waiting.shift(); next; next = waiting.shift()) {
+        const [name, holds] = next;
         const began = Date.now();
         const faults = await holds(browser, url).catch((error) => [String(error)]);
         console.log(`${faults.length ? '✗' : '✓'} ${name} (${Math.round((Date.now() - began) / 1000)} s)`);
 
         for (const fault of faults.slice(0, 8)) console.log(`    ${fault}`);
 
-        return faults.length === 0;
-    }),
-);
+        hasFaults ||= faults.length > 0;
+    }
+};
+
+await Promise.all(Array.from({ length: AT_ONCE }, check));
 
 await browser.close();
 
 stop();
 
-process.exit(results.every(Boolean) ? 0 : 1);
+process.exit(hasFaults ? 1 : 0);

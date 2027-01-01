@@ -167,6 +167,8 @@ const SHORTCUTS = [
 
     const hint = document.querySelector<HTMLElement>('[data-kbd-hint]');
 
+    const isHere = ({ top }: { top: number }) => Math.abs(top - targetScrollY()) <= 8;
+
     const isTyping = (el: Element | null) =>
         el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
@@ -179,10 +181,9 @@ const SHORTCUTS = [
     if (dialog) {
         let stops = stopsOnPage();
 
-        const isHere = ({ top }: { top: number }) => Math.abs(top - targetScrollY()) <= 8;
-
         /** Stops beside each other share a scroll position, and then the one with the focus is where the visitor is. */
-        const focusedIndex = () => stops.findIndex((stop) => stop.el === document.activeElement && isHere(stop));
+        const focusedIndex = () =>
+            stops.findLastIndex((stop) => stop.el.contains(document.activeElement) && isHere(stop));
 
         const currentIndex = () => {
             const focused = focusedIndex();
