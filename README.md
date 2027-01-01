@@ -26,7 +26,14 @@ All commands are run from the root of the project, from a terminal:
 | `bun run build`   | Build your production site to `./dist/`                                                           |
 | `bun run check`   | Type-checks, lints, checks formatting, tests                                                      |
 | `bun run test:ui` | Checks every frame of the built page in Chromium, once `bunx playwright install chromium` has run |
+| `bun run fuzz`    | Does things at random on the page that `bun run preview` shows, for five minutes                  |
 | `bun run format`  | Formats with oxfmt                                                                                |
+
+## Random testing
+
+[Bombadil](https://github.com/antithesishq/bombadil) clicks, drags, presses keys, scrolls, resizes and goes back at random, and checks after each step what `tests/fuzz/site.ts` says is always true. It looks for Chrome by itself, or takes the one in `CHROME`. Add `--width 390 --height 844` for a phone, or replace the address in `package.json` to begin on another page. It is not part of CI, because a random run that finds something would stop a change that has nothing to do with it.
+
+When it finds something, `bunx bombadil browser inspect <file>` shows each step with a picture. A real bug then gets a fixed test in `tests/ui/run.ts`, which CI runs on every change.
 
 ## Project evidence
 
